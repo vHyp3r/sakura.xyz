@@ -29,9 +29,9 @@
           Browse community uploads, search by tag or resolution, and share your own packs.
         </p>
 
-        <form action="/search" method="GET" class="mx-auto mt-8 flex w-full max-w-2xl flex-col gap-3 rounded-xl border border-white/20 bg-black/35 p-2 shadow-2xl backdrop-blur-sm sm:flex-row">
+        <form action="/search" method="GET" class="mx-auto mt-8 flex w-full max-w-2xl flex-col gap-3 rounded-xl border border-gray-600 bg-black bg-opacity-35 p-2 shadow-2xl backdrop-blur-sm sm:flex-row">
           <label for="home-search" class="sr-only">Search texture packs</label>
-          <input id="home-search" name="q" type="search" placeholder="Search packs, tags, or creators..." class="min-w-0 flex-1 rounded-lg border border-white/10 bg-white/[0.06] px-4 py-3 text-white outline-none placeholder:text-gray-500 focus:border-pink-400 focus:ring-2 focus:ring-pink-400/20">
+          <input id="home-search" name="q" type="search" placeholder="Search packs, tags, or creators..." class="min-w-0 flex-1 rounded-lg border border-subtle bg-glass-light px-4 py-3 text-white outline-none placeholder:text-gray-500 focus:border-pink-400 focus:ring-2 focus:ring-pink-400">
           <button type="submit" class="home-green-button shrink-0">Search</button>
         </form>
 
@@ -57,7 +57,7 @@
     </div>
   </section>
 
-  <div class="home-promo mx-auto my-8 flex w-[calc(100%-2rem)] max-w-2xl items-center justify-between gap-3 rounded-2xl border border-pink-400/40 bg-[#1b1119]/95 px-4 py-3 text-sm shadow-2xl backdrop-blur-xl sm:px-5">
+  <div class="home-promo mx-auto my-8 flex w-[calc(100%-2rem)] max-w-2xl items-center justify-between gap-3 rounded-2xl border border-pink-400 bg-[#1b1119]/95 px-4 py-3 text-sm shadow-2xl backdrop-blur-xl sm:px-5">
     <span class="hidden text-lg sm:inline" aria-hidden="true">🌱</span>
     <p class="min-w-0 truncate text-gray-300"><strong class="text-pink-300">New here?</strong> Start with a community pack.</p>
     <a href="/packs" class="home-green-button shrink-0 px-4 py-2 text-xs">Browse <span aria-hidden="true">›</span></a>
@@ -65,7 +65,7 @@
 
   <section class="pb-24">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-      <div class="flex items-end justify-between gap-4 border-b border-white/10 pb-4">
+      <div class="flex items-end justify-between gap-4 border-b border-subtle pb-4">
         <div>
           <p class="text-sm font-medium text-pink-300">From the community</p>
           <h2 class="mt-2 text-2xl font-bold text-white sm:text-3xl">Recently uploaded</h2>
@@ -78,7 +78,7 @@
           <% packs.forEach(function(pack) { %>
             <article class="glass-card-hover overflow-hidden">
               <a href="/packs/<%= pack._id %>" class="block">
-                <img src="<%= pack.thumbnailData || pack.thumbnail || '/images/default-thumbnail.svg' %>" alt="<%= pack.name %> thumbnail" class="h-44 w-full object-cover" loading="lazy" onerror="this.onerror=null;this.src='/images/default-thumbnail.svg';">
+                <img src="<%= pack.thumbnailData ? '/packs/' + pack._id + '/thumbnail' : (pack.thumbnail || '/images/default-thumbnail.svg') %>" alt="<%= pack.name %> thumbnail" class="h-44 w-full object-cover" loading="lazy" onerror="this.onerror=null;this.src='/images/default-thumbnail.svg';">
               </a>
               <div class="p-5">
                 <div class="flex items-start justify-between gap-3">
@@ -95,7 +95,7 @@
           <% }); %>
         </div>
       <% } else { %>
-        <div class="mt-8 border border-dashed border-white/15 px-6 py-12 text-center">
+        <div class="mt-8 border border-dashed border-gray-700 px-6 py-12 text-center">
           <p class="text-gray-400">No packs have been uploaded yet.</p>
           <a href="/upload" class="btn-secondary mt-5">Upload the first pack</a>
         </div>
@@ -103,7 +103,7 @@
     </div>
   </section>
 
-  <section class="border-t border-white/10 py-24">
+  <section class="border-t border-subtle py-24">
     <div class="mx-auto grid max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:items-center lg:px-8">
       <div>
         <p class="home-kicker">Creator communities</p>
@@ -117,20 +117,20 @@
         <a href="/upload" class="home-green-button mt-8">Upload a pack <span aria-hidden="true">›</span></a>
       </div>
       <div class="home-community-preview">
-        <div class="flex items-center justify-between border-b border-white/10 pb-4">
+        <div class="flex items-center justify-between border-b border-subtle pb-4">
           <div class="flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-lg bg-pink-500 text-xl text-white">🌸</span><div><strong class="block text-sm text-white">Sakura Library</strong><span class="text-xs text-gray-500">Community texture packs</span></div></div>
           <a href="/discover" class="home-chip">Discover</a>
         </div>
         <div class="mt-5 grid grid-cols-3 gap-3">
           <% packs.slice(0, 3).forEach(function(pack) { %>
-            <a href="/packs/<%= pack._id %>" class="overflow-hidden rounded-lg border border-white/10"><img src="<%= pack.thumbnailData || pack.thumbnail || '/images/default-thumbnail.svg' %>" alt="" class="aspect-square w-full object-cover"></a>
+            <a href="/packs/<%= pack._id %>" class="overflow-hidden rounded-lg border border-subtle"><img src="<%= pack.thumbnailData ? '/packs/' + pack._id + '/thumbnail' : (pack.thumbnail || '/images/default-thumbnail.svg') %>" alt="" class="aspect-square w-full object-cover"></a>
           <% }); %>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="border-t border-white/10 py-24">
+  <section class="border-t border-subtle py-24">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       <p class="home-kicker">Pack tools</p>
       <h2 class="mt-4 max-w-xl text-4xl font-bold tracking-tight text-white sm:text-5xl">Everything around the <span class="home-accent">pack.</span></h2>

@@ -86,4 +86,26 @@ router.get('/:id/download', async (req, res, next) => {
     }
 });
 
+// Thumbnails are stored inline in the pack document, so they are served from
+// this route instead of being embedded in every page as a base64 data URI.
+router.get('/:id/thumbnail', async (req, res, next) => {
+    try {
+        const pack = await getPackById(req.params.id);
+        if (!pack) return res.status(404).end();
+
+        if (pack.thumbnailData) {
+            const match = /^data:([^;]+);base64,([a-z0-9+/=\s]+)$/i.exec(pack.thumbnailData);
+            if (match) {
+                res.setHeader('Content-Type', match[1]);
+                res.setHeader('Cache-Control', 'public, max-age=86400');
+                return res.send(Buffer.from(match[2].replace(/\s+/g, ''), 'base64'));
+            }
+        }
+
+        return res.redirect(pack.thumbnail || '/images/default-thumbnail.svg');
+    } catch (error) {
+        return next(error);
+    }
+});
+
 module.exports = router;

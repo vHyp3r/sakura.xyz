@@ -4,20 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Converter | Sakura.xyz</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/admin-assets/validate.css">
 </head>
 <body>
-    <header class="converter-nav">
-        <a href="/" class="wordmark"><span>🌸</span> sakura<span>.xyz</span></a>
-        <nav aria-label="Primary navigation">
-            <a href="/packs">Library</a><a href="/discover">Communities</a><a class="active" href="/validate">Converter</a><a href="/search">Tools</a>
-        </nav>
-        <div class="nav-actions"><a href="/upload">Upload</a><a href="/login">Sign in</a></div>
-    </header>
+    <nav class="section-nav" aria-label="Sakura sections"><a href="/" aria-label="Sakura home">🌸 sakura<span>.xyz</span></a><div class="links"><a href="/">Home</a><a href="/packs">Packs</a><a href="/discover">Discover</a><a href="/shop">Shop</a><a class="active" href="/validate">Validate</a><a href="/redeem">Redeem</a><a href="/donate">Donate</a><a href="/profile">Profile</a><a href="/admin">Admin</a></div></nav>
 
     <main class="converter-shell">
         <section class="converter-workspace" aria-labelledby="converterTitle">
-            <div class="workspace-top"><div class="tool-title"><span class="tool-icon">↻</span><strong>Convert a pack</strong></div><span class="limit">MAX 300MB</span></div>
+            <div class="workspace-top"><div class="tool-title"><span class="tool-icon">↻</span><strong>Convert a pack</strong></div><span class="limit">MAX 100MB</span></div>
             <form id="packForm">
                 <div class="step-heading"><span>1</span><strong>Source pack</strong><small>drop or browse</small></div>
                 <label class="dropzone" for="packInput"><span class="upload-icon">↥</span><strong>Drop your texture pack here</strong><small>.zip Java / .mcpack Bedrock</small><input type="file" id="packInput" name="packInput" accept=".zip,.mcpack" required></label>
@@ -41,6 +38,7 @@
             <div class="trust-line"><strong>Local-first</strong><span>•</span><span>No account needed</span></div>
         </section>
     </main>
+    <script src="/js/csrf-fetch.js"></script>
     <script src="/admin-assets/validate.js?v=20261021"></script>
 </body>
 </html>

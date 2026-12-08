@@ -1,20 +1,22 @@
-<nav class="site-nav relative z-10 mx-auto mt-2 rounded-xl border border-white/5 bg-nav">
+<nav class="site-nav relative z-10 mx-auto mt-2 rounded-xl border border-subtle bg-nav">
+  <% const currentPage = typeof active !== 'undefined' ? active : ''; %>
   <div class="mx-auto flex h-14 items-center justify-between gap-3 px-3 sm:px-5">
     <a href="/" class="group flex shrink-0 items-center gap-2">
       <span class="brand-mark flex h-8 w-8 items-center justify-center rounded-lg text-base shadow-sakura">🌸</span>
       <span class="brand-wordmark hidden text-sm font-bold tracking-tight text-white sm:block">sakura<span class="text-pink-400">.xyz</span></span>
     </a>
 
-    <div class="hidden min-w-0 items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1 lg:flex">
-      <a href="/packs" class="nav-tab"><span aria-hidden="true">▣</span>Library</a>
-      <a href="/discover" class="nav-tab"><span aria-hidden="true">♧</span>Communities</a>
+    <div class="hidden min-w-0 items-center gap-1 rounded-xl border border-subtle bg-glass-subtle p-1 lg:flex">
+      <a href="/packs" class="nav-tab"<%= currentPage === 'packs' ? ' aria-current="page"' : '' %>><span aria-hidden="true">▣</span>Library</a>
+      <a href="/discover" class="nav-tab"<%= currentPage === 'discover' ? ' aria-current="page"' : '' %>><span aria-hidden="true">♧</span>Communities</a>
       <a href="/validate" class="nav-tab"><span aria-hidden="true">↔</span>Converter</a>
-      <a href="/validate" class="nav-tab"><span aria-hidden="true">⌕</span>Tools</a>
+      <a href="/shop" class="nav-tab"><span aria-hidden="true">♛</span>Shop</a>
       <details class="relative">
         <summary class="nav-tab list-none cursor-pointer"><span aria-hidden="true">•••</span>More⌄</summary>
-        <div class="absolute right-0 top-11 z-10 min-w-40 rounded-lg border border-white/10 bg-[#14161b] p-1 shadow-2xl">
-          <a href="/shop" class="nav-menu-link">Shop</a>
+        <div class="absolute right-0 top-11 z-10 min-w-40 rounded-lg border border-subtle bg-surface p-1 shadow-sakura">
+          <a href="/upload" class="nav-menu-link">Upload</a>
           <a href="/profile" class="nav-menu-link">Profile</a>
+          <a href="/dashboard" class="nav-menu-link">Dashboard</a>
           <a href="/privacy" class="nav-menu-link">Privacy</a>
         </div>
       </details>
@@ -22,7 +24,6 @@
 
     <div class="hidden items-center gap-2 md:flex">
       <a href="/search" class="nav-search-link"><span aria-hidden="true">⌕</span><span class="hidden xl:inline">Search...</span><kbd>⌘K</kbd></a>
-      <a href="/shop" class="nav-utility-link">♛ <span>Shop</span></a>
       <a href="/upload" class="nav-upload-link">↥ Upload</a>
       <a href="/login" class="nav-signin-link" data-account-link>⇥ <span class="hidden xl:inline">Sign in</span></a>
     </div>
@@ -32,6 +33,7 @@
       type="button"
       class="inline-flex items-center justify-center rounded-lg p-2 text-gray-400 hover-bg-glass-light hover:text-white md:hidden"
       aria-expanded="false"
+      aria-controls="mobile-menu"
       aria-label="Toggle menu"
     >
       <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -40,12 +42,15 @@
     </button>
   </div>
 
-  <div id="mobile-menu" class="hidden border-t border-subtle bg-nav-solid backdrop-blur-xl md:hidden">
+  <div id="mobile-menu" class="hidden border-t border-subtle bg-nav-solid md:hidden">
     <div class="flex flex-col gap-1 px-4 py-4">
       <a href="/packs" class="nav-menu-link">Library</a>
       <a href="/discover" class="nav-menu-link">Communities</a>
       <a href="/validate" class="nav-menu-link">Converter</a>
-      <a href="/validate" class="nav-menu-link">Tools</a>
+      <a href="/shop" class="nav-menu-link">Shop</a>
+      <a href="/search" class="nav-menu-link">Search</a>
+      <a href="/profile" class="nav-menu-link">Profile</a>
+      <a href="/dashboard" class="nav-menu-link">Dashboard</a>
       <a href="/upload" class="nav-upload-link mt-2 justify-center">Upload</a>
       <a href="/login" class="nav-menu-link text-center" data-account-link>Sign in</a>
     </div>

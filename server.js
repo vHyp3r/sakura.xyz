@@ -94,8 +94,8 @@ app.use(session({
 // Cookie parser (required for CSRF cookie-based protection)
 app.use(cookieParser());
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/admin-assets', express.static(path.join(__dirname, 'css')));
 app.use('/admin-assets', express.static(path.join(__dirname, 'js')));
@@ -186,6 +186,18 @@ app.use('/api', converterRouter);
 // Apply CSRF to API routes that need it (csrf-token, login, register), but skip webhook
 app.use('/api', apiCsrfProtection, apiRouter);
 
+app.use((req, res) => {
+  if (req.path.startsWith('/api/')) {
+    return res.status(404).json({ error: 'Not found.' });
+  }
+
+  return res.status(404).render('error', {
+    title: 'Page Not Found',
+    message: `We could not find ${req.path}. It may have moved or never existed.`,
+    status: 404,
+  });
+});
+
 app.use((err, req, res, next) => {
   console.error(err.stack);
 
@@ -199,15 +211,20 @@ app.use((err, req, res, next) => {
     });
   }
 
+  const status = Number.isInteger(err.status) ? err.status : 500;
+  const message =
+    status >= 500 && IS_PRODUCTION
+      ? 'Something went wrong on our side. Please try again.'
+      : err.message || 'Something went wrong.';
+
   if (req.path.startsWith('/api/')) {
-    return res.status(500).json({
-      error: err.message || 'Something went wrong.',
-    });
+    return res.status(status).json({ error: message });
   }
 
-  res.status(500).render('error', {
-    title: 'Error',
-    message: err.message || 'Something went wrong.',
+  return res.status(status).render('error', {
+    title: status === 404 ? 'Page Not Found' : 'Something went wrong',
+    message,
+    status,
   });
 });
 

@@ -1,107 +1,99 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><%= title %></title>
-    <link rel="stylesheet" href="/css/tailwind.css">
-    <link rel="stylesheet" href="/css/legacy-pages.css">
-    <style>
-      @keyframes fadeInUp {
-        from { opacity: 0; transform: translateY(20px); }
-        to   { opacity: 1; transform: translateY(0); }
-      }
-      .animate-fade-in-up { animation: fadeInUp 0.6s ease-out forwards; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %></title>
+  <link rel="stylesheet" href="/css/tailwind.css">
 </head>
-<body class="sakura-page antialiased">
-    <nav class="sakura-nav">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
-            <div class="flex-shrink-0">
-                <a href="/" class="sakura-brand">Sakura<span>.xyz</span></a>
-            </div>
-            <div class="hidden md:flex md:items-center md:space-x-8">
-                <a href="/" class="sakura-nav-link">Home</a><a href="/search" class="sakura-nav-link">Search</a><a href="/discover" class="sakura-nav-link">Discover</a><a href="/upload" class="sakura-nav-link">Upload</a><a href="/random" class="sakura-nav-link">Random</a><a href="/shop" class="sakura-nav-link">Shop</a><a href="/profile" class="sakura-nav-link">Profile</a>
-            </div>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'search' }) %>
+
+  <main class="mx-auto mt-8 max-w-7xl px-4 sm:px-6 lg:px-8">
+    <span class="section-label">Search</span>
+    <h1 class="page-title mt-4">Find a texture pack</h1>
+    <p class="page-subtitle">Search by pack name, description, category, resolution or creator.</p>
+
+    <form action="/search" method="GET" class="mt-8 flex w-full max-w-xl items-center gap-3">
+      <input type="search" name="q" value="<%= query || '' %>" placeholder="Search for texture packs..."
+        aria-label="Search for texture packs" class="field-input">
+      <button type="submit" class="btn-primary whitespace-nowrap">Search</button>
+    </form>
+
+    <% if (searchTerms && searchTerms.length) { %>
+      <div class="mt-6">
+        <p class="mb-2 text-xs uppercase tracking-wider text-gray-500">Popular search terms</p>
+        <div class="flex flex-wrap gap-2">
+          <% searchTerms.forEach(function(term) { %>
+            <a href="/search?q=<%= encodeURIComponent(term) %>" class="chip"><%= term %></a>
+          <% }); %>
         </div>
-    </nav>
+      </div>
+    <% } %>
 
-    <main class="sakura-main">
-        <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 animate-fade-in-up">
-            <div class="sakura-detail-card">
-                <h1 class="pack-title">Search Texture Packs</h1>
-                <form action="/search" method="GET" class="mb-6 flex items-center space-x-3">
-                        <input type="text" name="q" value="<%= query || '' %>" placeholder="Search for texture packs..." class="sakura-input w-full sm:w-96">
-                    <button type="submit"
-                        class="sakura-button">
-                        Search
-                    </button>
-                </form>
-                <div class="mb-8">
-                    <p class="mb-3 text-sm font-medium text-gray-500">Popular search terms</p>
-                    <div class="flex flex-wrap gap-2">
-                        <% searchTerms.forEach(function(term) { %>
-                            <a href="/search?q=<%= encodeURIComponent(term) %>"
-                                class="rounded-full bg-pink-50 px-3 py-1.5 text-sm font-medium text-pink-700 transition-colors hover:bg-pink-100">
-                                <%= term %>
-                            </a>
-                        <% }); %>
-                    </div>
-                </div>
-
-                <% if (results.length > 0) { %>
-                    <div class="mb-6">
-                        <h2 class="text-xl font-bold text-gray-800 mb-2">
-                            Found <%= results.length %> result<%= results.length !== 1 ? 's' : '' %>
-                        </h2>
-                    </div>
-                    <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                        <% results.forEach(function(pack) { %>
-                            <div class="sakura-pack-card">
-                                <a href="/packs/<%= pack._id %>" class="block">
-                                    <img src="<%= pack.thumbnailData || pack.thumbnail || '/images/default-thumbnail.svg' %>" alt="<%= pack.name %> Thumbnail"
-                                        class="w-full h-48 object-cover">
-                                </a>
-                                <div class="p-5">
-                                    <h3 class="pack-title">
-                                        <a href="/packs/<%= pack._id %>" class="hover:text-indigo-600 transition-colors"><%= pack.name %></a>
-                                    </h3>
-                                    <div class="flex flex-wrap gap-3 mb-3">
-                                        <span class="bg-gray-100 text-gray-800 text-xs font-medium px-2.5 py-0.5 rounded-full"><%= pack.resolution %></span>
-                                        <% if (pack.isPort) { %>
-                                            <span class="bg-red-100 text-red-800 text-xs font-medium px-2.5 py-0.5 rounded-full">Port</span>
-                                        <% } %>
-                                    </div>
-                                    <div class="flex items-center justify-between text-sm text-gray-500">
-                                        <span>
-                                            <img src="/images/default-avatar.svg" alt="Uploader Avatar" class="w-8 h-8 rounded-full mr-2">
-                                            <%= pack.uploader %>
-                                        </span>
-                                        <span><%= (pack.downloads || 0).toLocaleString() %> downloads</span>
-                                    </div>
-                                </div>
-                            </div>
-                        <% }); %>
-                    </div>
-                <% } else if (query) { %>
-                    <div class="text-center py-12">
-                        <p class="text-gray-500">No texture packs found matching "<%= query %>".</p>
-                        <a href="/upload"
-                            class="sakura-button mt-4">
-                            Upload Your First Pack
-                        </a>
-                    </div>
-                <% } %>
+    <% if (results.length) { %>
+      <p class="mt-8 text-sm text-gray-400">
+        Found <strong class="text-white"><%= results.length %></strong> result<%= results.length === 1 ? '' : 's' %>
+        for "<span class="text-pink-300"><%= query %></span>"
+      </p>
+      <div class="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <% results.forEach(function(pack) { %>
+          <article class="glass-card-hover overflow-hidden">
+            <a href="/packs/<%= pack._id %>" class="block">
+              <img src="<%= pack.thumbnailData ? '/packs/' + pack._id + '/thumbnail' : (pack.thumbnail || '/images/default-thumbnail.svg') %>"
+                alt="<%= pack.name %> thumbnail" class="pack-cover" loading="lazy"
+                onerror="this.onerror=null;this.src='/images/default-thumbnail.svg';">
+            </a>
+            <div class="p-5">
+              <h2 class="text-base font-semibold text-white">
+                <a href="/packs/<%= pack._id %>" class="transition-colors hover:text-pink-300"><%= pack.name %></a>
+              </h2>
+              <div class="mt-3 flex flex-wrap gap-2">
+                <span class="badge badge-neutral"><%= pack.resolution || 'PACK' %></span>
+                <% if (pack.category) { %><span class="badge badge-emerald"><%= pack.category %></span><% } %>
+                <% if (pack.isPort) { %><span class="badge badge-pink">Port</span><% } %>
+              </div>
+              <div class="mt-4 flex items-center justify-between text-xs text-gray-500">
+                <span class="flex items-center gap-2">
+                  <img src="/images/default-avatar.svg" alt="" class="h-6 w-6 rounded-full">
+                  <%= pack.uploader || 'Anonymous' %>
+                </span>
+                <span><%= (pack.downloads || 0).toLocaleString() %> downloads</span>
+              </div>
             </div>
-        </div>
-    </main>
+          </article>
+        <% }); %>
+      </div>
 
-    <footer class="bg-gray-800 text-gray-300 py-12">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <p class="text-center text-sm">&copy; 2026 TexturePack.xyz. All rights reserved.</p>
+      <% if (typeof pagination !== 'undefined' && pagination && pagination.totalPages > 1) { %>
+        <nav class="mt-10 flex items-center justify-center gap-3" aria-label="Search pagination">
+          <% if (pagination.hasPrev) { %>
+            <a class="pagination-link" href="/search?q=<%= encodeURIComponent(query) %>&page=<%= pagination.page - 1 %>">← Previous</a>
+          <% } %>
+          <span class="text-sm text-gray-500">Page <%= pagination.page %> of <%= pagination.totalPages %></span>
+          <% if (pagination.hasNext) { %>
+            <a class="pagination-link" href="/search?q=<%= encodeURIComponent(query) %>&page=<%= pagination.page + 1 %>">Next →</a>
+          <% } %>
+        </nav>
+      <% } %>
+    <% } else if (query) { %>
+      <div class="empty-state">
+        <p>No packs match "<span class="text-pink-300"><%= query %></span>".</p>
+        <p class="mt-2 text-sm text-gray-500">Try a category like PvP or a resolution like 32x.</p>
+        <div class="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+          <a href="/packs" class="btn-secondary">Browse all packs</a>
+          <a href="/upload" class="btn-primary">Upload a pack</a>
         </div>
-    </footer>
+      </div>
+    <% } else { %>
+      <div class="empty-state">
+        <p>Enter a search term to get started.</p>
+        <a href="/discover" class="btn-secondary mt-4">See what's trending</a>
+      </div>
+    <% } %>
+  </main>
 
-    <script src="/js/main.js"></script>
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
 </body>
 </html>

@@ -88,7 +88,7 @@ async function seedDatabase() {
     ];
 
     const result = await packsCollection.insertMany(testPacks);
-    console.log(`✅ Inserted ${result.insertedIds.length} test packs`);
+    console.log(`✅ Inserted ${Object.keys(result.insertedIds || {}).length} test packs`);
 
     await mongoose.connection.close();
   } catch (error) {

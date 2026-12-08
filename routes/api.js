@@ -21,7 +21,7 @@ const {
   requireAdmin,
   setAdminSession,
 } = require('../src/services/adminAuth');
-const { getBalance, listBalances, setBalance, spendCoins } = require('../src/services/coinService');
+const { creditCoins, getBalance, listBalances, setBalance, spendCoins } = require('../src/services/coinService');
 const { clearAccountSession, getAccountSession, setAccountSession } = require('../src/services/accountAuth');
 const { authenticateAccount, getAccountById, registerAccount, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank } = require('../src/services/accountService');
 const { addPackComment, getPackById, getPacksByIds, recordPackView, storePackBuffer, togglePackList } = require('../src/services/packService');
@@ -48,7 +48,42 @@ const {
 const { recordAuditLog } = require('../src/services/auditLog');
 
 const router = express.Router();
-const packEditUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 300 * 1024 * 1024 } });
+const packEditUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } });
+
+// Authenticate and authorise before the upload body is buffered, so an
+// anonymous caller cannot make the server hold 100 MB in memory.
+async function requirePackOwner(req, res, next) {
+  try {
+    const session = getAccountSession(req);
+    if (!session) return res.status(401).json({ error: 'Account authentication required.' });
+    const pack = await getPackById(req.params.id);
+    if (!pack) return res.status(404).json({ error: 'Pack not found.' });
+    if (!pack.uploaderId || String(pack.uploaderId) !== String(session.accountId)) {
+      return res.status(403).json({ error: 'Only the pack owner can edit this pack.' });
+    }
+    req.pack = pack;
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// One entitlement per account and item, so a double purchase cannot charge twice.
+let purchasesIndexReady = null;
+async function getPurchasesCollection() {
+  const { getAccountConnection } = require('../src/services/accountStore');
+  const collection = (await getAccountConnection()).db.collection('userPurchases');
+  if (!purchasesIndexReady) {
+    purchasesIndexReady = collection
+      .createIndex({ username: 1, itemId: 1 }, { unique: true })
+      .catch((error) => {
+        purchasesIndexReady = null;
+        throw error;
+      });
+  }
+  await purchasesIndexReady;
+  return collection;
+}
 
 // Stricter rate limiting for auth endpoints
 const authLimiter = rateLimit({
@@ -65,14 +100,8 @@ router.get('/csrf-token', (req, res) => {
   res.json({ csrfToken: req.csrfToken() });
 });
 
-router.patch('/packs/:id', packEditUpload.single('javaFile'), async (req, res, next) => {
+router.patch('/packs/:id', requirePackOwner, packEditUpload.single('javaFile'), async (req, res, next) => {
   try {
-    const session = getAccountSession(req);
-    const pack = await getPackById(req.params.id);
-    if (!session) return res.status(401).json({ error: 'Account authentication required.' });
-    if (!pack) return res.status(404).json({ error: 'Pack not found.' });
-    const ownsPack = pack.uploaderId && String(pack.uploaderId) === String(session.accountId);
-    if (!ownsPack) return res.status(403).json({ error: 'Only the pack owner can edit this pack.' });
     const updates = {
       bedrockVersion: String(req.body.bedrockVersion || '').trim().slice(0, 40),
       javaVersion: String(req.body.javaVersion || '').trim().slice(0, 40),
@@ -98,6 +127,9 @@ router.post('/account/register', authLimiter, async (req, res, next) => {
     setAccountSession(res, req, account);
     res.status(201).json({ authenticated: true, account });
   } catch (error) {
+    if (error && error.code === 11000) {
+      return res.status(409).json({ error: 'That username or email is already registered.' });
+    }
     if (/Username|email|Password|already/.test(error.message)) return res.status(400).json({ error: error.message });
     next(error);
   }
@@ -150,15 +182,32 @@ router.post('/shop/purchase', authLimiter, async (req, res, next) => {
       return res.status(400).json({ error: 'This item is not purchasable with coins.' });
     }
 
+    const purchasesCollection = await getPurchasesCollection();
+    const owned = await purchasesCollection.findOne({
+      username: session.username,
+      itemId: item._id.toString(),
+    });
+    if (owned) return res.status(409).json({ error: 'You already own this item.' });
+
     const balance = await spendCoins(session.username, item.price);
 
-    // Record purchase in userPurchases collection
-    const purchasesCollection = (await require('../src/services/accountStore').getAccountConnection()).db.collection('userPurchases');
-    await purchasesCollection.updateOne(
-      { username: session.username, itemId: item._id.toString() },
-      { $setOnInsert: { username: session.username, itemId: item._id.toString(), cosmeticId: item.cosmeticId, purchasedAt: new Date(), price: item.price } },
-      { upsert: true }
-    );
+    try {
+      await purchasesCollection.insertOne({
+        username: session.username,
+        itemId: item._id.toString(),
+        cosmeticId: item.cosmeticId,
+        purchasedAt: new Date(),
+        price: item.price,
+      });
+    } catch (error) {
+      // Never keep the coins when the entitlement could not be written.
+      if (error && error.code === 11000) {
+        await creditCoins(session.username, item.price).catch(() => {});
+        return res.status(409).json({ error: 'You already own this item.' });
+      }
+      await creditCoins(session.username, item.price).catch(() => {});
+      throw error;
+    }
 
     res.json({ success: true, balance: balance.balance, cosmeticId: item.cosmeticId, itemName: item.name });
   } catch (error) {
@@ -171,7 +220,7 @@ router.get('/shop/purchases', async (req, res, next) => {
   try {
     const session = getAccountSession(req);
     if (!session) return res.status(401).json({ error: 'Account authentication required.' });
-    const purchasesCollection = (await require('../src/services/accountStore').getAccountConnection()).db.collection('userPurchases');
+    const purchasesCollection = await getPurchasesCollection();
     const purchases = await purchasesCollection.find({ username: session.username }).toArray();
     const cosmeticIds = purchases.map(p => p.cosmeticId).filter(Boolean);
     res.json({ cosmeticIds });
@@ -357,7 +406,8 @@ router.post('/packs/:id/comments', async (req, res, next) => {
 router.get('/coins', async (req, res, next) => {
   try {
     const session = getAccountSession(req);
-    const username = String(session?.username || req.query.username || '').trim();
+    if (!session) return res.status(401).json({ error: 'Account authentication required.' });
+    const username = String(session.username).trim();
     const balance = await getBalance(username);
     res.json({ username, balance: balance?.balance ?? null, source: balance ? 'server' : 'local' });
   } catch (error) {
@@ -373,7 +423,15 @@ router.post('/ranks/purchase', authLimiter, async (req, res, next) => {
     const prices = { vip: 2500, mvp: 5000 };
     if (!prices[rank]) return res.status(400).json({ error: 'That rank is not available for coin purchase.' });
     const balance = await spendCoins(session.username, prices[rank]);
-    const issued = await issueRankKey(session.username, rank);
+    let issued;
+    try {
+      issued = await issueRankKey(session.username, rank);
+    } catch (error) {
+      // Refund rather than take coins for a key that was never issued.
+      await creditCoins(session.username, prices[rank]).catch(() => {});
+      console.error('Rank key issue failed:', error.message);
+      return res.status(503).json({ error: 'Could not issue your rank key right now. Your coins have been refunded.' });
+    }
     res.status(201).json({ rank, key: issued.key, balance: balance.balance, redeemUrl: '/redeem' });
   } catch (error) {
     if (/coins|rank|amount|account/.test(error.message)) return res.status(400).json({ error: error.message });
@@ -385,6 +443,12 @@ router.post('/ranks/redeem', authLimiter, async (req, res, next) => {
   try {
     const session = getAccountSession(req);
     if (!session) return res.status(401).json({ error: 'Account authentication required.' });
+    const keyStatus = await getRankKeyStatus(req.body.key);
+    if (keyStatus.status !== 'available') {
+      return res.status(400).json({
+        error: keyStatus.status === 'redeemed' ? 'That rank key has already been redeemed.' : 'That rank key is not valid.',
+      });
+    }
     const redeemed = await redeemRankKey(req.body.key, session.username);
     const account = await updateAccountRank(session.username, redeemed.rank);
     res.json({ redeemed: true, rank: account.rank });
@@ -394,7 +458,7 @@ router.post('/ranks/redeem', authLimiter, async (req, res, next) => {
   }
 });
 
-router.get('/ranks/key-status', async (req, res, next) => {
+router.get('/ranks/key-status', authLimiter, async (req, res, next) => {
   try {
     res.json(await getRankKeyStatus(req.query.key));
   } catch (error) {
@@ -670,7 +734,7 @@ router.post('/admin/rank-donations/:id/approve', requireAdmin, async (req, res, 
   }
 });
 
-router.get('/admin/access', (req, res) => {
+router.get('/admin/access', requireAdmin, (req, res) => {
   res.json({ isAdmin: isAdminUsername(req.query.username) });
 });
 
@@ -687,17 +751,17 @@ router.post('/admin/login', authLimiter, (req, res) => {
     return res.status(503).json({ error: 'Admin login is not configured on this server. Set ADMIN_PASSWORD in Render.' });
   }
 
-  // Constant-time comparison to prevent timing attacks
+  // Constant-time comparison to prevent timing attacks. timingSafeEqual throws
+  // on a length mismatch, so the lengths are compared first.
   const isValidUsername = isAdminUsername(username);
   const adminPassword = process.env.ADMIN_PASSWORD;
-  const passwordMatch = crypto.timingSafeEqual(
-    Buffer.from(password, 'utf8'),
-    Buffer.from(adminPassword, 'utf8')
-  );
+  const passwordBuffer = Buffer.from(password, 'utf8');
+  const expectedBuffer = Buffer.from(adminPassword, 'utf8');
+  const passwordMatch =
+    passwordBuffer.length === expectedBuffer.length &&
+    crypto.timingSafeEqual(passwordBuffer, expectedBuffer);
 
   if (!isValidUsername || !passwordMatch) {
-    // Always do the same work regardless of username validity
-    crypto.timingSafeEqual(Buffer.from('dummy'), Buffer.from('dummy'));
     return res.status(401).json({ error: 'Invalid admin credentials.' });
   }
 
@@ -736,7 +800,7 @@ router.get('/admin/collections/:collectionName', requireAdmin, async (req, res, 
   }
 });
 
-router.get('/firebase/status', async (req, res) => {
+router.get('/firebase/status', requireAdmin, async (req, res) => {
   if (isMongoConfigured()) {
     const mongoStatus = await getDataStoreStatus();
     return res.json({
@@ -762,7 +826,7 @@ router.get('/firebase/status', async (req, res) => {
   });
 });
 
-router.get('/firebase/collections', async (req, res, next) => {
+router.get('/firebase/collections', requireAdmin, async (req, res, next) => {
   try {
     const collections = await listCollections();
     res.json({ collections });
@@ -771,7 +835,7 @@ router.get('/firebase/collections', async (req, res, next) => {
   }
 });
 
-router.get('/firebase/collections/:collectionName', async (req, res, next) => {
+router.get('/firebase/collections/:collectionName', requireAdmin, async (req, res, next) => {
   try {
     const data = isMongoConfigured()
       ? await getMongoDocuments(req.params.collectionName, { limit: req.query.limit })
@@ -787,7 +851,7 @@ router.get('/firebase/collections/:collectionName', async (req, res, next) => {
   }
 });
 
-router.get('/firebase/summary', async (req, res, next) => {
+router.get('/firebase/summary', requireAdmin, async (req, res, next) => {
   try {
     const summary = isMongoConfigured()
       ? await getMongoDashboardSummary()

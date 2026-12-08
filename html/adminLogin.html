@@ -4,15 +4,59 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Admin sign in | Sakura</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     <style>
-        :root { --bg:#0b1113; --card:#11191c; --line:#263237; --text:#f2f6f4; --muted:#8c9a9d; --mint:#9ee2bd; --coral:#ff806b; }
-        * { box-sizing:border-box; } body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; background:radial-gradient(circle at 20% 10%,#18302d 0,transparent 35%),var(--bg); color:var(--text); font:14px/1.5 'DM Sans',ui-sans-serif,sans-serif; }
-        .card { width:min(420px,100%); padding:34px; background:rgba(17,25,28,.96); border:1px solid var(--line); border-radius:12px; box-shadow:0 24px 80px #0008; } .mark { display:grid; place-items:center; width:38px; height:38px; margin-bottom:26px; border:2px solid var(--mint); border-radius:12px 4px 12px 4px; color:var(--mint); font-weight:700; transform:rotate(-8deg); } h1 { margin:0; font:700 28px 'Space Grotesk',ui-sans-serif,sans-serif; } p { color:var(--muted); margin:8px 0 28px; } label { display:block; margin-top:17px; color:var(--muted); font-size:12px; font-weight:700; } input { width:100%; margin-top:7px; padding:12px; border:1px solid var(--line); border-radius:7px; outline:0; background:#0d1517; color:var(--text); } input:focus { border-color:var(--mint); } button { width:100%; margin-top:24px; padding:12px; border:0; border-radius:7px; background:var(--mint); color:var(--bg); font-weight:700; cursor:pointer; } button:disabled { opacity:.6; cursor:wait; } .error { min-height:20px; color:var(--coral); margin:14px 0 0; font-size:12px; } .back { display:block; margin-top:20px; color:var(--muted); text-align:center; text-decoration:none; font-size:12px; }
+        :root { --bg:#0b0b10; --card:rgba(20,20,28,.86); --line:rgba(255,255,255,.08); --text:#f9fafb; --muted:#9ca3af; --pink:#ec4899; --pink-light:#f472b6; --pink-text:#f9a8d4; --error:#fda4af; }
+        * { box-sizing:border-box; }
+        body {
+            margin:0; min-height:100vh; display:grid; place-items:center; padding:24px;
+            background-color:var(--bg);
+            background-image:radial-gradient(ellipse 75% 45% at 50% -10%, rgba(236,72,153,.18), transparent 70%);
+            background-attachment:fixed;
+            color:var(--text);
+            font:14px/1.5 'DM Sans', system-ui, -apple-system, sans-serif;
+        }
+        .card {
+            width:min(420px,100%); padding:34px;
+            background:var(--card); border:1px solid var(--line); border-radius:12px;
+            box-shadow:0 24px 80px rgba(0,0,0,.45);
+            backdrop-filter:blur(18px);
+        }
+        .mark {
+            display:grid; place-items:center; width:40px; height:40px; margin-bottom:24px;
+            border-radius:12px; background-image:linear-gradient(135deg,#f9a8d4,#db2777);
+            color:#fff; font-size:18px; line-height:1;
+        }
+        h1 { margin:0; font:700 28px 'Space Grotesk', 'DM Sans', sans-serif; letter-spacing:-.02em; color:#fff; }
+        p { color:var(--muted); margin:8px 0 28px; }
+        label { display:block; margin-top:17px; color:var(--muted); font-size:12px; font-weight:700; }
+        input {
+            width:100%; margin-top:7px; padding:12px;
+            border:1px solid var(--line); border-radius:8px; outline:0;
+            background:rgba(255,255,255,.04); color:#f3f4f6; font:inherit;
+            transition:border-color .2s, box-shadow .2s;
+        }
+        input::placeholder { color:#6b7280; }
+        input:focus { border-color:rgba(244,114,182,.6); box-shadow:0 0 0 3px rgba(236,72,153,.15); }
+        button {
+            width:100%; margin-top:24px; padding:12px; border:0; border-radius:8px;
+            background-image:linear-gradient(to right,#ec4899,#db2777);
+            color:#fff; font-weight:700; font:inherit; font-weight:700; cursor:pointer;
+            transition:transform .2s, box-shadow .2s;
+            box-shadow:0 10px 25px rgba(236,72,153,.25);
+        }
+        button:hover:not(:disabled) { background-image:linear-gradient(to right,#f472b6,#ec4899); transform:translateY(-1px); }
+        button:disabled { opacity:.6; cursor:wait; }
+        .error { min-height:20px; color:var(--error); margin:14px 0 0; font-size:12px; }
+        .back { display:block; margin-top:20px; color:var(--muted); text-align:center; text-decoration:none; font-size:12px; transition:color .2s; }
+        .back:hover { color:var(--pink-text); }
     </style>
 </head>
 <body>
     <main class="card">
-        <div class="mark">S</div>
+        <div class="mark" aria-hidden="true">🌸</div>
         <h1>Admin sign in</h1>
         <p>Use your administrator credentials to open the Sakura control room.</p>
         <form id="loginForm">

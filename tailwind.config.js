@@ -1,14 +1,19 @@
 module.exports = {
-  purge: [
-    './views/**/*.ejs',
-    './public/js/**/*.js',
-    './src/js/**/*.js',
-  ],
+  purge: {
+    enabled: true,
+    content: [
+      './views/**/*.ejs',
+      './html/**/*.html',
+      './public/js/**/*.js',
+      './js/**/*.js',
+    ],
+  },
   darkMode: 'class',
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['DM Sans', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['Space Grotesk', 'DM Sans', 'sans-serif'],
       },
     },
   },

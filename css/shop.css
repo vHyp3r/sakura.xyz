@@ -24,8 +24,11 @@ body {
 }
 
 .section-nav {
+	position: sticky;
+	top: 0.75rem;
+	z-index: 50;
 	width: min(1175px, calc(100% - 2rem));
-	margin: 1.5rem auto 0;
+	margin: 1rem auto 0;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -33,17 +36,19 @@ body {
 	padding: 0.35rem;
 	border: 1px solid var(--shop-border);
 	border-radius: 0.75rem;
-	background: rgba(9, 9, 13, 0.8);
-	box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+	background: rgba(9, 9, 13, 0.82);
+	box-shadow: 0 8px 30px rgba(0, 0, 0, 0.28);
+	backdrop-filter: blur(18px);
 }
 
 .section-nav a {
 	color: var(--shop-muted);
 	text-decoration: none;
-	padding: 0.55rem 0.75rem;
+	padding: 0.5rem 0.6rem;
 	border-radius: 0.5rem;
-	font-size: 0.8125rem;
+	font-size: 0.78rem;
 	font-weight: 600;
+	white-space: nowrap;
 	transition: color 160ms ease, background-color 160ms ease;
 }
 
@@ -56,7 +61,12 @@ body {
 .section-nav > a span { color: var(--shop-pink-light); }
 .section-nav a:hover,
 .section-nav a.active { color: #fff; background: rgba(236, 72, 153, 0.12); }
-.section-nav .links { display: flex; gap: 0.25rem; flex-wrap: wrap; }
+.section-nav .links { display: flex; gap: 0.15rem; flex-wrap: wrap; }
+
+@media (max-width: 767px) {
+	.section-nav { justify-content: center; }
+	.section-nav .links { display: none; }
+}
 
 .sakura-shop {
 	box-sizing: border-box;

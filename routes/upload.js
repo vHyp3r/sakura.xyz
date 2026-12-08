@@ -11,20 +11,34 @@ const { MCPACK } = require('../src/config/limits');
 // Zip bomb protection limits for .mcpack uploads
 const { MAX_ENTRIES: MAX_MCPACK_ENTRIES, MAX_UNCOMPRESSED_BYTES: MAX_MCPACK_UNCOMPRESSED, MAX_COMPRESSION_RATIO: MAX_MCPACK_COMPRESSION_RATIO } = MCPACK;
 
+const MAX_FILE_SIZE = 50 * 1024 * 1024;
+const MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024;
+
+// Only raster images are accepted as thumbnails. SVG is deliberately excluded:
+// it can carry script and the uploads directory is served from this origin.
+const THUMBNAIL_TYPES = new Map([
+  ['image/png', /\.png$/i],
+  ['image/jpeg', /\.jpe?g$/i],
+  ['image/webp', /\.webp$/i],
+  ['image/gif', /\.gif$/i],
+]);
+
+function uploadError(message, status = 400) {
+  const error = new Error(message);
+  error.status = status;
+  return error;
+}
+
 // Validate .mcpack file structure (must be a valid Bedrock pack with manifest.json)
-// Accepts either a Buffer or a file path (for streaming)
 function validateMcpack(input) {
   try {
-    // If input is a string, treat as file path and read only what we need
-    const zip = typeof input === 'string' ? new AdmZip(input) : new AdmZip(input);
+    const zip = new AdmZip(input);
     const entries = zip.getEntries();
 
-    // Check entry count
     if (entries.length > MAX_MCPACK_ENTRIES) {
       return { valid: false, error: `Pack contains too many files (max ${MAX_MCPACK_ENTRIES}).` };
     }
 
-    // Check total uncompressed size and compression ratio
     let totalUncompressed = 0;
     let totalCompressed = 0;
     let hasManifest = false;
@@ -48,14 +62,13 @@ function validateMcpack(input) {
       return { valid: false, error: 'Invalid .mcpack: missing manifest.json.' };
     }
 
-    // Validate manifest.json structure
     const manifestEntry = zip.getEntry('manifest.json');
     if (manifestEntry) {
       const manifest = JSON.parse(manifestEntry.getData().toString('utf8'));
       if (!manifest.header || !manifest.modules) {
         return { valid: false, error: 'Invalid manifest.json structure.' };
       }
-      if (!manifest.modules.some(m => m.type === 'resources')) {
+      if (!manifest.modules.some((m) => m.type === 'resources')) {
         return { valid: false, error: 'Pack must contain a resources module.' };
       }
     }
@@ -66,106 +79,163 @@ function validateMcpack(input) {
   }
 }
 
-// Configure multer for file uploads
 const storage = multer.diskStorage({
-    destination: function (req, file, cb) {
-        const uploadDir = path.join(__dirname, '../public/uploads');
-        // Create uploads directory if it doesn't exist
-        if (!fs.existsSync(uploadDir)) {
-            fs.mkdirSync(uploadDir, { recursive: true });
-        }
-        cb(null, uploadDir);
-    },
-    filename: function (req, file, cb) {
-        // Generate unique filename
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
+  destination: function (req, file, cb) {
+    const uploadDir = path.join(__dirname, '../public/uploads');
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
     }
+    cb(null, uploadDir);
+  },
+  filename: function (req, file, cb) {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname).toLowerCase());
+  },
 });
 
 const upload = multer({
-    storage: storage,
-    limits: {
-        fileSize: 50 * 1024 * 1024 // 50MB limit
-    },
-    fileFilter: function (req, file, cb) {
-        // Accept .mcpack files and images for thumbnails
-        if (path.extname(file.originalname).toLowerCase() === '.mcpack') {
-            cb(null, true);
-        } else if (file.mimetype.startsWith('image/')) {
-            cb(null, true);
-        } else {
-            cb(new Error('Only .mcpack files and images are allowed!'), false);
-        }
+  storage: storage,
+  limits: {
+    fileSize: MAX_FILE_SIZE,
+    files: 2,
+  },
+  fileFilter: function (req, file, cb) {
+    if (file.fieldname === 'packFile') {
+      if (path.extname(file.originalname).toLowerCase() !== '.mcpack') {
+        return cb(uploadError('The pack file must be a .mcpack file.'));
+      }
+      return cb(null, true);
     }
+
+    if (file.fieldname === 'thumbnail') {
+      const allowedName = THUMBNAIL_TYPES.get(file.mimetype);
+
+      if (!allowedName) {
+        return cb(uploadError('Thumbnails must be a PNG, JPEG, WebP or GIF image.'));
+      }
+      if (!allowedName.test(file.originalname)) {
+        return cb(uploadError('The thumbnail file extension does not match its image type.'));
+      }
+      return cb(null, true);
+    }
+
+    return cb(uploadError(`Unexpected file field "${file.fieldname}".`));
+  },
 });
+
+function removeFiles(files) {
+  Object.values(files || {})
+    .flat()
+    .forEach((file) => {
+      if (file && file.path) fs.promises.unlink(file.path).catch(() => {});
+    });
+}
 
 // Upload form page
 router.get('/', (req, res) => {
-    res.render('upload', { title: 'Upload Texture Pack' });
+  res.render('upload', { title: 'Upload Texture Pack', active: 'upload' });
 });
 
 // Handle file upload
-router.post('/', upload.fields([
+router.post(
+  '/',
+  upload.fields([
     { name: 'packFile', maxCount: 1 },
-    { name: 'thumbnail', maxCount: 1 }
-]), async (req, res) => {
+    { name: 'thumbnail', maxCount: 1 },
+  ]),
+  async (req, res, next) => {
+    const files = req.files || {};
     try {
-        if (!req.files || !req.files.packFile) {
-            return res.status(400).send('No pack file uploaded.');
-        }
+      if (!files.packFile || !files.packFile.length) {
+        removeFiles(files);
+        throw uploadError('Choose a .mcpack file to upload.');
+      }
 
-        const packFile = req.files.packFile[0];
-        const thumbnailFile = req.files.thumbnail ? req.files.thumbnail[0] : null;
-        const accountSession = getAccountSession(req);
+      const packFile = files.packFile[0];
+      const thumbnailFile = files.thumbnail ? files.thumbnail[0] : null;
 
-        // Validate .mcpack file content (not just extension) - pass file path to avoid loading entire file into memory
-        const validation = validateMcpack(packFile.path);
-        if (!validation.valid) {
-            fs.unlink(packFile.path, () => {});
-            if (thumbnailFile) fs.unlink(thumbnailFile.path, () => {});
-            return res.status(400).send(`Invalid pack file: ${validation.error}`);
-        }
+      const validation = validateMcpack(packFile.path);
+      if (!validation.valid) {
+        removeFiles(files);
+        throw uploadError(`Invalid pack file: ${validation.error}`);
+      }
 
-        const thumbnailData = thumbnailFile
-            ? `data:${thumbnailFile.mimetype};base64,${fs.readFileSync(thumbnailFile.path).toString('base64')}`
-            : '';
-        const fileStorageId = await storePackFile(packFile.path, packFile.originalname, packFile.mimetype);
+      if (thumbnailFile && thumbnailFile.size > MAX_THUMBNAIL_BYTES) {
+        removeFiles(files);
+        throw uploadError('That thumbnail is too large. The maximum size is 2 MB.');
+      }
 
-        const pack = await createPack({
-            name: req.body.packName,
-            description: req.body.description,
-            category: req.body.category,
-            tags: req.body.tags,
-            resolution: req.body.resolution,
-            uploader: accountSession?.username || 'Anonymous',
-            uploaderId: accountSession?.accountId || '',
-            file: `/uploads/${packFile.filename}`,
-            fileStorageId,
-            originalFileName: packFile.originalname,
-            thumbnail: thumbnailFile
-                ? `/uploads/${thumbnailFile.filename}`
-                : '/images/default-thumbnail.svg',
-            thumbnailData,
-        });
+      const accountSession = getAccountSession(req);
+      const thumbnailData = thumbnailFile
+        ? `data:${thumbnailFile.mimetype};base64,${fs.readFileSync(thumbnailFile.path).toString('base64')}`
+        : '';
+      const fileStorageId = await storePackFile(packFile.path, packFile.originalname, packFile.mimetype);
 
-        res.render('upload-success', {
-            title: 'Upload Successful',
-            packName: pack.name,
-            fileName: packFile.filename,
-            originalName: packFile.originalname,
-            thumbnail: thumbnailFile ? thumbnailFile.filename : null,
-            packId: pack._id,
-        });
+      const pack = await createPack({
+        name: req.body.packName,
+        description: req.body.description,
+        category: req.body.category,
+        tags: req.body.tags,
+        resolution: req.body.resolution,
+        uploader: accountSession?.username || 'Anonymous',
+        uploaderId: accountSession?.accountId || '',
+        file: `/uploads/${packFile.filename}`,
+        fileStorageId,
+        originalFileName: packFile.originalname,
+        thumbnail: thumbnailFile ? `/uploads/${thumbnailFile.filename}` : '/images/default-thumbnail.svg',
+        thumbnailData,
+      });
+
+      res.render('upload-success', {
+        title: 'Upload Successful',
+        active: 'upload',
+        packName: pack.name,
+        fileName: packFile.filename,
+        originalName: packFile.originalname,
+        thumbnail: thumbnailFile ? thumbnailFile.filename : null,
+        packId: pack._id,
+      });
     } catch (error) {
-        const uploadedFiles = req.files
-            ? Object.values(req.files).flat()
-            : [];
-        uploadedFiles.forEach((file) => {
-            fs.unlink(file.path, () => {});
-        });
-        res.status(500).send(`Upload failed: ${error.message}`);
+      if (error.status) {
+        removeFiles(files);
+      }
+      next(error);
     }
+  }
+);
+
+// Multer and validation failures get a readable page instead of a 500.
+router.use((error, req, res, next) => {
+  if (error instanceof multer.MulterError) {
+    removeFiles(req.files);
+
+    const status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    const message =
+      error.code === 'LIMIT_FILE_SIZE'
+        ? 'That file is too large. The maximum size is 50 MB.'
+        : 'That upload could not be processed. Check the file fields and try again.';
+
+    return res.status(status).render('error', {
+      title: 'Upload failed',
+      message,
+      status,
+    });
+  }
+
+  if (error.status && error.status < 500) {
+    return res.status(error.status).render('error', {
+      title: 'Upload failed',
+      message: error.message,
+      status: error.status,
+    });
+  }
+
+  console.error('Upload failed:', error);
+  return res.status(500).render('error', {
+    title: 'Upload failed',
+    message: 'The pack could not be saved. Please try again in a moment.',
+    status: 500,
+  });
 });
 
 module.exports = router;

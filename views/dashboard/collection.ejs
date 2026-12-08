@@ -23,14 +23,14 @@
         </div>
       <% } else { %>
         <div class="mt-8 overflow-x-auto rounded-2xl border border-subtle">
-          <table class="min-w-full divide-y divide-white/5">
+          <table class="min-w-full divide-y divide-gray-800">
             <thead class="bg-glass-subtle">
               <tr>
                 <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-400">Document ID</th>
                 <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-400">Preview</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-white/5">
+            <tbody class="divide-y divide-gray-800">
               <% data.documents.forEach(function(doc) { %>
                 <tr class="hover-bg-glass-light align-top">
                   <td class="px-4 py-4 text-sm font-medium text-pink-300 whitespace-nowrap"><%= doc.id %></td>

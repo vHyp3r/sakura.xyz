@@ -2,10 +2,32 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in | Sakura</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
-    :root { --bg:#101717; --card:#18211f; --line:#30403b; --text:#f3f7f2; --muted:#a5b3ad; --accent:#9ee2bd; --error:#ff9687; }
-    * { box-sizing:border-box } body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; background:radial-gradient(circle at 20% 10%,#204337,transparent 40%),var(--bg); color:var(--text); font:15px/1.5 ui-sans-serif,system-ui,sans-serif }
-    main { width:min(420px,100%); padding:32px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 24px 80px #0008 } h1 { margin:0 0 6px; font-size:28px } p { margin:0 0 25px; color:var(--muted) } label { display:block; margin-top:15px; color:var(--muted); font-size:13px; font-weight:700 } input { width:100%; margin-top:6px; padding:12px; border:1px solid var(--line); border-radius:7px; background:#111a18; color:var(--text); font:inherit } button { width:100%; margin-top:24px; padding:12px; border:0; border-radius:7px; background:var(--accent); color:#101717; font-weight:700; cursor:pointer } .switch { margin-top:20px; text-align:center; font-size:13px } a { color:var(--accent); cursor:pointer } .error { min-height:21px; margin:13px 0 0; color:var(--error); font-size:13px }
+    :root { --bg:#0b0b10; --card:rgba(20,20,28,.86); --line:rgba(255,255,255,.08); --text:#f9fafb; --muted:#9ca3af; --accent:#ec4899; --accent-light:#f472b6; --accent-text:#f9a8d4; --error:#fda4af; }
+    * { box-sizing:border-box }
+    body {
+      margin:0; min-height:100vh; display:grid; place-items:center; padding:24px;
+      background-color:var(--bg);
+      background-image:radial-gradient(ellipse 75% 45% at 50% -10%, rgba(236,72,153,.18), transparent 70%);
+      background-attachment:fixed;
+      color:var(--text); font:15px/1.5 'DM Sans', system-ui, -apple-system, sans-serif;
+    }
+    main { width:min(420px,100%); padding:32px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 24px 80px rgba(0,0,0,.45); backdrop-filter:blur(18px) }
+    h1 { margin:0 0 6px; font:700 28px 'Space Grotesk', 'DM Sans', sans-serif; letter-spacing:-.02em; color:#fff }
+    p { margin:0 0 25px; color:var(--muted) }
+    label { display:block; margin-top:15px; color:var(--muted); font-size:13px; font-weight:700 }
+    input { width:100%; margin-top:6px; padding:12px; border:1px solid var(--line); border-radius:8px; background:rgba(255,255,255,.04); color:#f3f4f6; font:inherit; outline:none; transition:border-color .2s, box-shadow .2s }
+    input:focus { border-color:rgba(244,114,182,.6); box-shadow:0 0 0 3px rgba(236,72,153,.15) }
+    button { width:100%; margin-top:24px; padding:12px; border:0; border-radius:8px; background-image:linear-gradient(to right,#ec4899,#db2777); color:#fff; font:inherit; font-weight:700; cursor:pointer; box-shadow:0 10px 25px rgba(236,72,153,.25); transition:transform .2s }
+    button:hover:not(:disabled) { background-image:linear-gradient(to right,#f472b6,#ec4899); transform:translateY(-1px) }
+    button:disabled { opacity:.6; cursor:wait }
+    .switch { margin-top:20px; text-align:center; font-size:13px; color:var(--muted) }
+    a { color:var(--accent-text); cursor:pointer; text-decoration:none; transition:color .2s }
+    a:hover { color:#fbcfe8; text-decoration:underline }
+    .error { min-height:21px; margin:13px 0 0; color:var(--error); font-size:13px }
   </style>
 </head>
 <body><main><h1 id="title">Welcome back</h1><p id="subtitle">Sign in to your own Sakura account.</p><form id="accountForm"><label id="usernameLabel">Username or email<input name="username" autocomplete="username" required></label><label id="emailLabel" hidden>Email<input name="email" type="email" autocomplete="email"></label><label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label><button id="submit" type="submit">Sign in</button><div class="error" id="error" role="alert"></div></form><div class="switch"><span id="switchText">New here?</span> <a id="switchMode">Create an account</a></div></main>

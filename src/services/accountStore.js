@@ -29,6 +29,11 @@ async function getAccountConnection() {
       dbName: process.env.ACCOUNTINFO_DB_NAME || 'accountInfo',
       serverSelectionTimeoutMS: 5000,
     });
+    // Without a listener a connection error is an unhandled 'error' event and
+    // takes the whole process down.
+    accountConnection.on('error', (error) => {
+      console.error('Account database connection error:', error.message);
+    });
   }
   if (accountConnection.readyState !== 1) await accountConnection.asPromise();
   return accountConnection;
@@ -37,11 +42,17 @@ async function getAccountConnection() {
 async function getAccountCollection() {
   const connection = await getAccountConnection();
   const collection = connection.db.collection('accounts');
-  indexesReady ||= Promise.all([
-    collection.createIndex({ username: 1 }, { unique: true }),
-    collection.createIndex({ email: 1 }, { unique: true }),
-    collection.createIndex({ discoverable: 1, username: 1 }),
-  ]);
+  if (!indexesReady) {
+    indexesReady = Promise.all([
+      collection.createIndex({ username: 1 }, { unique: true }),
+      collection.createIndex({ email: 1 }, { unique: true }),
+      collection.createIndex({ discoverable: 1, username: 1 }),
+    ]).catch((error) => {
+      // Do not cache a rejection forever: allow the next request to retry.
+      indexesReady = null;
+      throw error;
+    });
+  }
   await indexesReady;
   return collection;
 }

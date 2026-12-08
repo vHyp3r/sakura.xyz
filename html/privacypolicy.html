@@ -3,18 +3,58 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Privacy Policy</title>
+	<title>Privacy Policy | Sakura</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 	<style>
-		:root { color-scheme: light dark; }
-		body { margin: 0; font: 1rem/1.7 system-ui, -apple-system, sans-serif; color: #222; background: #f7f7f7; }
-		main { max-width:  min(760px, calc(100% - 2rem)); margin: 3rem auto; padding: 2.5rem; background: #fff; border-radius: 12px; box-shadow: 0 2px 16px #0001; }
-		h1 { line-height: 1.2; margin-top: 0; } h2 { margin-top: 2rem; line-height: 1.3; }
-		a { color: #06c; } li { margin: .4rem 0; }
-		@media (prefers-color-scheme: dark) { body { color: #eee; background: #181818; } main { background: #242424; box-shadow: 0 2px 16px #0006; } a { color: #8ab4f8; } }
+		:root { --bg:#0b0b10; --card:rgba(20,20,28,.82); --line:rgba(255,255,255,.08); --ink:#f9fafb; --body:#d1d5db; --muted:#9ca3af; --accent:#ec4899; --accent-text:#f9a8d4; }
+		* { box-sizing:border-box; }
+		body {
+			margin:0; min-height:100vh;
+			background-color:var(--bg);
+			background-image:radial-gradient(ellipse 75% 45% at 50% -10%, rgba(236,72,153,.14), transparent 70%);
+			background-attachment:fixed;
+			color:var(--body);
+			font:1rem/1.75 'DM Sans', system-ui, -apple-system, sans-serif;
+		}
+		.site-topbar { position:fixed; top:0; left:0; right:0; z-index:50; height:72px; border-bottom:1px solid var(--line); background:rgba(9,9,13,.8); backdrop-filter:blur(18px); }
+		.site-topbar-inner { display:flex; align-items:center; justify-content:space-between; height:100%; max-width:1120px; margin:0 auto; padding:0 16px; }
+		.site-brand { display:flex; align-items:center; gap:8px; font-family:'Space Grotesk','DM Sans',sans-serif; font-size:18px; font-weight:700; color:#fff; text-decoration:none; letter-spacing:-.02em; }
+		.site-brand span.mark { display:grid; place-items:center; width:36px; height:36px; border-radius:12px; background-image:linear-gradient(135deg,#f9a8d4,#db2777); font-size:17px; }
+		.site-brand .xyz { color:var(--accent-text); }
+		.site-topbar-links { display:none; align-items:center; gap:26px; }
+		.site-topbar-links a { color:var(--muted); font-size:14px; font-weight:500; text-decoration:none; transition:color .2s; }
+		.site-topbar-links a:hover { color:#fff; }
+		@media (min-width: 768px) { .site-topbar-links { display:flex; } }
+		main { max-width:min(760px, calc(100% - 2rem)); margin:0 auto; padding:104px 0 48px; }
+		.card { padding:2.5rem; background:var(--card); border:1px solid var(--line); border-radius:12px; backdrop-filter:blur(18px); box-shadow:0 24px 60px rgba(0,0,0,.35); }
+		h1 { font-family:'Space Grotesk','DM Sans',sans-serif; line-height:1.2; margin-top:0; color:var(--ink); font-size:32px; letter-spacing:-.02em; }
+		h2 { font-family:'Space Grotesk','DM Sans',sans-serif; margin-top:2rem; line-height:1.3; color:var(--ink); font-size:20px; }
+		strong { color:var(--ink); }
+		a { color:var(--accent-text); }
+		li { margin:.4rem 0; }
+		ul { padding-left:1.25rem; }
+		.site-footer { margin-top:2rem; border-top:1px solid var(--line); padding-top:1.5rem; text-align:center; color:#6b7280; font-size:13px; }
+		@media (max-width: 600px) { .card { padding:1.5rem; } h1 { font-size:26px; } }
 	</style>
 </head>
 <body>
+	<nav class="site-topbar" aria-label="Sakura">
+		<div class="site-topbar-inner">
+			<a class="site-brand" href="/"><span class="mark" aria-hidden="true">🌸</span>sakura<span class="xyz">.xyz</span></a>
+			<div class="site-topbar-links">
+				<a href="/">Home</a>
+				<a href="/packs">Packs</a>
+				<a href="/discover">Discover</a>
+				<a href="/shop">Shop</a>
+				<a href="/profile">Profile</a>
+				<a href="/dashboard">Dashboard</a>
+			</div>
+		</div>
+	</nav>
 	<main>
+		<article class="card">
 		<h1>Privacy Policy</h1>
 		<p><strong>Last updated: February 21, 2025</strong></p>
 		<p>This Privacy Policy explains how this project ("we," "us," or "our") collects, uses, discloses, and protects information when you use the project, its website, applications, or related services (collectively, the "Services").</p>
@@ -61,6 +101,9 @@
 
 		<h2>Contact Us</h2>
 		<p>For privacy questions or requests, contact us at sakurasupport1@proton.me.</p>
+		</article>
+		<footer class="site-footer">© <span id="year">2026</span> sakura.xyz. All rights reserved.</footer>
 	</main>
+	<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
 </body>
 </html>

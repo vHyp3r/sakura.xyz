@@ -22,7 +22,11 @@ async function getBalancesCollection() {
   const collection = mongoose.connection.db.collection(COLLECTION_NAME);
   // Ensure unique index on username (created once)
   if (!balancesIndexReady) {
-    balancesIndexReady = collection.createIndex({ username: 1 }, { unique: true });
+    balancesIndexReady = collection.createIndex({ username: 1 }, { unique: true }).catch((error) => {
+      // Do not cache a rejection forever: allow the next request to retry.
+      balancesIndexReady = null;
+      throw error;
+    });
   }
   await balancesIndexReady;
   return collection;
@@ -135,6 +139,26 @@ async function spendCoins(username, amount) {
   return result;
 }
 
+// Used to undo a spend when the thing it paid for could not be delivered.
+async function creditCoins(username, amount) {
+  const normalizedUsername = normalizeUsername(username);
+  const numericAmount = Number(amount);
+
+  if (!normalizedUsername || !Number.isInteger(numericAmount) || numericAmount < 1) {
+    throw new Error('A valid coin amount is required.');
+  }
+
+  const status = await getDataStoreStatus();
+  if (!status.connected) throw new Error(status.message);
+
+  await getBalancesCollection();
+  return mongoose.connection.db.collection(COLLECTION_NAME).findOneAndUpdate(
+    { username: normalizedUsername },
+    { $inc: { balance: numericAmount }, $set: { updatedAt: new Date(), updatedBy: 'refund' } },
+    { returnDocument: 'after' }
+  );
+}
+
 async function listBalances(limit = 50) {
   const status = await getDataStoreStatus();
   if (!status.connected) throw new Error(status.message);
@@ -150,6 +174,7 @@ async function listBalances(limit = 50) {
 
 module.exports = {
   DEFAULT_BALANCE,
+  creditCoins,
   getBalance,
   getCooldownMs,
   listBalances,

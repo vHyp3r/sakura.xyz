@@ -51,8 +51,8 @@ texturepack.xyz/
 │   ├── js/
 │   │   └── main.js
 │   ├── images/
-│   │   ├── default-thumbnail.png
-│   │   └── default-avatar.png
+│   │   ├── default-thumbnail.svg
+│   │   └── default-avatar.svg
 │   └── uploads/          (Uploaded files stored here)
 ├── views/
 │   ├── index.ejs
@@ -64,8 +64,12 @@ texturepack.xyz/
 │   │   └── detail.ejs
 │   ├── search/
 │   │   └── results.ejs
-│   └── discover/
-│       └── index.ejs
+│   ├── discover/
+│   │   └── index.ejs
+│   └── partials/
+│       ├── head.ejs
+│       ├── nav.ejs
+│       └── footer.ejs
 ├── routes/
 │   ├── index.js
 │   ├── packs.js
@@ -119,6 +123,13 @@ npm run dev
 
 ## API Endpoints
 
+Every mutating `/api` request (`POST`, `PATCH`, `DELETE`) must send the token from
+`GET /api/csrf-token` back in the `X-CSRF-Token` header, using the `_csrf` cookie
+that request sets. Pages load `public/js/csrf-fetch.js` to attach it automatically
+for `fetch` calls. Endpoints that read or change a signed-in user's data also
+require that account's session and return `401` when it is missing.
+
+- `GET /api/csrf-token` - Issue a CSRF token
 - `POST /api/account/register` - Create an account
 - `POST /api/account/login` - Sign in
 - `GET /api/account/me` - Read the signed-in account
@@ -149,12 +160,16 @@ items remain available alongside custom items.
 - `GET /packs` - List all texture packs
 - `GET /packs/:id` - View specific texture pack
 - `GET /packs/:id/download` - Download texture pack file
+- `GET /packs/:id/thumbnail` - Serve the stored thumbnail image (redirects to the default when absent)
 - `GET /upload` - Upload form
 - `POST /upload` - Handle file upload
 - `GET /search` - Search texture packs
 - `GET /discover` - Discover popular packs
 - `GET /random` - Redirect to random pack
 - `GET /banner-maker` - Open the client-side banner and cape maker
+- `GET /shop`, `/validate`, `/redeem`, `/donate` - Shop, pack converter, rank redemption and donation pages
+- `GET /login`, `/profile`, `/dashboard` - Account sign in, creator profile and admin dashboard (signed-in / admin only)
+- `GET /admin` - Admin panel (admin session required)
 
 The banner maker uses the MIT-licensed 20×40 pattern masks from
 [apehum/mc-banner-generator](https://github.com/apehum/mc-banner-generator).
@@ -191,7 +206,15 @@ The account database is `accountInfo`, a separate database inside the existing M
 
 ## File Uploads
 
-Uploaded texture packs (.mcpack files) are stored in the `public/uploads/` directory. The application accepts files up to 50MB in size.
+Uploaded texture packs are stored in the `public/uploads/` directory. `/upload` accepts:
+
+- One `.mcpack` pack file up to 100 MB (must contain a `manifest.json`)
+- One optional thumbnail up to 2 MB, restricted to PNG, JPEG, WebP or GIF (SVG is rejected)
+
+Thumbnails are stored on the pack document and streamed from
+`/packs/:id/thumbnail` with a `Cache-Control` header, so pages never inline base64
+image data. The `POST /upload` form includes a CSRF field, and `PATCH /api/packs/:id`
+verifies that the requester owns the pack before accepting an upload.
 
 ## License
 

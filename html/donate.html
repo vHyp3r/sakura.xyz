@@ -4,10 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Donate for Donator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/admin-assets/shop.css">
 </head>
 <body>
-  <nav class="section-nav" aria-label="Sakura sections"><a href="/">🌸 sakura<span>.xyz</span></a><div class="links"><a href="/shop">Shop</a><a class="active" href="/donate">Donate</a><a href="/redeem">Redeem</a></div></nav>
+  <nav class="section-nav" aria-label="Sakura sections"><a href="/" aria-label="Sakura home">🌸 sakura<span>.xyz</span></a><div class="links"><a href="/">Home</a><a href="/packs">Packs</a><a href="/discover">Discover</a><a href="/shop">Shop</a><a href="/validate">Validate</a><a href="/redeem">Redeem</a><a class="active" href="/donate">Donate</a><a href="/profile">Profile</a><a href="/admin">Admin</a></div></nav>
   <main class="sakura-shop donation-page">
     <h1>Support Sakura</h1>
     <p class="shop-sub">Send at least $1 USD in crypto, then submit the transaction hash to receive a Donator rank key after verification.</p>
@@ -35,6 +38,7 @@
     <p id="donation-message" class="shop-message" aria-live="polite"></p>
     <p><a href="/redeem">Already have a key? Redeem it here.</a></p>
   </main>
+  <script src="/js/csrf-fetch.js"></script>
   <script>
     const form = document.querySelector('#donation-form');
     const message = document.querySelector('#donation-message');

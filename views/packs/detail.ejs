@@ -1,60 +1,142 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= title %></title>
-  <link rel="stylesheet" href="/css/tailwind.css"><link rel="stylesheet" href="/css/legacy-pages.css">
+  <link rel="stylesheet" href="/css/tailwind.css">
 </head>
-<body class="library-page">
-  <%- include('../partials/nav') %>
-  <main class="detail-main">
-    <p class="detail-breadcrumb"><a href="/packs">‹ Library</a> / <%= pack.category || 'Texture pack' %> / <span><%= pack.name %></span></p>
-    <div class="detail-layout">
-      <section class="detail-media"><div class="media-tabs"><span class="active">▧ Screenshot</span><span>◉ Clip</span></div><div class="detail-image-wrap"><img src="<%= pack.thumbnailData || pack.thumbnail || '/images/default-thumbnail.svg' %>" alt="<%= pack.name %> screenshot" onerror="this.onerror=null;this.src='/images/default-thumbnail.svg';"><span class="media-label">● SCREENSHOT 1 / 1</span><span class="media-resolution"><%= pack.resolution || 'PACK' %></span></div><p class="detail-description"><%= pack.description || 'No description provided for this texture pack.' %></p></section>
-      <aside class="detail-panel">
-        <div class="detail-title"><h1><%= pack.name %></h1><p><span class="online-dot"></span> Community pack <span>·</span> <%= pack.resolution || 'Bedrock' %></p></div>
-        <div class="detail-creator"><img src="<%= (typeof owner !== 'undefined' && owner && owner.profilePicture) || '/images/default-avatar.svg' %>" alt="<%= pack.uploader || 'Anonymous' %> profile picture"><div><span>CREATED BY</span><strong><%= pack.uploader || 'Anonymous' %></strong></div><% if (typeof isOwner !== 'undefined' && isOwner) { %><span class="detail-owner-label">YOUR PACK</span><% } else { %><a href="/search?q=<%= encodeURIComponent(pack.uploader || '') %>">＋ FOLLOW</a><% } %></div>
-        <div class="detail-stats">
-          <div><strong><%= (pack.downloads || 0).toLocaleString() %></strong><span>DOWNLOADS</span></div>
-          <div><strong id="packViews"><%= (pack.views || 0).toLocaleString() %></strong><span>VIEWS</span></div>
-          <div><strong id="packLikes"><%= (pack.likedBy || []).length %></strong><span>LIKES</span></div>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'packs' }) %>
+
+  <main class="mx-auto mt-8 max-w-6xl px-4 sm:px-6 lg:px-8">
+    <p class="text-sm text-gray-500">
+      <a href="/packs" class="transition-colors hover:text-pink-300">‹ Library</a>
+      / <%= pack.category || 'Texture pack' %>
+      / <span class="text-gray-300"><%= pack.name %></span>
+    </p>
+
+    <div class="mt-6 grid gap-8 lg:grid-cols-5">
+      <section class="lg:col-span-3">
+        <div class="glass-card overflow-hidden">
+          <div class="flex items-center gap-2 border-b border-subtle px-4 py-2 text-xs text-gray-500">
+            <span class="rounded-md bg-glass-light px-2 py-1 text-white">▧ Screenshot</span>
+            <span class="px-2 py-1">◉ Clip</span>
+          </div>
+          <div class="relative">
+            <img src="<%= pack.thumbnailData ? '/packs/' + pack._id + '/thumbnail' : (pack.thumbnail || '/images/default-thumbnail.svg') %>"
+              alt="<%= pack.name %> screenshot" class="h-72 w-full object-cover sm:h-96"
+              onerror="this.onerror=null;this.src='/images/default-thumbnail.svg';">
+            <span class="badge badge-neutral absolute bottom-3 left-3">● Screenshot 1 / 1</span>
+            <span class="badge badge-pink absolute bottom-3 right-3"><%= pack.resolution || 'PACK' %></span>
+          </div>
         </div>
-        <div class="edition-switch"><button type="button" class="active" data-edition="bedrock">◈ Bedrock</button><button type="button" data-edition="java" <%= pack.javaFileStorageId ? '' : 'disabled' %>>Java Edition</button></div>
-        <div class="version-select" id="versionSelect">✓ Minecraft Bedrock <span><%= pack.bedrockVersion || 'Version not specified' %></span></div>
-        <% if (fileAvailable) { %><a class="detail-download" href="/packs/<%= pack._id %>/download">⇩ &nbsp; DOWNLOAD</a><% } else { %><div class="detail-unavailable">Download file unavailable</div><% } %>
-        <button class="detail-secondary" id="savePackButton" type="button">＋ ADD TO LIBRARY</button>
-        <div class="detail-actions" aria-label="Pack actions">
-          <button id="likePackButton" type="button" title="Like this pack">♡</button>
-          <button id="authorPackButton" type="button" title="View more by this author">⌁</button>
-          <button id="commentPackButton" type="button" title="Comments">◌</button>
-          <button id="superReactButton" type="button" title="Send a super reaction">⌯</button>
+        <p class="mt-4 text-sm leading-relaxed text-gray-400"><%= pack.description || 'No description provided for this texture pack.' %></p>
+      </section>
+
+      <aside class="lg:col-span-2">
+        <span class="section-label"><%= pack.category || 'Texture pack' %></span>
+        <h1 class="page-title mt-4"><%= pack.name %></h1>
+        <p class="mt-2 text-sm text-gray-500">
+          <span class="inline-flex h-2 w-2 rounded-full bg-green-400"></span>
+          Community pack · <%= pack.resolution || 'Bedrock' %>
+        </p>
+
+        <div class="glass-card mt-5 flex items-center gap-3 p-4">
+          <img src="<%= (typeof owner !== 'undefined' && owner && owner.profilePicture) || '/images/default-avatar.svg' %>"
+            alt="<%= pack.uploader || 'Anonymous' %> profile picture" class="h-10 w-10 rounded-full object-cover">
+          <div class="min-w-0">
+            <p class="text-xs uppercase tracking-wider text-gray-500">Created by</p>
+            <p class="truncate text-sm font-semibold text-white"><%= pack.uploader || 'Anonymous' %></p>
+          </div>
+          <% if (typeof isOwner !== 'undefined' && isOwner) { %>
+            <span class="badge badge-pink ml-auto">Your pack</span>
+          <% } else { %>
+            <a href="/search?q=<%= encodeURIComponent(pack.uploader || '') %>" class="badge badge-neutral ml-auto">＋ Follow</a>
+          <% } %>
         </div>
-        <p class="detail-action-status" id="packActionStatus" aria-live="polite"></p>
+
+        <dl class="mt-4 grid grid-cols-3 gap-3">
+          <div class="glass-card p-3 text-center">
+            <dd class="text-lg font-bold text-white"><%= (pack.downloads || 0).toLocaleString() %></dd>
+            <dt class="mt-1 text-xs uppercase tracking-wider text-gray-500">Downloads</dt>
+          </div>
+          <div class="glass-card p-3 text-center">
+            <dd id="packViews" class="text-lg font-bold text-white"><%= (pack.views || 0).toLocaleString() %></dd>
+            <dt class="mt-1 text-xs uppercase tracking-wider text-gray-500">Views</dt>
+          </div>
+          <div class="glass-card p-3 text-center">
+            <dd id="packLikes" class="text-lg font-bold text-white"><%= (pack.likedBy || []).length %></dd>
+            <dt class="mt-1 text-xs uppercase tracking-wider text-gray-500">Likes</dt>
+          </div>
+        </dl>
+
+        <div class="mt-4 flex gap-2">
+          <button type="button" class="btn-secondary flex-1" data-edition="bedrock">◈ Bedrock</button>
+          <button type="button" class="btn-secondary flex-1" data-edition="java" <%= pack.javaFileStorageId ? '' : 'disabled' %>>Java Edition</button>
+        </div>
+        <div id="versionSelect" class="mt-3 flex items-center justify-between rounded-lg border border-subtle bg-glass-subtle px-4 py-3 text-sm text-gray-300">
+          <span>✓ Minecraft Bedrock</span>
+          <span class="text-gray-500"><%= pack.bedrockVersion || 'Version not specified' %></span>
+        </div>
+
+        <% if (fileAvailable) { %>
+          <a class="btn-primary mt-4 w-full" href="/packs/<%= pack._id %>/download">⇩ Download</a>
+        <% } else { %>
+          <div class="mt-4 rounded-lg border border-subtle bg-glass-subtle px-4 py-3 text-center text-sm text-gray-400">Download file unavailable</div>
+        <% } %>
+
+        <button class="btn-secondary mt-3 w-full" id="savePackButton" type="button">＋ Add to library</button>
+
+        <div class="mt-3 grid grid-cols-4 gap-2" aria-label="Pack actions">
+          <button id="likePackButton" type="button" title="Like this pack" class="btn-secondary px-0 py-2 text-lg">♡</button>
+          <button id="authorPackButton" type="button" title="View more by this author" class="btn-secondary px-0 py-2 text-lg">⌁</button>
+          <button id="commentPackButton" type="button" title="Comments" class="btn-secondary px-0 py-2 text-lg">◌</button>
+          <button id="superReactButton" type="button" title="Send a super reaction" class="btn-secondary px-0 py-2 text-lg">⌯</button>
+        </div>
+        <p class="mt-2 min-h-[1.25rem] text-sm text-pink-300" id="packActionStatus" aria-live="polite"></p>
+
         <% if (isOwner) { %>
-          <form class="pack-edit-form" id="packEditForm" enctype="multipart/form-data">
-            <strong>Update your pack</strong>
-            <label>Bedrock version<input name="bedrockVersion" value="<%= pack.bedrockVersion || '' %>" placeholder="e.g. 1.21.11"></label>
-            <label>Java version<input name="javaVersion" value="<%= pack.javaVersion || '' %>" placeholder="e.g. 1.21.1"></label>
-            <label>Java pack (.zip)<input name="javaFile" type="file" accept=".zip"></label>
-            <button type="submit">Save pack details</button>
-            <p id="packEditStatus" aria-live="polite"></p>
+          <form class="glass-card mt-4 space-y-3 p-4" id="packEditForm" enctype="multipart/form-data">
+            <strong class="block text-sm font-semibold text-white">Update your pack</strong>
+            <label class="block">
+              <span class="field-label">Bedrock version</span>
+              <input class="field-input" name="bedrockVersion" value="<%= pack.bedrockVersion || '' %>" placeholder="e.g. 1.21.11">
+            </label>
+            <label class="block">
+              <span class="field-label">Java version</span>
+              <input class="field-input" name="javaVersion" value="<%= pack.javaVersion || '' %>" placeholder="e.g. 1.21.1">
+            </label>
+            <label class="block">
+              <span class="field-label">Java pack (.zip)</span>
+              <input class="field-input" name="javaFile" type="file" accept=".zip">
+            </label>
+            <button type="submit" class="btn-primary w-full">Save pack details</button>
+            <p class="text-sm text-pink-300" id="packEditStatus" aria-live="polite"></p>
           </form>
         <% } %>
       </aside>
     </div>
-    <section class="pack-comments" id="packComments" aria-labelledby="commentsTitle">
-      <div class="pack-comments-heading"><h2 id="commentsTitle">Comments</h2><span id="commentCount"><%= (pack.comments || []).length %></span></div>
-      <div id="commentList"></div>
-      <form id="commentForm">
-        <label for="commentBody" class="sr-only">Add a comment</label>
-        <textarea id="commentBody" maxlength="500" placeholder="Share your thoughts..." required></textarea>
-        <button type="submit">Post comment</button>
+
+    <section class="mt-10" id="packComments" aria-labelledby="commentsTitle">
+      <div class="flex items-center justify-between">
+        <h2 id="commentsTitle" class="text-xl font-semibold text-white">Comments</h2>
+        <span id="commentCount" class="badge badge-neutral"><%= (pack.comments || []).length %></span>
+      </div>
+      <div id="commentList" class="mt-4 space-y-3"></div>
+      <form id="commentForm" class="glass-card mt-4 space-y-3 p-4">
+        <label for="commentBody" class="field-label">Add a comment</label>
+        <textarea id="commentBody" class="field-textarea" maxlength="500" placeholder="Share your thoughts..." required></textarea>
+        <button type="submit" class="btn-primary">Post comment</button>
       </form>
     </section>
   </main>
+
+  <%- include('../partials/footer') %>
   <script src="/js/main.js"></script>
+  <script src="/js/csrf-fetch.js"></script>
   <script>window.packId = '<%= pack._id %>';</script>
   <script>window.packJavaAvailable = <%= Boolean(pack.javaFileStorageId) %>; window.packIsOwner = <%= Boolean(isOwner) %>; window.packBedrockVersion = <%- JSON.stringify(pack.bedrockVersion || '') %>; window.packJavaVersion = <%- JSON.stringify(pack.javaVersion || '') %>;</script>
-  <script src="/js/pack-detail.js?v=20261021-2"></script>
+  <script src="/js/pack-detail.js?v=20261208"></script>
 </body>
 </html>

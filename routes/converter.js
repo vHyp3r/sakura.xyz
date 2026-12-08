@@ -1,5 +1,6 @@
 const express = require('express');
 const multer = require('multer');
+const rateLimit = require('express-rate-limit');
 const path = require('node:path');
 const AdmZip = require('adm-zip');
 const { convertPack } = require('../src/services/packConverter');
@@ -56,19 +57,31 @@ function validateConverterInput(buffer, filename) {
   }
 }
 
+// The converter is public, so it is rate limited: it is CPU heavy and buffers
+// the whole archive in memory.
+const converterLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: { error: 'Too many conversions. Please wait a few minutes and try again.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const MAX_CONVERT_BYTES = 100 * 1024 * 1024;
+
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 300 * 1024 * 1024 },
+  limits: { fileSize: MAX_CONVERT_BYTES },
   fileFilter: (req, file, callback) => {
     callback(null, /\.(zip|mcpack)$/i.test(file.originalname));
   },
 });
 
-router.post(['/convert', '/conversion'], (req, res, next) => {
+router.post(['/convert', '/conversion'], converterLimiter, (req, res, next) => {
   upload.single('pack')(req, res, (error) => {
     if (!error) return next();
     if (error.code === 'LIMIT_FILE_SIZE') {
-      return res.status(413).json({ error: 'That file is larger than the 300 MB limit.' });
+      return res.status(413).json({ error: 'That file is larger than the 100 MB limit.' });
     }
     return res.status(400).json({ error: error.message || 'The selected file could not be uploaded.' });
   });

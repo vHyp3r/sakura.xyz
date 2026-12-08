@@ -35,7 +35,14 @@ function parseCookies(header = '') {
   return header.split(';').reduce((cookies, part) => {
     const separator = part.indexOf('=');
     if (separator < 0) return cookies;
-    cookies[part.slice(0, separator).trim()] = decodeURIComponent(part.slice(separator + 1).trim());
+    const name = part.slice(0, separator).trim();
+    const value = part.slice(separator + 1).trim();
+    try {
+      // A malformed escape sequence must not throw a 500 on every request.
+      cookies[name] = decodeURIComponent(value);
+    } catch (_) {
+      cookies[name] = value;
+    }
     return cookies;
   }, {});
 }

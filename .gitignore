@@ -1,5 +1,10 @@
 node_modules/
 .env
-config/firebase-service-account.json
+# Service accounts must never be committed; keep them on disk only.
+config/*.json
 public/uploads/
 *.log
+.venv/
+python/__pycache__/
+# Stray binary accidentally dragged into routes/
+routes/Pasted Image

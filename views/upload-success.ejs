@@ -1,63 +1,56 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><%= title %></title>
-    <link rel="stylesheet" href="/css/tailwind.css">
-    <style>
-      @keyframes fadeInUp {
-        from { opacity: 0; transform: translateY(20px); }
-        to   { opacity: 1; transform: translateY(0); }
-      }
-      .animate-fade-in-up { animation: fadeInUp 0.6s ease-out forwards; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %></title>
+  <link rel="stylesheet" href="/css/tailwind.css">
 </head>
-<body class="bg-gray-50 text-gray-900 antialiased">
-    <nav class="bg-white border-b border-gray-200 shadow-sm">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
-            <div class="flex-shrink-0">
-                <h1 class="text-xl font-bold text-gray-800">TexturePack.xyz</h1>
-            </div>
-            <div class="hidden md:flex md:items-center md:space-x-8">
-                <a href="/" class="text-gray-500 hover:text-gray-700 font-medium transition-colors">Home</a>
-                <a href="/search" class="text-gray-500 hover:text-gray-700 font-medium transition-colors">Search</a>
-                <a href="/discover" class="text-gray-500 hover:text-gray-700 font-medium transition-colors">Discover</a>
-                <a href="/upload" class="text-gray-500 hover:text-gray-700 font-medium transition-colors">Upload</a>
-                <a href="/random" class="text-gray-500 hover:text-gray-700 font-medium transition-colors">Random</a>
-            </div>
+<body class="pb-20">
+  <%- include('partials/nav', { active: 'upload' }) %>
+
+  <main class="mx-auto mt-8 max-w-2xl px-4 sm:px-6 lg:px-8">
+    <div class="glass-card p-6 sm:p-8">
+      <div class="feature-icon">
+        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+      </div>
+      <h1 class="page-title mt-5">Upload successful</h1>
+      <p class="mt-3 text-gray-400">
+        Your texture pack "<span class="font-semibold text-white"><%= packName %></span>" has been uploaded.
+      </p>
+
+      <dl class="mt-6 space-y-3 text-sm">
+        <div class="flex items-center justify-between border-b border-subtle pb-3">
+          <dt class="text-gray-500">Stored file</dt>
+          <dd class="text-gray-200"><%= fileName %></dd>
         </div>
-    </nav>
-
-    <main class="py-12">
-        <div class="max-w-xl mx-auto px-4 sm:px-6 lg:px-8 animate-fade-in-up">
-            <h1 class="text-2xl font-bold text-gray-900 mb-6">Upload Successful!</h1>
-            <div class="bg-white rounded-xl shadow-sm p-6 space-y-4">
-                <p>Your texture pack "<span class="font-semibold"><%= packName %></span>" has been successfully uploaded.</p>
-                <p><strong class="text-gray-700">Filename:</strong> <span class="ml-2"><%= fileName %></span></p>
-                <% if (thumbnail) { %>
-                    <p><strong class="text-gray-700">Thumbnail:</strong> <span class="ml-2"><%= thumbnail %></span></p>
-                <% } %>
-                <p class="text-gray-600">The pack will be available for download shortly after processing.</p>
-            </div>
-
-            <div class="mt-8 space-x-4">
-                <a href="/" class="flex-1 bg-indigo-600 text-white font-semibold py-3 px-6 rounded-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-transform transform hover:scale-105">Go to Home</a>
-                <a href="/upload" class="flex-1 bg-gray-200 text-gray-800 font-semibold py-3 px-6 rounded-lg hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition-transform transform hover:scale-105">Upload Another Pack</a>
-                <a href="/packs" class="flex-1 bg-gray-200 text-gray-800 font-semibold py-3 px-6 rounded-lg hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition-transform transform hover:scale-105">View All Packs</a>
-                <% if (packId) { %>
-                    <a href="/packs/<%= packId %>" class="flex-1 bg-pink-600 text-white font-semibold py-3 px-6 rounded-lg hover:bg-pink-500">View This Pack</a>
-                <% } %>
-            </div>
+        <div class="flex items-center justify-between border-b border-subtle pb-3">
+          <dt class="text-gray-500">Original name</dt>
+          <dd class="text-gray-200"><%= originalName %></dd>
         </div>
-    </main>
+        <% if (thumbnail) { %>
+          <div class="flex items-center justify-between">
+            <dt class="text-gray-500">Thumbnail</dt>
+            <dd class="text-gray-200"><%= thumbnail %></dd>
+          </div>
+        <% } %>
+      </dl>
 
-    <footer class="bg-gray-800 text-gray-300 py-12">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <p class="text-center text-sm">&copy; 2026 TexturePack.xyz. All rights reserved.</p>
-        </div>
-    </footer>
+      <p class="field-help">The pack will be available for download shortly after processing.</p>
 
-    <script src="/js/main.js"></script>
+      <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+        <% if (typeof packId !== 'undefined' && packId) { %>
+          <a href="/packs/<%= packId %>" class="btn-primary flex-1">View this pack</a>
+        <% } %>
+        <a href="/packs" class="btn-secondary flex-1">All packs</a>
+        <a href="/upload" class="btn-secondary flex-1">Upload another</a>
+      </div>
+    </div>
+  </main>
+
+  <%- include('partials/footer') %>
+  <script src="/js/main.js"></script>
 </body>
 </html>

@@ -10,10 +10,10 @@
   <link rel="stylesheet" href="/admin-assets/banner-maker.css">
 </head>
 <body>
-  <nav class="section-nav"><a href="/">🌸 sakura<span>.xyz</span></a><div class="links"><a href="/shop">Shop</a><a href="/profile">Profile</a><a class="active" href="/banner-maker">Banner Maker</a></div></nav>
+  <nav class="section-nav" aria-label="Sakura sections"><a href="/" aria-label="Sakura home">🌸 sakura<span>.xyz</span></a><div class="links"><a href="/">Home</a><a href="/packs">Packs</a><a href="/discover">Discover</a><a href="/shop">Shop</a><a href="/validate">Validate</a><a href="/redeem">Redeem</a><a href="/donate">Donate</a><a href="/profile">Profile</a><a href="/admin">Admin</a></div></nav>
   <main class="maker-shell">
     <div class="notice">The banner editor supports Minecraft Java 1.21 commands. <a href="/search">Need pack inspiration?</a></div>
-    <header class="maker-header"><div><p class="eyebrow">Sakura creator tools</p><h1>Banner & Cape Maker</h1><p>Build a design from layered colors and patterns, then copy the command.</p></div><label class="version">Edition<select id="edition"><option value="banner">Banner</option><option value="cape">Cape preview</option></select></label></header>
+    <header class="maker-header"><div><p class="eyebrow">Sakura creator tools</p><h1>Banner &amp; Cape Maker</h1><p>Build a design from layered colors and patterns, then copy the command.</p></div><label class="version">Edition<select id="edition"><option value="banner">Banner</option><option value="cape">Cape preview</option></select></label></header>
     <div class="maker-grid">
       <section class="panel preview-panel"><div class="panel-title"><strong>Preview</strong><label class="check"><input id="grid-toggle" type="checkbox" checked> Show grid</label></div><div class="preview-stage"><canvas id="preview" width="320" height="480" aria-label="Banner preview"></canvas></div><div class="preview-actions"><button id="randomize" class="primary">Randomize</button><button id="clear">Clear all</button><button id="save">Save design</button></div></section>
       <section class="panel layers-panel"><div class="panel-title"><strong>Layers</strong><span id="layer-count">1 layer</span></div><div id="layers" class="layers"></div><p id="layer-help" class="muted">Select a layer, then click a pattern or color to edit it. Add a layer when you are ready for another pattern.</p></section>

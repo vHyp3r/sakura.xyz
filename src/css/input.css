@@ -5,6 +5,7 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    color-scheme: dark;
   }
 
   body {
@@ -252,6 +253,111 @@
   .icon-ring {
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
     background-color: rgba(9, 9, 13, 0.5);
+  }
+
+  /* Shared page + form primitives so every page uses one visual language. */
+  .page-title {
+    @apply text-3xl font-bold tracking-tight text-white;
+  }
+
+  @screen sm {
+    .page-title {
+      @apply text-4xl;
+    }
+  }
+
+  .page-subtitle {
+    @apply mt-3 max-w-2xl text-base leading-relaxed text-gray-400;
+  }
+
+  .field-label {
+    @apply mb-2 block text-sm font-medium text-gray-300;
+  }
+
+  .field-input,
+  .field-select,
+  .field-textarea {
+    @apply w-full rounded-lg px-4 py-3 text-sm text-gray-100 transition-colors duration-200;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background-color: rgba(255, 255, 255, 0.04);
+  }
+
+  .field-input::placeholder,
+  .field-textarea::placeholder {
+    color: #6b7280;
+  }
+
+  .field-input:focus,
+  .field-select:focus,
+  .field-textarea:focus {
+    outline: none;
+    border-color: rgba(244, 114, 182, 0.6);
+    box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.15);
+  }
+
+  .field-help {
+    @apply mt-2 text-xs text-gray-500;
+  }
+
+  .badge {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium;
+  }
+
+  .badge-neutral {
+    background-color: rgba(255, 255, 255, 0.06);
+    color: #d1d5db;
+  }
+
+  .badge-pink {
+    background-color: rgba(236, 72, 153, 0.12);
+    color: #f9a8d4;
+  }
+
+  .badge-emerald {
+    background-color: rgba(16, 185, 129, 0.12);
+    color: #6ee7b7;
+  }
+
+  .empty-state {
+    @apply glass-card mt-8 p-10 text-center text-gray-400;
+  }
+
+  .alert {
+    @apply rounded-lg px-4 py-3 text-sm;
+  }
+
+  .alert-error {
+    border: 1px solid rgba(248, 113, 113, 0.3);
+    background-color: rgba(248, 113, 113, 0.08);
+    color: #fca5a5;
+  }
+
+  .pack-cover {
+    @apply h-44 w-full object-cover;
+  }
+
+  .chip {
+    @apply inline-flex items-center rounded-full px-3 py-1.5 text-xs font-medium transition-colors duration-200;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background-color: rgba(255, 255, 255, 0.04);
+    color: #d1d5db;
+  }
+
+  .chip:hover {
+    border-color: rgba(244, 114, 182, 0.5);
+    color: #f9a8d4;
+  }
+
+  .pagination-link {
+    @apply inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium transition-colors duration-200;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background-color: rgba(255, 255, 255, 0.04);
+    color: #d1d5db;
+  }
+
+  .pagination-link:hover {
+    border-color: rgba(244, 114, 182, 0.5);
+    color: #fff;
   }
 
   .nav-tab {

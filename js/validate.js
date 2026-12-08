@@ -26,8 +26,8 @@ form.addEventListener('submit', (event) => {
         result.innerHTML = '<div class="error-message">Only .zip and .mcpack files are supported.</div>';
         return;
     }
-    if (file.size > 300 * 1024 * 1024) {
-        result.innerHTML = '<div class="error-message">That file is larger than the 300 MB limit.</div>';
+    if (file.size > 100 * 1024 * 1024) {
+        result.innerHTML = '<div class="error-message">That file is larger than the 100 MB limit.</div>';
         return;
     }
     if (!targetVersion.value) {

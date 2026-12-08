@@ -115,14 +115,14 @@
 			const equipped = readJson(appearanceKey, {});
 			const background = cosmeticCatalog[equipped.profileBackground];
 			const theme = cosmeticCatalog[equipped.profileTheme];
-			document.body.style.setProperty('background-color', '#0b0d0f', 'important');
+			document.body.style.setProperty('background-color', '#0b0b10', 'important');
 			document.body.style.setProperty('background-image', 'none', 'important');
-			document.documentElement.style.setProperty('--accent', theme?.accent || '#7857e8');
-			document.documentElement.style.setProperty('--accent-soft', theme?.soft || '#f0edff');
+			document.documentElement.style.setProperty('--accent', theme?.accent || '#ec4899');
+			document.documentElement.style.setProperty('--accent-soft', theme?.soft || 'rgba(236,72,153,.12)');
 			if (profileHeroCover) {
 				const banner = readStorage(bannerPhotoKey, '');
 				const defaultBanner = 'linear-gradient(120deg,rgba(236,72,153,.7),rgba(86,25,78,.6) 45%,rgba(8,12,14,.95)), repeating-linear-gradient(135deg,rgba(255,255,255,.06) 0 1px,transparent 1px 28px)';
-				profileHeroCover.style.backgroundColor = background?.color || '#15191c';
+				profileHeroCover.style.backgroundColor = background?.color || '#14141c';
 				profileHeroCover.style.backgroundImage = banner
 					? `linear-gradient(120deg, rgba(8,12,14,.34), rgba(8,12,14,.55)), url("${banner}")`
 					: defaultBanner;
@@ -276,14 +276,17 @@
 		const updateAdminAccess = async () => {
 			if (!adminAccess || !adminAccessButton) return;
 			try {
-				const accessResponse = await fetch(`/api/admin/access?username=${encodeURIComponent(fields.username.value.trim())}`);
-				const access = await accessResponse.json();
-				adminAccess.hidden = !access.isAdmin;
-				if (access.isAdmin) {
-					const sessionResponse = await fetch('/api/admin/session');
-					const session = await sessionResponse.json();
-					adminAccessButton.textContent = session.authenticated ? 'Open admin panel' : 'Admin sign in';
-				}
+				// Derive admin access from the admin session instead of asking the server
+				// whether an arbitrary username is an admin (which would enumerate admins).
+				const sessionResponse = await fetch('/api/admin/session');
+				const session = await sessionResponse.json();
+				const viewingSelf = Boolean(
+					session.username &&
+					fields.username.value.trim().toLowerCase() === session.username.toLowerCase()
+				);
+				const isAdmin = Boolean(session.authenticated && viewingSelf);
+				adminAccess.hidden = !isAdmin;
+				if (isAdmin) adminAccessButton.textContent = 'Open admin panel';
 			} catch (_) {
 				adminAccess.hidden = true;
 			}
