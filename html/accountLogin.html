@@ -29,6 +29,7 @@
     a:hover { color:#fbcfe8; text-decoration:underline }
     .error { min-height:21px; margin:13px 0 0; color:var(--error); font-size:13px }
   </style>
+<style>[hidden]{display:none!important}</style>
 </head>
 <body><main><h1 id="title">Welcome back</h1><p id="subtitle">Sign in to your own Sakura account.</p><form id="accountForm"><label id="usernameLabel">Username or email<input name="username" autocomplete="username" required></label><label id="emailLabel" hidden>Email<input name="email" type="email" autocomplete="email"></label><label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label><button id="submit" type="submit">Sign in</button><div class="error" id="error" role="alert"></div></form><div class="switch"><span id="switchText">New here?</span> <a id="switchMode">Create an account</a></div></main>
 <script>
