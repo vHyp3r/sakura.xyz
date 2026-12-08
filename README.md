@@ -102,6 +102,22 @@ For development with auto-restart:
 npm run dev
 ```
 
+## Checks and CI
+
+The same checks run locally and in CI (`.github/workflows/ci.yml`) on every push
+to `main`, every pull request and on demand:
+
+```bash
+npm ci               # install exactly what package-lock.json pins
+npm test             # node --check over every server, route and service file
+npm run build-css    # regenerate public/css/tailwind.css from the templates
+```
+
+`npm test` only proves the files parse; it does not boot the server or touch a
+database. CI also fails when `public/css/tailwind.css` differs from a fresh
+build, so run `npm run build-css` and commit the result whenever you change a
+view — Tailwind only ships the utility classes it finds in the templates.
+
 ## Feature status
 
 - [x] Basic website structure

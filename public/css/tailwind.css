@@ -1592,6 +1592,10 @@ h1, h2, h3, h4, .brand-wordmark {
   margin-bottom: 0.5rem;
 }
 
+.ml-2 {
+  margin-left: 0.5rem;
+}
+
 .ml-8 {
   margin-left: 2rem;
 }
@@ -1740,6 +1744,10 @@ h1, h2, h3, h4, .brand-wordmark {
   width: 3rem;
 }
 
+.w-14 {
+  width: 3.5rem;
+}
+
 .w-24 {
   width: 6rem;
 }
@@ -1875,6 +1883,10 @@ h1, h2, h3, h4, .brand-wordmark {
   align-items: center;
 }
 
+.items-stretch {
+  align-items: stretch;
+}
+
 .justify-center {
   justify-content: center;
 }
@@ -2000,6 +2012,10 @@ h1, h2, h3, h4, .brand-wordmark {
 
 .border-b {
   border-bottom-width: 1px;
+}
+
+.border-l-4 {
+  border-left-width: 4px;
 }
 
 .border-dashed {
@@ -2128,6 +2144,11 @@ h1, h2, h3, h4, .brand-wordmark {
 .px-4 {
   padding-left: 1rem;
   padding-right: 1rem;
+}
+
+.px-5 {
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
 }
 
 .px-6 {
@@ -2285,6 +2306,10 @@ h1, h2, h3, h4, .brand-wordmark {
 .text-6xl {
   font-size: 3.75rem;
   line-height: 1;
+}
+
+.font-normal {
+  font-weight: 400;
 }
 
 .font-medium {
@@ -2574,8 +2599,16 @@ h1, h2, h3, h4, .brand-wordmark {
     align-items: center;
   }
 
+  .sm\:justify-end {
+    justify-content: flex-end;
+  }
+
   .sm\:justify-between {
     justify-content: space-between;
+  }
+
+  .sm\:p-5 {
+    padding: 1.25rem;
   }
 
   .sm\:p-8 {
