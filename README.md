@@ -1,4 +1,4 @@
-# TexturePack.xyz (sakura.xyz)
+![alt text](https://github.com/vHyp3r/sakura.xyz/blob/main/public/images/Group%201.png?raw=true)
 
 A Minecraft Bedrock texture pack gallery website inspired by [texturepack.be](https://texturepack.be/).
 
