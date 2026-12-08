@@ -57,6 +57,44 @@ async function storePackBuffer(buffer, filename, contentType = 'application/octe
   });
 }
 
+async function deletePackFile(fileStorageId) {
+  if (!fileStorageId || mongoose.connection.readyState !== 1) return false;
+  let id;
+  try {
+    id = fileStorageId instanceof mongoose.Types.ObjectId
+      ? fileStorageId
+      : new mongoose.Types.ObjectId(String(fileStorageId));
+  } catch {
+    return false;
+  }
+  const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'packFiles' });
+  try {
+    await bucket.delete(id);
+    return true;
+  } catch (error) {
+    if (/not found|ENOENT|FileNotFound/i.test(String(error && error.message))) return false;
+    throw error;
+  }
+}
+
+async function getUploadUsage(accountId, since) {
+  if (!accountId) return { count: 0, bytes: 0 };
+  const [summary] = await Pack.aggregate([
+    { $match: { uploaderId: String(accountId), createdAt: { $gte: since } } },
+    {
+      $group: {
+        _id: null,
+        count: { $sum: 1 },
+        bytes: { $sum: { $ifNull: ['$fileSize', 0] } },
+      },
+    },
+  ]);
+  return {
+    count: summary ? summary.count : 0,
+    bytes: summary ? summary.bytes : 0,
+  };
+}
+
 async function getPackFileStream(fileStorageId) {
   if (!fileStorageId || mongoose.connection.readyState !== 1) return null;
   let id;
@@ -190,7 +228,9 @@ module.exports = {
   getPacksByIds,
   storePackFile,
   storePackBuffer,
+  deletePackFile,
   getPackFileStream,
+  getUploadUsage,
   createPack,
   incrementDownloads,
   incrementViews,

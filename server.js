@@ -175,6 +175,14 @@ const dashboardRouter = require('./routes/dashboard');
 const apiRouter = require('./routes/api');
 const converterRouter = require('./routes/converter');
 
+// Absolute origin used for canonical and social-preview URLs. Crawlers reject
+// relative og:image paths, and behind Render's proxy req.protocol needs trust proxy.
+app.use((req, res, next) => {
+  const configured = String(process.env.PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '');
+  res.locals.siteUrl = configured || `${req.protocol}://${req.get('host')}`;
+  next();
+});
+
 app.use('/', indexRouter);
 app.use('/packs', packsRouter);
 app.use('/upload', csrfProtection, uploadRouter);

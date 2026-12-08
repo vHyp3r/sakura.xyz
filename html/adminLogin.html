@@ -84,7 +84,8 @@
                 const response = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken }, body: JSON.stringify(Object.fromEntries(new FormData(form))) });
                 const result = await response.json();
                 if (!response.ok) throw new Error(result.error || 'Unable to sign in.');
-                location.href = returnTo.startsWith('/') ? returnTo : '/admin';
+                // Only same-origin paths: a leading // would redirect off-site.
+                location.href = /^\/(?!\/)/.test(returnTo) ? returnTo : '/admin';
             } catch (loginError) {
                 error.textContent = loginError.message;
                 button.disabled = false;

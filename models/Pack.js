@@ -13,6 +13,8 @@ const packSchema = new mongoose.Schema(
     thumbnailData: { type: String, default: '' },
     file: { type: String, required: true },
     fileStorageId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    // Size of the stored archive, used for the per-account upload allowance.
+    fileSize: { type: Number, default: 0 },
     originalFileName: { type: String, default: '' },
     javaFile: { type: String, default: '' },
     javaFileStorageId: { type: mongoose.Schema.Types.ObjectId, default: null },

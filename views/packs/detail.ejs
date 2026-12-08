@@ -4,6 +4,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= title %></title>
+  <meta name="description" content="<%= share.description %>">
+  <link rel="canonical" href="<%= share.url %>">
+  <meta name="theme-color" content="#ec4899">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="sakura.xyz">
+  <meta property="og:title" content="<%= share.title %>">
+  <meta property="og:description" content="<%= share.description %>">
+  <meta property="og:url" content="<%= share.url %>">
+  <meta property="og:image" content="<%= share.image %>">
+  <meta property="og:image:alt" content="<%= share.title %> texture pack preview">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="<%= share.title %>">
+  <meta name="twitter:description" content="<%= share.description %>">
+  <meta name="twitter:image" content="<%= share.image %>">
   <link rel="stylesheet" href="/css/tailwind.css">
 </head>
 <body class="pb-20">

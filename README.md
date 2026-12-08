@@ -53,7 +53,7 @@ texturepack.xyz/
 │   ├── images/
 │   │   ├── default-thumbnail.svg
 │   │   └── default-avatar.svg
-│   └── uploads/          (Uploaded files stored here)
+│   └── uploads/          (Temporary upload scratch; cleared after each save)
 ├── views/
 │   ├── index.ejs
 │   ├── upload.ejs
@@ -206,15 +206,35 @@ The account database is `accountInfo`, a separate database inside the existing M
 
 ## File Uploads
 
-Uploaded texture packs are stored in the `public/uploads/` directory. `/upload` accepts:
+Pack bodies are stored in MongoDB GridFS (the `packFiles` bucket) and streamed by
+`GET /packs/:id/download`. The container disk is treated as scratch space: multer
+writes a temporary file there, it is copied into GridFS, and the temp file is
+removed immediately. This matters on hosts such as Render, whose filesystem is
+rebuilt on every deploy. `/upload` accepts:
 
 - One `.mcpack` pack file up to 100 MB (must contain a `manifest.json`)
 - One optional thumbnail up to 2 MB, restricted to PNG, JPEG, WebP or GIF (SVG is rejected)
+
+Uploading requires a signed-in account, and each account gets a rolling 24-hour
+allowance controlled by `UPLOAD_DAILY_COUNT` (default `10` packs) and
+`UPLOAD_DAILY_BYTES` (default `1073741824`, 1 GB). Requests over the limit are
+rejected with a themed 403 before multer copies the file to disk, and anonymous
+uploads get a themed 401. Anonymous visitors who open `/upload` are redirected
+to `/login?returnTo=/upload`.
 
 Thumbnails are stored on the pack document and streamed from
 `/packs/:id/thumbnail` with a `Cache-Control` header, so pages never inline base64
 image data. The `POST /upload` form includes a CSRF field, and `PATCH /api/packs/:id`
 verifies that the requester owns the pack before accepting an upload.
+
+### Link previews
+
+Pack pages carry Open Graph and Twitter card metadata (title, description, canonical
+URL and an absolute `og:image`), so a pack link shared in Discord or Slack renders a
+card instead of a bare URL. The image comes from `/packs/:id/thumbnail`; packs without
+a stored thumbnail use the branded `public/images/social-default.jpg`. Set
+`PUBLIC_BASE_URL` to the public origin (for example `https://sakura-xyz.onrender.com`)
+so those absolute URLs never depend on the request's `Host` header.
 
 ## License
 

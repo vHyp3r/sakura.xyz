@@ -15,6 +15,14 @@
     <h1 class="page-title mt-4">Upload a texture pack</h1>
     <p class="page-subtitle">Share your Minecraft Bedrock packs with the community. Uploads are reviewed before they appear in the library.</p>
 
+    <div class="glass-card mt-6 flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm">
+      <span class="text-gray-300">Signed in as <strong class="text-white"><%= account.username %></strong></span>
+      <span class="text-gray-400">
+        <%= quota.remainingCount %> of <%= quota.maxCount %> uploads left ·
+        <%= quota.usedMb %> of <%= quota.maxMb %> MB used today
+      </span>
+    </div>
+
     <form action="/upload" method="POST" enctype="multipart/form-data" class="glass-card mt-8 space-y-6 p-6 sm:p-8">
       <input type="hidden" name="_csrf" value="<%= csrfValue %>">
 

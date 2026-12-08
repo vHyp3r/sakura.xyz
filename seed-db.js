@@ -1,6 +1,30 @@
+const crypto = require('crypto');
 const mongoose = require('mongoose');
+const AdmZip = require('adm-zip');
 require('dotenv').config();
 const { getMongoUri } = require('./src/services/dataStore');
+const { storePackBuffer } = require('./src/services/packService');
+
+// Seeded packs need a real file behind their Download button, and the container
+// disk is wiped on deploy, so the sample archive goes into GridFS like a real upload.
+function buildSamplePack(name) {
+  const zip = new AdmZip();
+  zip.addFile('manifest.json', Buffer.from(JSON.stringify({
+    format_version: 2,
+    header: {
+      name,
+      description: `${name} sample pack`,
+      uuid: crypto.randomUUID(),
+      version: [1, 0, 0],
+    },
+    modules: [{ type: 'resources', uuid: crypto.randomUUID(), version: [1, 0, 0] }],
+  }, null, 2)));
+  zip.addFile('pack_icon.png', Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==',
+    'base64'
+  ));
+  return zip.toBuffer();
+}
 
 async function seedDatabase() {
   try {
@@ -17,6 +41,9 @@ async function seedDatabase() {
     // Create and insert test data matching Pack schema
     const packsCollection = db.collection('packs');
     await packsCollection.deleteMany({}); // Clear existing data
+    // Drop the sample files too, otherwise every seed run leaks blobs.
+    await db.collection('packFiles.files').deleteMany({});
+    await db.collection('packFiles.chunks').deleteMany({});
 
     const testPacks = [
       {
@@ -86,6 +113,13 @@ async function seedDatabase() {
         javaVersion: '',
       },
     ];
+
+    for (const pack of testPacks) {
+      const archive = buildSamplePack(pack.name);
+      const fileStorageId = await storePackBuffer(archive, pack.originalFileName, 'application/octet-stream');
+      pack.fileStorageId = fileStorageId;
+      pack.file = `gridfs:${fileStorageId}`;
+    }
 
     const result = await packsCollection.insertMany(testPacks);
     console.log(`✅ Inserted ${Object.keys(result.insertedIds || {}).length} test packs`);

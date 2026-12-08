@@ -19,6 +19,32 @@ router.get('/', async (req, res, next) => {
     }
 });
 
+// Social crawlers need absolute URLs, a plain-text description and a raster
+// image, so shared pack links render a card instead of a bare URL.
+function buildShareMeta(pack, siteUrl) {
+    const clean = (value) => String(value || '').replace(/\s+/g, ' ').trim();
+    const fallback = [clean(pack.resolution), clean(pack.category) || 'Minecraft', 'texture pack by', clean(pack.uploader) || 'Anonymous']
+        .filter(Boolean)
+        .join(' ');
+    const base = clean(pack.description) || fallback;
+    const trailers = [];
+    if (pack.resolution && clean(pack.description)) trailers.push(pack.resolution);
+    if (pack.downloads) trailers.push(`${Number(pack.downloads).toLocaleString()} downloads`);
+    let description = `${base}${trailers.length ? ` · ${trailers.join(' · ')}` : ''}`.replace(/\s+/g, ' ').trim();
+    if (description.length > 200) description = `${description.slice(0, 199).trimEnd()}…`;
+
+    return {
+        url: `${siteUrl}/packs/${pack._id}`,
+        title: clean(pack.name),
+        description,
+        // Packs without a stored thumbnail fall back to a branded raster banner;
+        // the SVG default is not rendered by most social crawlers.
+        image: pack.thumbnailData
+            ? `${siteUrl}/packs/${pack._id}/thumbnail`
+            : `${siteUrl}/images/social-default.jpg`,
+    };
+}
+
 router.get('/:id', async (req, res, next) => {
     try {
         const pack = await getPackById(req.params.id);
@@ -38,9 +64,10 @@ router.get('/:id', async (req, res, next) => {
 
     res.render('packs/detail', {
         title: pack.name,
-                pack,
+        pack,
         owner,
         isOwner,
+        share: buildShareMeta(pack, res.locals.siteUrl),
         fileAvailable: Boolean((filePath && fs.existsSync(filePath)) || storedFile),
     });
     } catch (error) {

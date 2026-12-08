@@ -4,14 +4,15 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const AdmZip = require('adm-zip');
-const { createPack, storePackFile } = require('../src/services/packService');
+const { createPack, storePackFile, deletePackFile, getUploadUsage } = require('../src/services/packService');
 const { getAccountSession } = require('../src/services/accountAuth');
-const { MCPACK } = require('../src/config/limits');
+const { MCPACK, UPLOAD } = require('../src/config/limits');
 
 // Zip bomb protection limits for .mcpack uploads
 const { MAX_ENTRIES: MAX_MCPACK_ENTRIES, MAX_UNCOMPRESSED_BYTES: MAX_MCPACK_UNCOMPRESSED, MAX_COMPRESSION_RATIO: MAX_MCPACK_COMPRESSION_RATIO } = MCPACK;
 
-const MAX_FILE_SIZE = 50 * 1024 * 1024;
+// Keep in sync with the upload page copy and the README.
+const MAX_FILE_SIZE = 100 * 1024 * 1024;
 const MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024;
 
 // Only raster images are accepted as thumbnails. SVG is deliberately excluded:
@@ -23,9 +24,10 @@ const THUMBNAIL_TYPES = new Map([
   ['image/gif', /\.gif$/i],
 ]);
 
-function uploadError(message, status = 400) {
+function uploadError(message, status = 400, title = 'Upload failed') {
   const error = new Error(message);
   error.status = status;
+  error.title = title;
   return error;
 }
 
@@ -123,22 +125,105 @@ const upload = multer({
   },
 });
 
-function removeFiles(files) {
-  Object.values(files || {})
-    .flat()
-    .forEach((file) => {
-      if (file && file.path) fs.promises.unlink(file.path).catch(() => {});
-    });
+// Multer writes uploads to a temporary file on the container disk. That disk is
+// wiped on every deploy, so the pack itself lives in MongoDB GridFS and these
+// temp files are removed as soon as they have been copied (or rejected).
+async function removeFiles(files) {
+  await Promise.all(
+    Object.values(files || {})
+      .flat()
+      .map((file) => (file && file.path ? fs.promises.unlink(file.path).catch(() => {}) : null))
+  );
+}
+
+function formatMb(bytes) {
+  return `${Math.max(1, Math.round(bytes / (1024 * 1024)))} MB`;
+}
+
+async function loadUploadUsage(accountId) {
+  return getUploadUsage(accountId, new Date(Date.now() - UPLOAD.WINDOW_MS));
+}
+
+function quotaView(usage) {
+  return {
+    usedCount: usage.count,
+    maxCount: UPLOAD.DAILY_COUNT,
+    remainingCount: Math.max(0, UPLOAD.DAILY_COUNT - usage.count),
+    usedMb: Math.round((usage.bytes / (1024 * 1024)) * 10) / 10,
+    maxMb: Math.round(UPLOAD.DAILY_BYTES / (1024 * 1024)),
+  };
+}
+
+// Uploading needs an account: it gives every pack an owner to talk to and stops
+// anonymous drive-by uploads from filling storage.
+function requireUploadAccount(req, res, next) {
+  const session = getAccountSession(req);
+  if (session && session.accountId) {
+    req.uploadAccount = session;
+    return next();
+  }
+
+  if (req.method === 'GET' || req.method === 'HEAD') {
+    return res.redirect('/login?returnTo=/upload');
+  }
+
+  return res.status(401).render('error', {
+    title: 'Sign in to upload',
+    message: 'You need a Sakura account to upload texture packs. Sign in, then come back to this page.',
+    status: 401,
+  });
+}
+
+// Rejects an over-quota upload before multer copies up to 100 MB to disk.
+async function enforceUploadAllowance(req, res, next) {
+  try {
+    const usage = await loadUploadUsage(req.uploadAccount.accountId);
+
+    if (usage.count >= UPLOAD.DAILY_COUNT) {
+      return res.status(403).render('error', {
+        title: 'Upload limit reached',
+        message: `You have used all ${UPLOAD.DAILY_COUNT} uploads in your 24-hour allowance. Try again later today.`,
+        status: 403,
+      });
+    }
+
+    const declaredLength = Number(req.headers['content-length']);
+    const remainingBytes = Math.max(0, UPLOAD.DAILY_BYTES - usage.bytes);
+    if (Number.isFinite(declaredLength) && declaredLength > remainingBytes + 64 * 1024) {
+      return res.status(403).render('error', {
+        title: 'Upload limit reached',
+        message: `That file is larger than the ${formatMb(remainingBytes)} of upload allowance you have left today.`,
+        status: 403,
+      });
+    }
+
+    req.uploadUsage = usage;
+    return next();
+  } catch (error) {
+    return next(error);
+  }
 }
 
 // Upload form page
-router.get('/', (req, res) => {
-  res.render('upload', { title: 'Upload Texture Pack', active: 'upload' });
+router.get('/', requireUploadAccount, async (req, res, next) => {
+  try {
+    const usage = await loadUploadUsage(req.uploadAccount.accountId);
+    res.render('upload', {
+      title: 'Upload Texture Pack',
+      active: 'upload',
+      account: req.uploadAccount,
+      quota: quotaView(usage),
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 
 // Handle file upload
 router.post(
   '/',
+  requireUploadAccount,
+  enforceUploadAllowance,
   upload.fields([
     { name: 'packFile', maxCount: 1 },
     { name: 'thumbnail', maxCount: 1 },
@@ -153,6 +238,14 @@ router.post(
 
       const packFile = files.packFile[0];
       const thumbnailFile = files.thumbnail ? files.thumbnail[0] : null;
+      const packName = String(req.body.packName || '').trim();
+
+      if (!packName) {
+        throw uploadError('Choose a name for your pack.');
+      }
+      if (packName.length > 80) {
+        throw uploadError('Pack names must be 80 characters or fewer.');
+      }
 
       const validation = validateMcpack(packFile.path);
       if (!validation.valid) {
@@ -165,40 +258,60 @@ router.post(
         throw uploadError('That thumbnail is too large. The maximum size is 2 MB.');
       }
 
-      const accountSession = getAccountSession(req);
+      // Re-check with the real file size; the pre-multer check only knows Content-Length.
+      const usage = await loadUploadUsage(req.uploadAccount.accountId);
+      if (usage.count >= UPLOAD.DAILY_COUNT || usage.bytes + packFile.size > UPLOAD.DAILY_BYTES) {
+        throw uploadError(
+          `That upload would exceed your 24-hour allowance of ${UPLOAD.DAILY_COUNT} packs and ${formatMb(UPLOAD.DAILY_BYTES)}.`,
+          403,
+          'Upload limit reached'
+        );
+      }
+
+      const accountSession = req.uploadAccount;
       const thumbnailData = thumbnailFile
         ? `data:${thumbnailFile.mimetype};base64,${fs.readFileSync(thumbnailFile.path).toString('base64')}`
         : '';
       const fileStorageId = await storePackFile(packFile.path, packFile.originalname, packFile.mimetype);
 
-      const pack = await createPack({
-        name: req.body.packName,
-        description: req.body.description,
-        category: req.body.category,
-        tags: req.body.tags,
-        resolution: req.body.resolution,
-        uploader: accountSession?.username || 'Anonymous',
-        uploaderId: accountSession?.accountId || '',
-        file: `/uploads/${packFile.filename}`,
-        fileStorageId,
-        originalFileName: packFile.originalname,
-        thumbnail: thumbnailFile ? `/uploads/${thumbnailFile.filename}` : '/images/default-thumbnail.svg',
-        thumbnailData,
-      });
+      try {
+        const pack = await createPack({
+          name: packName,
+          description: req.body.description,
+          category: req.body.category,
+          tags: req.body.tags,
+          resolution: req.body.resolution,
+          uploader: accountSession?.username || 'Anonymous',
+          uploaderId: accountSession?.accountId || '',
+          // The pack body is durably stored in GridFS; this marker keeps the
+          // field truthful instead of pointing at a temp file that no longer exists.
+          file: `gridfs:${fileStorageId}`,
+          fileStorageId,
+          fileSize: packFile.size,
+          originalFileName: packFile.originalname,
+          // Thumbnails are inlined in the document and served from /packs/:id/thumbnail.
+          thumbnail: '/images/default-thumbnail.svg',
+          thumbnailData,
+        });
 
-      res.render('upload-success', {
-        title: 'Upload Successful',
-        active: 'upload',
-        packName: pack.name,
-        fileName: packFile.filename,
-        originalName: packFile.originalname,
-        thumbnail: thumbnailFile ? thumbnailFile.filename : null,
-        packId: pack._id,
-      });
-    } catch (error) {
-      if (error.status) {
-        removeFiles(files);
+        res.render('upload-success', {
+          title: 'Upload Successful',
+          active: 'upload',
+          packName: pack.name,
+          fileName: packFile.originalname,
+          originalName: packFile.originalname,
+          thumbnail: thumbnailFile ? thumbnailFile.originalname : null,
+          packId: pack._id,
+        });
+      } catch (error) {
+        // Do not leave an unreferenced blob behind when the pack row fails to save.
+        await deletePackFile(fileStorageId).catch(() => {});
+        throw error;
+      } finally {
+        await removeFiles(files);
       }
+    } catch (error) {
+      await removeFiles(files);
       next(error);
     }
   }
@@ -207,12 +320,12 @@ router.post(
 // Multer and validation failures get a readable page instead of a 500.
 router.use((error, req, res, next) => {
   if (error instanceof multer.MulterError) {
-    removeFiles(req.files);
+    removeFiles(req.files).catch(() => {});
 
     const status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
     const message =
       error.code === 'LIMIT_FILE_SIZE'
-        ? 'That file is too large. The maximum size is 50 MB.'
+        ? 'That file is too large. The maximum size is 100 MB.'
         : 'That upload could not be processed. Check the file fields and try again.';
 
     return res.status(status).render('error', {
@@ -224,7 +337,7 @@ router.use((error, req, res, next) => {
 
   if (error.status && error.status < 500) {
     return res.status(error.status).render('error', {
-      title: 'Upload failed',
+      title: error.title || 'Upload failed',
       message: error.message,
       status: error.status,
     });

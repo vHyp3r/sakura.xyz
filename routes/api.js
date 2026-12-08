@@ -109,7 +109,8 @@ router.patch('/packs/:id', requirePackOwner, packEditUpload.single('javaFile'), 
     if (req.file) {
       if (!/\.zip$/i.test(req.file.originalname)) return res.status(400).json({ error: 'Java Edition files must be .zip archives.' });
       updates.javaFileStorageId = await storePackBuffer(req.file.buffer, req.file.originalname, req.file.mimetype || 'application/zip');
-      updates.javaFile = `/uploads/java-${Date.now()}-${req.file.originalname.replace(/[^a-z0-9._-]/gi, '-')}`;
+      // Stored in GridFS, not on the ephemeral container disk.
+      updates.javaFile = `gridfs:${updates.javaFileStorageId}`;
       updates.originalJavaFileName = req.file.originalname;
     }
     const updated = await Pack.findByIdAndUpdate(req.params.id, { $set: updates }, { new: true })

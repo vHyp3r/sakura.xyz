@@ -1,7 +1,20 @@
 // Centralized zip bomb protection limits
 // Used by upload, converter, and packConverter
 
+function positiveInt(value, fallback) {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
 module.exports = {
+  // Per-account upload quota (routes/upload.js). A rolling window keeps the
+  // limit fair without depending on time zones or calendar resets.
+  UPLOAD: {
+    WINDOW_MS: 24 * 60 * 60 * 1000,
+    DAILY_COUNT: positiveInt(process.env.UPLOAD_DAILY_COUNT, 10),
+    DAILY_BYTES: positiveInt(process.env.UPLOAD_DAILY_BYTES, 1024 * 1024 * 1024),
+  },
+
   // .mcpack upload limits (routes/upload.js)
   MCPACK: {
     MAX_ENTRIES: 5000,
