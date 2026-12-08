@@ -160,6 +160,79 @@ async function setBalance(username, balance, updatedBy) {
   }
 }
 
+// A rank is only applied after the coins are taken, so the charge and a marker
+// for it are written in one atomic update. The marker also means only one
+// purchase can be in flight per account. If the process stops before the rank is
+// applied, the next purchase attempt refunds the marker instead of the server
+// forgetting the money.
+async function reserveRankPurchase(username, rank, price) {
+  const normalizedUsername = normalizeUsername(username);
+  const numericPrice = Number(price);
+  if (!normalizedUsername || !Number.isInteger(numericPrice) || numericPrice < 1) {
+    throw new Error('A valid coin amount is required.');
+  }
+
+  await ensureBalance(normalizedUsername);
+  const collection = await getBalancesCollection();
+  const now = new Date();
+  const result = await collection.findOneAndUpdate(
+    { username: normalizedUsername, balance: { $gte: numericPrice }, pendingRank: { $exists: false } },
+    {
+      $inc: { balance: -numericPrice },
+      $set: {
+        pendingRank: String(rank),
+        pendingRankPrice: numericPrice,
+        pendingRankAt: now,
+        updatedAt: now,
+        updatedBy: 'rank-shop',
+      },
+    },
+    { returnDocument: 'after' }
+  );
+  const updated = result ? (result.value || result) : null;
+  if (updated) return { ok: true, balance: updated.balance };
+
+  const current = await collection.findOne({ username: normalizedUsername });
+  if (!current) throw new Error('Your coin balance could not be loaded.');
+  if (current.pendingRank) return { ok: false, reason: 'pending', balance: current.balance };
+  return { ok: false, reason: 'funds', balance: current.balance };
+}
+
+async function getPendingRankPurchase(username) {
+  const normalizedUsername = normalizeUsername(username);
+  if (!normalizedUsername) return null;
+  const record = await (await getBalancesCollection()).findOne(
+    { username: normalizedUsername, pendingRank: { $exists: true } },
+    { projection: { pendingRank: 1, pendingRankPrice: 1 } }
+  );
+  return record ? { rank: String(record.pendingRank), price: Number(record.pendingRankPrice) || 0 } : null;
+}
+
+// Gives back exactly what the marker took, using the stored price, and clears it
+// in the same atomic update so two refunds cannot both pay out.
+async function refundPendingRankPurchase(username) {
+  const normalizedUsername = normalizeUsername(username);
+  if (!normalizedUsername) return null;
+  const result = await (await getBalancesCollection()).findOneAndUpdate(
+    { username: normalizedUsername, pendingRank: { $exists: true } },
+    [
+      { $set: { balance: { $add: ['$balance', '$pendingRankPrice'] }, updatedAt: new Date(), updatedBy: 'rank-refund' } },
+      { $unset: ['pendingRank', 'pendingRankPrice', 'pendingRankAt'] },
+    ],
+    { returnDocument: 'after' }
+  );
+  return result ? (result.value || result) : null;
+}
+
+async function clearPendingRankPurchase(username) {
+  const normalizedUsername = normalizeUsername(username);
+  if (!normalizedUsername) return;
+  await (await getBalancesCollection()).updateOne(
+    { username: normalizedUsername, pendingRank: { $exists: true } },
+    { $unset: { pendingRank: '', pendingRankPrice: '', pendingRankAt: '' }, $set: { updatedAt: new Date() } }
+  );
+}
+
 async function spendCoins(username, amount) {
   const normalizedUsername = normalizeUsername(username);
   const numericAmount = Number(amount);
@@ -266,11 +339,15 @@ module.exports = {
   DAILY_CLAIM_AMOUNT,
   DEFAULT_BALANCE,
   claimDailyCoins,
+  clearPendingRankPurchase,
   creditCoins,
   ensureBalance,
   getBalance,
   getCooldownMs,
+  getPendingRankPurchase,
   listBalances,
+  refundPendingRankPurchase,
+  reserveRankPurchase,
   setBalance,
   spendCoins,
 };

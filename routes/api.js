@@ -22,7 +22,7 @@ const {
   requireAdmin,
   setAdminSession,
 } = require('../src/services/adminAuth');
-const { claimDailyCoins, creditCoins, getBalance, listBalances, setBalance, spendCoins } = require('../src/services/coinService');
+const { claimDailyCoins, clearPendingRankPurchase, creditCoins, getBalance, getPendingRankPurchase, listBalances, refundPendingRankPurchase, reserveRankPurchase, setBalance, spendCoins } = require('../src/services/coinService');
 const { clearAccountSession, getAccountSession, setAccountSession } = require('../src/services/accountAuth');
 const { authenticateAccount, claimRankUpgrade, getAccountById, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank } = require('../src/services/accountService');
 const { addPackComment, getPackById, getPacksByIds, recordPackView, storePackBuffer, togglePackList, isPackApproved } = require('../src/services/packService');
@@ -477,11 +477,25 @@ router.get('/coins', async (req, res, next) => {
 // Ranks sold for coins, cheapest first. A purchase applies the rank to the
 // buyer, so the power order also stops a lower rank from replacing a higher one.
 const RANK_POWER = { member: 0, vip: 1, mvp: 2 };
+// Accounts that have a purchase running in this process. A charge marker for one
+// of them belongs to a live request, not to a crash, so it must not be refunded.
+// A counter, not a set: several clicks can be in flight at once and only the last
+// one to finish may clear the entry.
+const rankPurchasesInFlight = new Map();
+function startRankPurchase(username) {
+  rankPurchasesInFlight.set(username, (rankPurchasesInFlight.get(username) || 0) + 1);
+}
+function finishRankPurchase(username) {
+  const remaining = (rankPurchasesInFlight.get(username) || 0) - 1;
+  if (remaining > 0) rankPurchasesInFlight.set(username, remaining);
+  else rankPurchasesInFlight.delete(username);
+}
 
 router.post('/ranks/purchase', authLimiter, async (req, res, next) => {
   try {
     const session = getAccountSession(req);
     if (!session) return res.status(401).json({ error: 'Account authentication required.' });
+    const username = String(session.username || '').trim().toLowerCase();
     const rank = String(req.body.rank || '').trim().toLowerCase();
     const prices = { vip: 2500, mvp: 5000 };
     if (!prices[rank]) return res.status(400).json({ error: 'That rank is not available for coin purchase.' });
@@ -491,58 +505,88 @@ router.post('/ranks/purchase', authLimiter, async (req, res, next) => {
     // The key is redeemed for the buyer now, so a second purchase would only
     // burn coins. Staff ranks have no power value and are never overwritten.
     const currentPower = RANK_POWER[account.rankId] ?? Number.POSITIVE_INFINITY;
+
+    // A request that stopped mid-purchase leaves a charge marker behind. Settle
+    // it before anything else: keep the charge when the account already has the
+    // rank it paid for, and give the coins back when the rank never landed. This
+    // runs before the rank check so a finished-but-unmarked purchase is tidied
+    // up even though it can no longer be bought again.
+    const pending = await getPendingRankPurchase(username);
+    if (pending && !rankPurchasesInFlight.has(username)) {
+      const pendingPower = RANK_POWER[pending.rank] ?? Number.POSITIVE_INFINITY;
+      if (currentPower >= pendingPower) {
+        await clearPendingRankPurchase(username);
+      } else {
+        await refundPendingRankPurchase(username);
+        console.warn('Refunded a rank purchase that never applied:', username, pending.rank);
+      }
+    }
+
     if (currentPower >= RANK_POWER[rank]) {
       return res.status(400).json({ error: 'You already have that rank or a higher one.' });
     }
 
-    // Claim the upgrade before touching coins. A second click that read the same
-    // starting rank loses this conditional update and stops here, so one click
-    // costs one charge even when both requests arrive together.
-    const claimed = await claimRankUpgrade(session.username, account.rankId, rank);
-    if (!claimed) {
-      return res.status(409).json({ error: 'That rank purchase is already being applied. Check your rank before trying again.' });
-    }
-    const release = () => releaseRankUpgrade(session.username, account.rankId, rank).catch((error) => {
-      console.error('Rank rollback failed:', error.message);
-    });
-
-    let balance;
+    startRankPurchase(username);
     try {
-      balance = await spendCoins(session.username, prices[rank]);
-    } catch (error) {
-      await release();
-      throw error;
-    }
-    const refund = () => creditCoins(session.username, prices[rank]).catch(() => {});
+      // Charge first, with the marker written by the same atomic update. The rank
+      // is therefore never applied before it is paid for, and a second click that
+      // arrives together cannot take the marker a second time.
+      const reservation = await reserveRankPurchase(username, rank, prices[rank]);
+      if (!reservation.ok) {
+        if (reservation.reason === 'pending') {
+          return res.status(409).json({ error: 'That rank purchase is already being applied. Check your rank before trying again.' });
+        }
+        return res.status(400).json({ error: 'You do not have enough Sakura coins for that rank.' });
+      }
 
-    let issued;
-    try {
-      issued = await issueRankKey(session.username, rank);
-    } catch (error) {
-      await refund();
-      await release();
-      console.error('Rank key issue failed:', error.message);
-      return res.status(503).json({ error: 'Could not activate your rank right now. Your coins have been refunded.' });
-    }
+      // The conditional move from the rank the buyer saw still stops two requests
+      // from claiming the same upgrade, and the coins are returned when it loses.
+      const claimed = await claimRankUpgrade(username, account.rankId, rank);
+      if (!claimed) {
+        await refundPendingRankPurchase(username).catch(() => {});
+        return res.status(409).json({ error: 'That rank purchase is already being applied. Check your rank before trying again.' });
+      }
 
-    // Kill the key in the same request: the buyer never has to paste it, and it
-    // cannot be redeemed a second time. Gift, giveaway and donation keys keep
-    // the normal redeem flow.
-    try {
-      await redeemRankKey(issued.key, session.username);
-    } catch (error) {
-      await refund();
-      await release();
-      console.error('Rank activation failed:', error.message);
-      return res.status(503).json({ error: 'Could not activate your rank right now. Your coins have been refunded.' });
-    }
+      const rollback = async () => {
+        await refundPendingRankPurchase(username).catch(() => {});
+        await releaseRankUpgrade(username, account.rankId, rank).catch((error) => {
+          console.error('Rank rollback failed:', error.message);
+        });
+      };
 
-    res.status(201).json({
-      applied: true,
-      rank: claimed.rank,
-      rankId: rank,
-      balance: balance.balance,
-    });
+      let issued;
+      try {
+        issued = await issueRankKey(username, rank);
+      } catch (error) {
+        await rollback();
+        console.error('Rank key issue failed:', error.message);
+        return res.status(503).json({ error: 'Could not activate your rank right now. Your coins have been refunded.' });
+      }
+
+      // Kill the key in the same request: the buyer never has to paste it, and it
+      // cannot be redeemed a second time. Gift, giveaway and donation keys keep
+      // the normal redeem flow.
+      try {
+        await redeemRankKey(issued.key, username);
+      } catch (error) {
+        await rollback();
+        console.error('Rank activation failed:', error.message);
+        return res.status(503).json({ error: 'Could not activate your rank right now. Your coins have been refunded.' });
+      }
+
+      await clearPendingRankPurchase(username).catch((error) => {
+        console.error('Rank marker cleanup failed:', error.message);
+      });
+
+      res.status(201).json({
+        applied: true,
+        rank: claimed.rank,
+        rankId: rank,
+        balance: reservation.balance,
+      });
+    } finally {
+      finishRankPurchase(username);
+    }
   } catch (error) {
     if (/coins|rank|amount|account/.test(error.message)) return res.status(400).json({ error: error.message });
     next(error);
