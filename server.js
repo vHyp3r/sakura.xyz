@@ -177,6 +177,7 @@ const randomRouter = require('./routes/random');
 const dashboardRouter = require('./routes/dashboard');
 const apiRouter = require('./routes/api');
 const converterRouter = require('./routes/converter');
+const publicProfileRouter = require('./routes/publicProfile');
 
 // Absolute origin used for canonical and social-preview URLs. Crawlers reject
 // relative og:image paths, and behind Render's proxy req.protocol needs trust proxy.
@@ -192,6 +193,7 @@ app.use('/upload', csrfProtection, uploadRouter);
 app.use('/search', searchRouter);
 app.use('/discover', discoverRouter);
 app.use('/random', randomRouter);
+app.use('/u', publicProfileRouter);
 // The dashboard hosts the moderation queue, whose approve/reject forms need CSRF.
 app.use('/dashboard', csrfProtection, dashboardRouter);
 app.use('/api', converterRouter);

@@ -131,8 +131,11 @@
 			updateAvatar();
 		};
 
-		const saveEquippedCosmetic = async (equippedCosmetic) => {
-			const response = await fetch('/api/account/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ equippedCosmetic }) });
+		// Every appearance slot lives on the account, so a bought cosmetic follows
+		// the user between browsers instead of staying in localStorage.
+		const appearanceFields = { avatarCosmetic: 'equippedCosmetic', profileBackground: 'profileBackground', profileTheme: 'profileTheme' };
+		const saveAppearance = async (field, value) => {
+			const response = await fetch('/api/account/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [field]: value }) });
 			if (!response.ok) {
 				const result = await response.json().catch(() => ({}));
 				throw new Error(result.error || 'Could not save that cosmetic.');
@@ -162,14 +165,12 @@
 					else delete next[group];
 					saveJson(appearanceKey, next);
 					const status = document.querySelector('#cosmeticStatus');
-					if (group === 'avatarCosmetic') {
-						try {
-							// The server only accepts a cosmetic the account actually owns.
-							await saveEquippedCosmetic(select.value || null);
-						} catch (error) {
-							if (status) status.textContent = error.message;
-							return;
-						}
+					try {
+						// The server accepts only a cosmetic the account owns for that slot.
+						await saveAppearance(appearanceFields[group], select.value || null);
+					} catch (error) {
+						if (status) status.textContent = error.message;
+						return;
 					}
 					applyAppearance();
 					if (status) status.textContent = select.value ? `${cosmeticCatalog[select.value].label} equipped.` : 'Cosmetic removed.';
@@ -330,6 +331,11 @@
 			const accountName = account.displayName || account.username;
 			if (profileHeroName) profileHeroName.textContent = accountName;
 			if (profileHeroHandle) profileHeroHandle.textContent = `@${account.username}`;
+			const publicProfileLink = document.querySelector('#publicProfileLink');
+			if (publicProfileLink) {
+				publicProfileLink.href = `/u/${encodeURIComponent(account.username)}`;
+				publicProfileLink.hidden = false;
+			}
 			if (consoleName) consoleName.textContent = accountName;
 			if (accountRank && account.rank) {
 				accountRank.textContent = account.rank.label;
@@ -340,8 +346,17 @@
 				const icon = typeof badge === 'string' ? '' : `${badge.icon} `;
 				return `<span class="profile-badge">${icon}${label}</span>`;
 			}).join('');
+			// The account is the source of truth for all three appearance slots.
 			const appearance = readJson(appearanceKey, {});
-			if (account.equippedCosmetic) appearance.avatarCosmetic = account.equippedCosmetic;
+			const savedAppearance = {
+				avatarCosmetic: account.equippedCosmetic,
+				profileBackground: account.profileBackground,
+				profileTheme: account.profileTheme,
+			};
+			Object.entries(savedAppearance).forEach(([slot, value]) => {
+				if (value) appearance[slot] = value;
+				else delete appearance[slot];
+			});
 			saveJson(appearanceKey, appearance);
 			Object.entries(fields).forEach(([key, field]) => { if (field && account[key] !== undefined) field.value = account[key]; });
 			if (accountIdentity) accountIdentity.textContent = `Signed in as ${account.email}`;

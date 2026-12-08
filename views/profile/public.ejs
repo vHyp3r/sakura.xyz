@@ -1,0 +1,89 @@
+<% const initials = String(profile.displayName || profile.username || 'SK').trim().split(/\s+/).map(function (part) { return part[0]; }).join('').slice(0, 2).toUpperCase(); %>
+<% const website = /^https?:\/\/\S+$/i.test(profile.website) ? profile.website : ''; %>
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: '' }) %>
+
+  <main class="mx-auto mt-8 max-w-4xl px-4 sm:px-6 lg:px-8">
+    <article class="glass-card overflow-hidden">
+      <div class="h-40 w-full" style="background-color: <%= appearance.background ? appearance.background.color : '#14141c' %>;"></div>
+
+      <div class="px-6 pb-8 sm:px-8">
+        <div class="-mt-16 flex flex-wrap items-end gap-5">
+          <div class="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 bg-gradient-to-br from-pink-400 to-pink-600 text-3xl font-bold text-white"
+               style="border-color: <%= appearance.theme ? appearance.theme.accent : '#ec4899' %>;">
+            <% if (profile.profilePicture) { %>
+              <img src="<%= profile.profilePicture %>" alt="<%= profile.displayName %> avatar" class="h-full w-full object-cover">
+            <% } else { %>
+              <span aria-hidden="true"><%= appearance.avatar ? appearance.avatar.icon : initials %></span>
+            <% } %>
+          </div>
+
+          <div class="min-w-0 pb-1">
+            <p class="text-xs uppercase tracking-wider text-gray-500">Creator profile</p>
+            <h1 class="page-title mt-1"><%= profile.displayName %></h1>
+            <p class="mt-1 text-sm text-gray-500">@<%= profile.username %></p>
+          </div>
+
+          <% if (isOwner) { %>
+            <a href="/profile" class="btn-secondary ml-auto mb-1">Edit profile</a>
+          <% } %>
+        </div>
+
+        <div class="mt-5 flex flex-wrap items-center gap-2">
+          <span class="badge" style="background-color: <%= profile.rank.color %>; color: #0b0b10;"><%= profile.rank.label %></span>
+          <% profile.badges.forEach(function (badge) { %>
+            <span class="badge badge-neutral"><%= badge.icon %> <%= badge.label %></span>
+          <% }); %>
+        </div>
+
+        <% if (profile.bio) { %>
+          <p class="mt-6 max-w-2xl text-sm leading-relaxed text-gray-300"><%= profile.bio %></p>
+        <% } %>
+
+        <dl class="mt-6 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
+          <% if (profile.pronouns) { %>
+            <div><dt class="text-gray-500">Pronouns</dt><dd class="mt-0.5 text-gray-300"><%= profile.pronouns %></dd></div>
+          <% } %>
+          <% if (profile.location) { %>
+            <div><dt class="text-gray-500">Location</dt><dd class="mt-0.5 text-gray-300"><%= profile.location %></dd></div>
+          <% } %>
+          <% if (profile.createdAt) { %>
+            <div><dt class="text-gray-500">Joined</dt><dd class="mt-0.5 text-gray-300"><%= new Date(profile.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long' }) %></dd></div>
+          <% } %>
+          <% if (website) { %>
+            <div>
+              <dt class="text-gray-500">Website</dt>
+              <dd class="mt-0.5"><a class="text-pink-300 hover:text-pink-200" href="<%= website %>" target="_blank" rel="nofollow noopener noreferrer"><%= website.replace(/^https?:\/\//i, '') %></a></dd>
+            </div>
+          <% } %>
+        </dl>
+
+        <% if (appearance.avatar || appearance.background || appearance.theme) { %>
+          <section class="mt-8" aria-labelledby="equipped-heading">
+            <h2 id="equipped-heading" class="section-label">Equipped</h2>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <% if (appearance.avatar) { %>
+                <span class="badge badge-pink"><%= appearance.avatar.icon %> <%= appearance.avatar.label %></span>
+              <% } %>
+              <% if (appearance.background) { %>
+                <span class="badge badge-neutral">◧ <%= appearance.background.label %></span>
+              <% } %>
+              <% if (appearance.theme) { %>
+                <span class="badge badge-emerald">◐ <%= appearance.theme.label %></span>
+              <% } %>
+            </div>
+          </section>
+        <% } %>
+      </div>
+    </article>
+  </main>
+
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+</body>
+</html>

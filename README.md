@@ -166,6 +166,18 @@ require that account's session and return `401` when it is missing.
 - `PATCH /api/admin/shop/items/:id` - Update a custom shop item
 - `DELETE /api/admin/shop/items/:id` - Delete a custom shop item
 
+### Public profiles
+
+Every account has a read-only page at `/u/:username` showing its display name,
+rank, badges, bio and the cosmetics it has equipped (avatar cosmetic, profile
+background and theme). The owner sees an **Edit profile** link; accounts with
+`discoverable: false` return 404 to everyone else while still working for their
+owner. The appearance slots are stored on the account (`equippedCosmetic`,
+`profileBackground`, `profileTheme`), so a purchased cosmetic follows the
+account between browsers instead of living in `localStorage`. `PATCH
+/api/account/profile` accepts all three slots, accepts only a cosmetic that
+belongs to that slot, and requires a `userPurchases` row for it.
+
 ### Coins and purchases
 
 The price list lives in `src/services/shopCatalog.js` on the server, so the
@@ -199,6 +211,7 @@ items remain available alongside custom items.
 - `GET /random` - Redirect to random pack
 - `GET /banner-maker` - Open the client-side banner and cape maker
 - `GET /shop`, `/validate`, `/redeem`, `/donate` - Shop, pack converter, rank redemption and donation pages
+- `GET /u/:username` - Read-only public creator profile (cosmetics, rank, badges)
 - `GET /login`, `/profile`, `/dashboard` - Account sign in, creator profile and admin dashboard (signed-in / admin only)
 - `GET /admin` - Admin panel (admin session required)
 

@@ -2,11 +2,7 @@ const crypto = require('crypto');
 const { getAccountCollection } = require('./accountStore');
 const { getBadges, getRank, normalizeBadges, normalizeRank } = require('./ranks');
 const { hasCosmetic } = require('./shopPurchase');
-
-const AVATAR_COSMETICS = {
-  'rose-crown': { label: 'Rose Crown', emoji: '🌹' },
-  'moon-glasses': { label: 'Moon Glasses', emoji: '🌙' },
-};
+const { AVATAR_COSMETICS, SLOT_GROUPS, getCosmetic } = require('./cosmetics');
 
 function normalizeUsername(username) {
   return String(username || '').trim().toLowerCase();
@@ -69,6 +65,8 @@ async function registerAccount({ username, email, password }) {
     website: '',
     profilePicture: '',
     equippedCosmetic: null,
+    profileBackground: '',
+    profileTheme: '',
     savedPacks: [],
     likedPacks: [],
     rank: 'member',
@@ -139,15 +137,40 @@ async function updateAccount(id, updates) {
   const account = await collection.findOne({ _id: new ObjectId(id) });
   if (!account) return null;
 
-  const allowed = ['displayName', 'bio', 'pronouns', 'location', 'website', 'discoverable', 'equippedCosmetic', 'profilePicture'];
+  const allowed = ['displayName', 'bio', 'pronouns', 'location', 'website', 'discoverable', 'equippedCosmetic', 'profileBackground', 'profileTheme', 'profilePicture'];
   const changes = Object.fromEntries(allowed.filter((key) => updates[key] !== undefined).map((key) => [key, updates[key]]));
-  // The shop sells cosmetics, so equipping one requires owning it. This also
-  // covers the built-in rose crown and moon glasses, which are shop items now.
-  if (changes.equippedCosmetic && !(await hasCosmetic(account.username, changes.equippedCosmetic))) {
-    const error = new Error('You do not own that cosmetic.');
-    // A rejected equipping is a client error, not a server fault.
-    error.status = 400;
-    throw error;
+
+  if (changes.website !== undefined) {
+    const website = String(changes.website || '').trim();
+    // The public profile turns this into a link, so a bare `javascript:` value
+    // must never reach it.
+    if (website && !/^https?:\/\/\S+$/i.test(website)) {
+      const error = new Error('Website must start with http:// or https://.');
+      error.status = 400;
+      throw error;
+    }
+    changes.website = website.slice(0, 200);
+  }
+
+  // Each appearance slot only accepts a cosmetic that belongs to that slot and
+  // that the account actually bought.
+  for (const [field, group] of Object.entries(SLOT_GROUPS)) {
+    if (changes[field] === undefined) continue;
+    const value = changes[field] === null ? '' : String(changes[field]).trim();
+    changes[field] = value;
+    if (!value) continue;
+
+    const cosmetic = getCosmetic(value);
+    if (!cosmetic || cosmetic.group !== group) {
+      const error = new Error('That cosmetic cannot be equipped in this slot.');
+      error.status = 400;
+      throw error;
+    }
+    if (!(await hasCosmetic(account.username, value))) {
+      const error = new Error('You do not own that cosmetic.');
+      error.status = 400;
+      throw error;
+    }
   }
   changes.updatedAt = new Date();
   await collection.updateOne({ _id: account._id }, { $set: changes });
@@ -186,4 +209,30 @@ async function searchAccounts(query, limit = 20) {
   return records.map(publicSearchAccount);
 }
 
-module.exports = { AVATAR_COSMETICS, authenticateAccount, getAccountById, registerAccount, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank };
+// Public profile data only: no email, no saved or liked lists, no settings.
+async function getPublicProfile(username) {
+  const login = String(username || '').trim().toLowerCase();
+  if (!/^[a-z0-9_]{3,24}$/.test(login)) return null;
+
+  const account = await (await getAccountCollection()).findOne({ username: login });
+  if (!account) return null;
+
+  return {
+    username: account.username,
+    displayName: account.displayName || account.username,
+    bio: String(account.bio || ''),
+    pronouns: String(account.pronouns || ''),
+    location: String(account.location || ''),
+    website: String(account.website || ''),
+    profilePicture: String(account.profilePicture || ''),
+    equippedCosmetic: account.equippedCosmetic || null,
+    profileBackground: account.profileBackground || null,
+    profileTheme: account.profileTheme || null,
+    rank: getRank(account.rank),
+    badges: getBadges(account.badges),
+    discoverable: account.discoverable !== false,
+    createdAt: account.createdAt || null,
+  };
+}
+
+module.exports = { AVATAR_COSMETICS, authenticateAccount, getAccountById, getPublicProfile, registerAccount, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank };
