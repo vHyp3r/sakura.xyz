@@ -156,12 +156,27 @@ require that account's session and return `401` when it is missing.
 - `POST /api/ranks/donations/webhook` - Verify a signed wallet watcher event and issue a Donator key
 - `GET /api/ranks/key-status?key=...` - Check whether a rank key is available, redeemed, or invalid without consuming it
 - `GET /api/ranks/keys` - List rank keys issued to or redeemed by the signed-in account, including redeemed status
-- `GET /api/shop/catalog` - Read the active, automatically rotated custom shop items
+- `GET /api/shop/catalog` - Read the built-in shop items plus the active, automatically rotated custom ones
+- `POST /api/shop/purchase` - Buy a shop item with Sakura coins at the server-set price
+- `GET /api/shop/purchases` - List the signed-in account's owned item and cosmetic ids
+- `POST /api/shop/daily-claim` - Claim the once-per-24-hours coin reward
 - `GET /api/admin/shop/items` - List custom shop items
 - `POST /api/admin/ranks/giveaway-keys` - Generate unassigned rank keys for giveaways
 - `POST /api/admin/shop/items` - Create a custom shop item
 - `PATCH /api/admin/shop/items/:id` - Update a custom shop item
 - `DELETE /api/admin/shop/items/:id` - Delete a custom shop item
+
+### Coins and purchases
+
+The price list lives in `src/services/shopCatalog.js` on the server, so the
+browser never decides what an item costs or whether a purchase is valid. Every
+account starts with 1,200 Sakura coins (`ensureBalance` writes the record on the
+first balance read, which also covers accounts created before this), and the
+daily button credits 400 real coins through `POST /api/shop/daily-claim` with a
+24-hour cooldown instead of editing `localStorage`. A purchase writes a
+`userPurchases` row and deducts the coins atomically; if the entitlement cannot
+be written the coins are refunded. Cosmetics can only be equipped once that row
+exists, so equipping an unbought item returns 400.
 
 ### Shop rotation
 

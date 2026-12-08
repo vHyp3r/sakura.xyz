@@ -3,6 +3,8 @@ const { getDataStoreStatus } = require('./dataStore');
 
 const COLLECTION_NAME = 'userBalances';
 const DEFAULT_BALANCE = 1200;
+const DAILY_CLAIM_AMOUNT = 400;
+const DAILY_CLAIM_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_COOLDOWN_SECONDS = 300;
 
 let balancesIndexReady = null;
@@ -32,6 +34,33 @@ async function getBalancesCollection() {
   return collection;
 }
 
+// Every account starts with the advertised balance. The record used to be
+// created only by an admin, so a new account showed 1200 coins in the browser
+// while the server had nothing and every purchase failed. Reading a balance now
+// creates the starting record exactly once.
+async function ensureBalance(username) {
+  const normalizedUsername = normalizeUsername(username);
+  if (!normalizedUsername) return null;
+
+  const collection = await getBalancesCollection();
+  const existing = await collection.findOne({ username: normalizedUsername });
+  if (existing) return existing;
+
+  try {
+    await collection.insertOne({
+      username: normalizedUsername,
+      balance: DEFAULT_BALANCE,
+      updatedAt: new Date(),
+      updatedBy: 'signup',
+    });
+  } catch (error) {
+    // A concurrent first read may have created it; anything else is real.
+    if (error.code !== 11000) throw error;
+  }
+
+  return collection.findOne({ username: normalizedUsername });
+}
+
 async function getBalance(username) {
   const normalizedUsername = normalizeUsername(username);
   if (!normalizedUsername) return null;
@@ -39,8 +68,17 @@ async function getBalance(username) {
   const status = await getDataStoreStatus();
   if (!status.connected) return null;
 
-  const record = await mongoose.connection.db.collection(COLLECTION_NAME).findOne({ username: normalizedUsername });
-  return record ? { username: record.username, balance: record.balance, updatedAt: record.updatedAt } : null;
+  const record = await ensureBalance(normalizedUsername);
+  if (!record) return null;
+
+  return {
+    username: record.username,
+    balance: record.balance,
+    updatedAt: record.updatedAt,
+    nextDailyClaimAt: record.lastDailyClaimAt
+      ? new Date(new Date(record.lastDailyClaimAt).getTime() + DAILY_CLAIM_COOLDOWN_MS).toISOString()
+      : null,
+  };
 }
 
 async function setBalance(username, balance, updatedBy) {
@@ -130,6 +168,7 @@ async function spendCoins(username, amount) {
   }
   const status = await getDataStoreStatus();
   if (!status.connected) throw new Error(status.message);
+  await ensureBalance(normalizedUsername);
   const result = await mongoose.connection.db.collection(COLLECTION_NAME).findOneAndUpdate(
     { username: normalizedUsername, balance: { $gte: numericAmount } },
     { $inc: { balance: -numericAmount }, $set: { updatedAt: new Date(), updatedBy: 'rank-shop' } },
@@ -159,6 +198,57 @@ async function creditCoins(username, amount) {
   );
 }
 
+// The daily reward used to be a localStorage number that the next /api/coins
+// read overwrote. It is a real, once-per-24-hours credit now.
+async function claimDailyCoins(username) {
+  const normalizedUsername = normalizeUsername(username);
+  if (!normalizedUsername) throw new Error('An account is required to claim coins.');
+
+  const status = await getDataStoreStatus();
+  if (!status.connected) throw new Error(status.message);
+
+  await ensureBalance(normalizedUsername);
+  const collection = await getBalancesCollection();
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - DAILY_CLAIM_COOLDOWN_MS);
+
+  const result = await collection.findOneAndUpdate(
+    {
+      username: normalizedUsername,
+      $or: [
+        { lastDailyClaimAt: { $exists: false } },
+        { lastDailyClaimAt: { $lte: cutoff } },
+      ],
+    },
+    {
+      $inc: { balance: DAILY_CLAIM_AMOUNT },
+      $set: { lastDailyClaimAt: now, updatedAt: now, updatedBy: 'daily-claim' },
+    },
+    { returnDocument: 'after' }
+  );
+
+  const record = result && result.value !== undefined ? result.value : result;
+  if (!record) {
+    const existing = await collection.findOne({ username: normalizedUsername });
+    const claimedAt = existing && existing.lastDailyClaimAt
+      ? new Date(existing.lastDailyClaimAt).getTime()
+      : now.getTime();
+    const error = new Error("You already claimed today's coins.");
+    error.code = 'CLAIM_COOLDOWN';
+    error.retryAfterSeconds = Math.max(
+      0,
+      Math.ceil((claimedAt + DAILY_CLAIM_COOLDOWN_MS - now.getTime()) / 1000)
+    );
+    throw error;
+  }
+
+  return {
+    amount: DAILY_CLAIM_AMOUNT,
+    balance: record.balance,
+    nextClaimAt: new Date(now.getTime() + DAILY_CLAIM_COOLDOWN_MS).toISOString(),
+  };
+}
+
 async function listBalances(limit = 50) {
   const status = await getDataStoreStatus();
   if (!status.connected) throw new Error(status.message);
@@ -173,8 +263,11 @@ async function listBalances(limit = 50) {
 }
 
 module.exports = {
+  DAILY_CLAIM_AMOUNT,
   DEFAULT_BALANCE,
+  claimDailyCoins,
   creditCoins,
+  ensureBalance,
   getBalance,
   getCooldownMs,
   listBalances,

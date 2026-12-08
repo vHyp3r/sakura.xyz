@@ -21,7 +21,7 @@ const {
   requireAdmin,
   setAdminSession,
 } = require('../src/services/adminAuth');
-const { creditCoins, getBalance, listBalances, setBalance, spendCoins } = require('../src/services/coinService');
+const { claimDailyCoins, creditCoins, getBalance, listBalances, setBalance, spendCoins } = require('../src/services/coinService');
 const { clearAccountSession, getAccountSession, setAccountSession } = require('../src/services/accountAuth');
 const { authenticateAccount, getAccountById, registerAccount, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank } = require('../src/services/accountService');
 const { addPackComment, getPackById, getPacksByIds, recordPackView, storePackBuffer, togglePackList, isPackApproved } = require('../src/services/packService');
@@ -30,10 +30,13 @@ const { BADGES, RANKS } = require('../src/services/ranks');
 const {
   createShopItem,
   deleteShopItem,
-  getPublicShopItems,
+  getActiveShopItem,
+  getRotatedShopItems,
   listShopItems,
   updateShopItem,
 } = require('../src/services/shopCatalogService');
+const { getBuiltinItem, getBuiltinItems } = require('../src/services/shopCatalog');
+const { hasPurchase, listPurchases, recordPurchase } = require('../src/services/shopPurchase');
 const {
   approveDonation,
   createDonationRequest,
@@ -74,23 +77,6 @@ async function requirePackOwner(req, res, next) {
   } catch (error) {
     return next(error);
   }
-}
-
-// One entitlement per account and item, so a double purchase cannot charge twice.
-let purchasesIndexReady = null;
-async function getPurchasesCollection() {
-  const { getAccountConnection } = require('../src/services/accountStore');
-  const collection = (await getAccountConnection()).db.collection('userPurchases');
-  if (!purchasesIndexReady) {
-    purchasesIndexReady = collection
-      .createIndex({ username: 1, itemId: 1 }, { unique: true })
-      .catch((error) => {
-        purchasesIndexReady = null;
-        throw error;
-      });
-  }
-  await purchasesIndexReady;
-  return collection;
 }
 
 // Stricter rate limiting for auth endpoints
@@ -167,11 +153,37 @@ router.get('/account/me', async (req, res, next) => {
 
 router.get('/shop/catalog', async (req, res, next) => {
   try {
-    res.json({ items: await getPublicShopItems() });
+    // Built-in items are always on the shelf; only admin-created items rotate.
+    res.json({ items: [...getBuiltinItems(), ...(await getRotatedShopItems())] });
   } catch (error) {
     next(error);
   }
 });
+
+// Built-in items live in src/services/shopCatalog.js; admin-created items keep
+// their `catalog-<ObjectId>` id. Either way the server decides the price, so a
+// tampered request cannot set its own.
+async function resolvePurchasableItem(itemId) {
+  if (itemId.startsWith('catalog-')) {
+    const document = await getActiveShopItem(itemId.slice('catalog-'.length));
+    if (!document) return null;
+    return {
+      itemId: `catalog-${document._id}`,
+      name: document.name,
+      price: document.price,
+      cosmeticId: document.cosmeticId || null,
+    };
+  }
+
+  const builtin = getBuiltinItem(itemId);
+  if (!builtin || builtin.rank || builtin.donation) return null;
+  return {
+    itemId: builtin.id,
+    name: builtin.name,
+    price: builtin.price,
+    cosmeticId: builtin.cosmeticId || null,
+  };
+}
 
 router.post('/shop/purchase', authLimiter, async (req, res, next) => {
   try {
@@ -180,45 +192,42 @@ router.post('/shop/purchase', authLimiter, async (req, res, next) => {
     const itemId = String(req.body.itemId || '').trim();
     if (!itemId) return res.status(400).json({ error: 'Item ID is required.' });
 
-    const collection = await (await require('../src/services/accountStore').getAccountConnection()).db.collection('shopItems');
-    const { ObjectId } = require('mongoose').Types;
-    if (!ObjectId.isValid(itemId.replace('catalog-', ''))) {
-      return res.status(400).json({ error: 'Invalid item ID.' });
-    }
-    const item = await collection.findOne({ _id: new ObjectId(itemId.replace('catalog-', '')) });
-    if (!item || !item.active) return res.status(404).json({ error: 'Shop item not found.' });
+    const item = await resolvePurchasableItem(itemId);
+    if (!item) return res.status(404).json({ error: 'Shop item not found.' });
     if (item.price === null || item.price === undefined) {
       return res.status(400).json({ error: 'This item is not purchasable with coins.' });
     }
 
-    const purchasesCollection = await getPurchasesCollection();
-    const owned = await purchasesCollection.findOne({
-      username: session.username,
-      itemId: item._id.toString(),
-    });
-    if (owned) return res.status(409).json({ error: 'You already own this item.' });
+    if (await hasPurchase(session.username, item.itemId)) {
+      return res.status(409).json({ error: 'You already own this item.' });
+    }
 
     const balance = await spendCoins(session.username, item.price);
 
     try {
-      await purchasesCollection.insertOne({
+      await recordPurchase({
         username: session.username,
-        itemId: item._id.toString(),
+        itemId: item.itemId,
         cosmeticId: item.cosmeticId,
-        purchasedAt: new Date(),
+        name: item.name,
         price: item.price,
       });
     } catch (error) {
       // Never keep the coins when the entitlement could not be written.
+      await creditCoins(session.username, item.price).catch(() => {});
       if (error && error.code === 11000) {
-        await creditCoins(session.username, item.price).catch(() => {});
         return res.status(409).json({ error: 'You already own this item.' });
       }
-      await creditCoins(session.username, item.price).catch(() => {});
       throw error;
     }
 
-    res.json({ success: true, balance: balance.balance, cosmeticId: item.cosmeticId, itemName: item.name });
+    res.json({
+      success: true,
+      balance: balance.balance,
+      cosmeticId: item.cosmeticId,
+      itemId: item.itemId,
+      itemName: item.name,
+    });
   } catch (error) {
     if (/coins|enough|required/.test(error.message)) return res.status(400).json({ error: error.message });
     next(error);
@@ -229,11 +238,27 @@ router.get('/shop/purchases', async (req, res, next) => {
   try {
     const session = getAccountSession(req);
     if (!session) return res.status(401).json({ error: 'Account authentication required.' });
-    const purchasesCollection = await getPurchasesCollection();
-    const purchases = await purchasesCollection.find({ username: session.username }).toArray();
-    const cosmeticIds = purchases.map(p => p.cosmeticId).filter(Boolean);
-    res.json({ cosmeticIds });
+    const purchases = await listPurchases(session.username);
+    res.json({
+      itemIds: purchases.map((purchase) => purchase.itemId),
+      cosmeticIds: purchases.map((purchase) => purchase.cosmeticId).filter(Boolean),
+    });
   } catch (error) {
+    next(error);
+  }
+});
+
+// The daily reward is a real credit with a 24-hour cooldown; it used to be a
+// localStorage number that the next balance read threw away.
+router.post('/shop/daily-claim', authLimiter, async (req, res, next) => {
+  try {
+    const session = getAccountSession(req);
+    if (!session) return res.status(401).json({ error: 'Account authentication required.' });
+    res.json(await claimDailyCoins(session.username));
+  } catch (error) {
+    if (error.code === 'CLAIM_COOLDOWN') {
+      return res.status(429).json({ error: error.message, retryAfterSeconds: error.retryAfterSeconds });
+    }
     next(error);
   }
 });
@@ -428,7 +453,12 @@ router.get('/coins', async (req, res, next) => {
     if (!session) return res.status(401).json({ error: 'Account authentication required.' });
     const username = String(session.username).trim();
     const balance = await getBalance(username);
-    res.json({ username, balance: balance?.balance ?? null, source: balance ? 'server' : 'local' });
+    res.json({
+      username,
+      balance: balance?.balance ?? null,
+      source: balance ? 'server' : 'local',
+      nextDailyClaimAt: balance?.nextDailyClaimAt ?? null,
+    });
   } catch (error) {
     next(error);
   }

@@ -38,7 +38,8 @@
 			'sakura-garden': { group: 'profileBackground', label: 'Sakura Garden', color: '#f4c2d7' },
 			'lavender': { group: 'profileTheme', label: 'Lavender Dream', accent: '#7857e8', soft: '#f0edff' },
 			'sunset': { group: 'profileTheme', label: 'Soft Sunset', accent: '#c96b4c', soft: '#fff0e9' },
-			'starlight': { group: 'profileTheme', label: 'Starlight', accent: '#3389aa', soft: '#e9f8fc' }
+			'starlight': { group: 'profileTheme', label: 'Starlight', accent: '#3389aa', soft: '#e9f8fc' },
+			'sakura-classic': { group: 'profileTheme', label: 'Sakura Classic', accent: '#ec4899', soft: '#ffe4f0' }
 		};
 
 		async function loadCosmeticCatalog() {
@@ -131,7 +132,11 @@
 		};
 
 		const saveEquippedCosmetic = async (equippedCosmetic) => {
-			await fetch('/api/account/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ equippedCosmetic }) });
+			const response = await fetch('/api/account/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ equippedCosmetic }) });
+			if (!response.ok) {
+				const result = await response.json().catch(() => ({}));
+				throw new Error(result.error || 'Could not save that cosmetic.');
+			}
 		};
 
 		const renderCosmetics = () => {
@@ -151,14 +156,22 @@
 				select.replaceChildren(new Option(group === 'avatarCosmetic' ? 'Default initials' : `Default ${group === 'profileBackground' ? 'background' : 'theme'}`, ''));
 				owned.filter(id => cosmeticCatalog[id]?.group === group).forEach(id => select.add(new Option(cosmeticCatalog[id].label, id)));
 				select.value = equipped[group] || '';
-				select.addEventListener('change', () => {
+				select.addEventListener('change', async () => {
 					const next = readJson(appearanceKey, {});
 					if (select.value) next[group] = select.value;
 					else delete next[group];
 					saveJson(appearanceKey, next);
-					if (group === 'avatarCosmetic') saveEquippedCosmetic(select.value || null);
-					applyAppearance();
 					const status = document.querySelector('#cosmeticStatus');
+					if (group === 'avatarCosmetic') {
+						try {
+							// The server only accepts a cosmetic the account actually owns.
+							await saveEquippedCosmetic(select.value || null);
+						} catch (error) {
+							if (status) status.textContent = error.message;
+							return;
+						}
+					}
+					applyAppearance();
 					if (status) status.textContent = select.value ? `${cosmeticCatalog[select.value].label} equipped.` : 'Cosmetic removed.';
 				});
 			});

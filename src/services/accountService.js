@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const { getAccountCollection } = require('./accountStore');
 const { getBadges, getRank, normalizeBadges, normalizeRank } = require('./ranks');
+const { hasCosmetic } = require('./shopPurchase');
 
 const AVATAR_COSMETICS = {
   'rose-crown': { label: 'Rose Crown', emoji: '🌹' },
@@ -133,11 +134,23 @@ async function getAccountById(id) {
 async function updateAccount(id, updates) {
   const { ObjectId } = require('mongoose').Types;
   if (!ObjectId.isValid(id)) return null;
+
+  const collection = await getAccountCollection();
+  const account = await collection.findOne({ _id: new ObjectId(id) });
+  if (!account) return null;
+
   const allowed = ['displayName', 'bio', 'pronouns', 'location', 'website', 'discoverable', 'equippedCosmetic', 'profilePicture'];
   const changes = Object.fromEntries(allowed.filter((key) => updates[key] !== undefined).map((key) => [key, updates[key]]));
-  if (changes.equippedCosmetic && !AVATAR_COSMETICS[changes.equippedCosmetic]) throw new Error('That avatar cosmetic is not available.');
+  // The shop sells cosmetics, so equipping one requires owning it. This also
+  // covers the built-in rose crown and moon glasses, which are shop items now.
+  if (changes.equippedCosmetic && !(await hasCosmetic(account.username, changes.equippedCosmetic))) {
+    const error = new Error('You do not own that cosmetic.');
+    // A rejected equipping is a client error, not a server fault.
+    error.status = 400;
+    throw error;
+  }
   changes.updatedAt = new Date();
-  await (await getAccountCollection()).updateOne({ _id: new ObjectId(id) }, { $set: changes });
+  await collection.updateOne({ _id: account._id }, { $set: changes });
   return getAccountById(id);
 }
 

@@ -63,7 +63,18 @@ function periodKey(period, now = new Date()) {
   }).formatToParts(now).map((part) => [part.type, part.value]));
   if (period === 'daily') return `${parts.year}-${parts.month}-${parts.day}`;
   if (period === 'monthly') return `${parts.year}-${parts.month}`;
-  if (period === 'seasonal') return `${parts.year}-${parts.month}`;
+  if (period === 'seasonal') {
+    // Seasons, not months: the seasonal shelf used to turn over every month.
+    const month = Number(parts.month);
+    const season = month === 12 || month <= 2
+      ? 'winter'
+      : month <= 5
+        ? 'spring'
+        : month <= 8
+          ? 'summer'
+          : 'autumn';
+    return `${parts.year}-${season}`;
+  }
   if (period === 'weekly') {
     const date = new Date(`${parts.year}-${parts.month}-${parts.day}T12:00:00Z`);
     return `${parts.year}-W${String(Math.ceil((((date - new Date(Date.UTC(date.getUTCFullYear(), 0, 1))) / 86400000) + date.getUTCDay() + 1) / 7)).padStart(2, '0')}`;
@@ -92,7 +103,9 @@ async function listShopItems({ activeOnly = false, limit = MAX_ITEMS } = {}) {
   return documents.map((item) => ({ ...item, id: item._id.toString() }));
 }
 
-async function getPublicShopItems() {
+// Only admin-created items rotate; the built-in catalogue is always on the
+// shelf (it is merged in by GET /api/shop/catalog).
+async function getRotatedShopItems() {
   const items = await listShopItems({ activeOnly: true });
   const grouped = new Map();
   items.forEach((item) => {
@@ -107,6 +120,14 @@ async function getPublicShopItems() {
       .slice(0, limit)
       .map(publicItem);
   });
+}
+
+// Purchase lookup: only an active item can be bought, and the caller must use
+// the stored price rather than whatever the browser sent.
+async function getActiveShopItem(id) {
+  if (!ObjectId.isValid(id)) return null;
+  const collection = await getCollection();
+  return collection.findOne({ _id: new ObjectId(id), active: true });
 }
 
 async function createShopItem(input) {
@@ -138,7 +159,8 @@ async function deleteShopItem(id) {
 module.exports = {
   createShopItem,
   deleteShopItem,
-  getPublicShopItems,
+  getActiveShopItem,
+  getRotatedShopItems,
   listShopItems,
   updateShopItem,
 };
