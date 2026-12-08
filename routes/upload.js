@@ -4,7 +4,14 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const AdmZip = require('adm-zip');
-const { createPack, storePackFile, deletePackFile, getUploadUsage } = require('../src/services/packService');
+const {
+  createPack,
+  storePackFile,
+  storeThumbnailBuffer,
+  deletePackFile,
+  deleteThumbnail,
+  getUploadUsage,
+} = require('../src/services/packService');
 const { getAccountSession } = require('../src/services/accountAuth');
 const { MCPACK, UPLOAD } = require('../src/config/limits');
 
@@ -269,12 +276,21 @@ router.post(
       }
 
       const accountSession = req.uploadAccount;
-      const thumbnailData = thumbnailFile
-        ? `data:${thumbnailFile.mimetype};base64,${fs.readFileSync(thumbnailFile.path).toString('base64')}`
-        : '';
+      const thumbnailBuffer = thumbnailFile ? await fs.promises.readFile(thumbnailFile.path) : null;
       const fileStorageId = await storePackFile(packFile.path, packFile.originalname, packFile.mimetype);
+      let thumbnailStorageId = null;
 
       try {
+        // The image goes to its own GridFS bucket; the pack document keeps only
+        // the blob id, so library and search queries stay small.
+        if (thumbnailBuffer && thumbnailBuffer.length) {
+          thumbnailStorageId = await storeThumbnailBuffer(
+            thumbnailBuffer,
+            thumbnailFile.originalname,
+            thumbnailFile.mimetype
+          );
+        }
+
         const pack = await createPack({
           name: packName,
           description: req.body.description,
@@ -292,9 +308,9 @@ router.post(
           fileStorageId,
           fileSize: packFile.size,
           originalFileName: packFile.originalname,
-          // Thumbnails are inlined in the document and served from /packs/:id/thumbnail.
-          thumbnail: '/images/default-thumbnail.svg',
-          thumbnailData,
+          // Served from /packs/:id/thumbnail, which streams the GridFS blob above.
+          thumbnail: thumbnailFile ? thumbnailFile.originalname : '/images/default-thumbnail.svg',
+          thumbnailStorageId,
         });
 
         res.render('upload-success', {
@@ -307,8 +323,9 @@ router.post(
           packId: pack._id,
         });
       } catch (error) {
-        // Do not leave an unreferenced blob behind when the pack row fails to save.
+        // Do not leave unreferenced blobs behind when the pack row fails to save.
         await deletePackFile(fileStorageId).catch(() => {});
+        if (thumbnailStorageId) await deleteThumbnail(thumbnailStorageId).catch(() => {});
         throw error;
       } finally {
         await removeFiles(files);

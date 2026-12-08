@@ -43,9 +43,30 @@ async function createPack(packData) {
   return Pack.create({ ...packData, tags: normalizeTags(packData.tags) });
 }
 
-async function storePackFile(filePath, filename, contentType = 'application/octet-stream') {
-  if (mongoose.connection.readyState !== 1) throw new Error('MongoDB must be connected to store pack files.');
-  const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'packFiles' });
+// Pack archives and thumbnails live in separate GridFS buckets so a thumbnail
+// can be migrated, replaced or inspected without touching the archive it belongs to.
+const PACK_FILE_BUCKET = 'packFiles';
+const PACK_THUMBNAIL_BUCKET = 'packThumbnails';
+const DEFAULT_THUMBNAIL = '/images/default-thumbnail.svg';
+
+function gridFsBucket(bucketName) {
+  if (mongoose.connection.readyState !== 1) throw new Error('MongoDB must be connected to store files.');
+  return new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName });
+}
+
+function toObjectId(value) {
+  if (!value) return null;
+  if (value instanceof mongoose.Types.ObjectId) return value;
+  if (!mongoose.isValidObjectId(value)) return null;
+  try {
+    return new mongoose.Types.ObjectId(String(value));
+  } catch {
+    return null;
+  }
+}
+
+async function storeFileStream(bucketName, filePath, filename, contentType) {
+  const bucket = gridFsBucket(bucketName);
   return new Promise((resolve, reject) => {
     const upload = bucket.openUploadStream(filename, { contentType });
     fs.createReadStream(filePath)
@@ -56,9 +77,8 @@ async function storePackFile(filePath, filename, contentType = 'application/octe
   });
 }
 
-async function storePackBuffer(buffer, filename, contentType = 'application/octet-stream') {
-  if (mongoose.connection.readyState !== 1) throw new Error('MongoDB must be connected to store pack files.');
-  const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'packFiles' });
+async function storeBuffer(bucketName, buffer, filename, contentType) {
+  const bucket = gridFsBucket(bucketName);
   return new Promise((resolve, reject) => {
     const upload = bucket.openUploadStream(filename, { contentType });
     upload.on('error', reject).on('finish', () => resolve(upload.id));
@@ -66,17 +86,25 @@ async function storePackBuffer(buffer, filename, contentType = 'application/octe
   });
 }
 
-async function deletePackFile(fileStorageId) {
-  if (!fileStorageId || mongoose.connection.readyState !== 1) return false;
-  let id;
-  try {
-    id = fileStorageId instanceof mongoose.Types.ObjectId
-      ? fileStorageId
-      : new mongoose.Types.ObjectId(String(fileStorageId));
-  } catch {
-    return false;
-  }
-  const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'packFiles' });
+async function storePackFile(filePath, filename, contentType = 'application/octet-stream') {
+  return storeFileStream(PACK_FILE_BUCKET, filePath, filename, contentType);
+}
+
+async function storePackBuffer(buffer, filename, contentType = 'application/octet-stream') {
+  return storeBuffer(PACK_FILE_BUCKET, buffer, filename, contentType);
+}
+
+// Thumbnails are stored as raw image bytes, so list and search queries never
+// carry a base64 copy of the image on every pack.
+async function storeThumbnailBuffer(buffer, filename, contentType = 'image/png') {
+  return storeBuffer(PACK_THUMBNAIL_BUCKET, buffer, filename, contentType);
+}
+
+async function deleteStoredFile(bucketName, storageId) {
+  if (!storageId || mongoose.connection.readyState !== 1) return false;
+  const id = toObjectId(storageId);
+  if (!id) return false;
+  const bucket = gridFsBucket(bucketName);
   try {
     await bucket.delete(id);
     return true;
@@ -84,6 +112,34 @@ async function deletePackFile(fileStorageId) {
     if (/not found|ENOENT|FileNotFound/i.test(String(error && error.message))) return false;
     throw error;
   }
+}
+
+async function deletePackFile(fileStorageId) {
+  return deleteStoredFile(PACK_FILE_BUCKET, fileStorageId);
+}
+
+async function deleteThumbnail(thumbnailStorageId) {
+  return deleteStoredFile(PACK_THUMBNAIL_BUCKET, thumbnailStorageId);
+}
+
+function hasStoredThumbnail(pack) {
+  // thumbnailData is the pre-GridFS inline field; it is only read until
+  // scripts/migrate-thumbnails.js has moved it into the thumbnail bucket.
+  return Boolean(pack && (pack.thumbnailStorageId || pack.thumbnailData));
+}
+
+function thumbnailFallback(pack) {
+  const value = pack && typeof pack.thumbnail === 'string' ? pack.thumbnail.trim() : '';
+  // Only site paths and remote URLs work as an <img> src; a bare upload filename
+  // would resolve against the current page instead of the image itself.
+  return /^(?:\/|https?:\/\/)/i.test(value) ? value : DEFAULT_THUMBNAIL;
+}
+
+// One place decides which image a pack card, detail page or share preview asks
+// for, so every view uses the GridFS thumbnail route whenever one exists.
+function thumbnailUrl(pack) {
+  if (!pack) return DEFAULT_THUMBNAIL;
+  return hasStoredThumbnail(pack) ? `/packs/${pack._id}/thumbnail` : thumbnailFallback(pack);
 }
 
 async function getUploadUsage(accountId, since) {
@@ -104,24 +160,21 @@ async function getUploadUsage(accountId, since) {
   };
 }
 
-async function getPackFileStream(fileStorageId) {
-  if (!fileStorageId || mongoose.connection.readyState !== 1) return null;
-  let id;
-  try {
-    // Handle both ObjectId instances and string representations
-    if (fileStorageId instanceof mongoose.Types.ObjectId) {
-      id = fileStorageId;
-    } else if (mongoose.isValidObjectId(fileStorageId)) {
-      id = new mongoose.Types.ObjectId(String(fileStorageId));
-    } else {
-      return null;
-    }
-  } catch {
-    return null;
-  }
-  const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'packFiles' });
+async function findStoredFile(bucketName, storageId) {
+  if (!storageId || mongoose.connection.readyState !== 1) return null;
+  const id = toObjectId(storageId);
+  if (!id) return null;
+  const bucket = gridFsBucket(bucketName);
   const files = await bucket.find({ _id: id }).toArray();
   return files[0] ? { bucket, file: files[0] } : null;
+}
+
+async function getPackFileStream(fileStorageId) {
+  return findStoredFile(PACK_FILE_BUCKET, fileStorageId);
+}
+
+async function getThumbnailStream(thumbnailStorageId) {
+  return findStoredFile(PACK_THUMBNAIL_BUCKET, thumbnailStorageId);
 }
 
 async function getPopularPacks() {
@@ -274,8 +327,14 @@ module.exports = {
   getPacksByIds,
   storePackFile,
   storePackBuffer,
+  storeThumbnailBuffer,
   deletePackFile,
+  deleteThumbnail,
   getPackFileStream,
+  getThumbnailStream,
+  hasStoredThumbnail,
+  thumbnailFallback,
+  thumbnailUrl,
   getUploadUsage,
   createPack,
   incrementDownloads,

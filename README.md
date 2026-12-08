@@ -160,7 +160,7 @@ items remain available alongside custom items.
 - `GET /packs` - List all texture packs
 - `GET /packs/:id` - View specific texture pack
 - `GET /packs/:id/download` - Download texture pack file
-- `GET /packs/:id/thumbnail` - Serve the stored thumbnail image (redirects to the default when absent)
+- `GET /packs/:id/thumbnail` - Stream the pack thumbnail from GridFS (redirects to the default when absent)
 - `GET /upload` - Upload form
 - `POST /upload` - Handle file upload
 - `GET /search` - Search texture packs
@@ -222,10 +222,15 @@ rejected with a themed 403 before multer copies the file to disk, and anonymous
 uploads get a themed 401. Anonymous visitors who open `/upload` are redirected
 to `/login?returnTo=/upload`.
 
-Thumbnails are stored on the pack document and streamed from
-`/packs/:id/thumbnail` with a `Cache-Control` header, so pages never inline base64
-image data. The `POST /upload` form includes a CSRF field, and `PATCH /api/packs/:id`
-verifies that the requester owns the pack before accepting an upload.
+Thumbnails are stored as image blobs in a separate `packThumbnails` GridFS bucket, and
+the pack document only records the blob id. `/packs/:id/thumbnail` streams the image
+with a `Cache-Control` header, so list, search and detail pages reference a URL
+instead of carrying base64 data. Databases created before this change may still hold
+inline thumbnails on the pack document; move them once with
+`npm run migrate-thumbnails` (`-- --dry-run` first reports what would move). Until the
+migration runs, the thumbnail route keeps serving those inline images. The
+`POST /upload` form includes a CSRF field, and `PATCH /api/packs/:id` verifies that
+the requester owns the pack before accepting an upload.
 
 ### Moderation
 

@@ -44,6 +44,8 @@ async function seedDatabase() {
     // Drop the sample files too, otherwise every seed run leaks blobs.
     await db.collection('packFiles.files').deleteMany({});
     await db.collection('packFiles.chunks').deleteMany({});
+    await db.collection('packThumbnails.files').deleteMany({});
+    await db.collection('packThumbnails.chunks').deleteMany({});
 
     const testPacks = [
       {
@@ -57,7 +59,6 @@ async function seedDatabase() {
         file: '/uploads/pvp-pack-pro.mcpack',
         originalFileName: 'pvp-pack-pro.mcpack',
         thumbnail: '/images/default-thumbnail.svg',
-        thumbnailData: '',
         downloads: 1250,
         views: 3400,
         likedBy: [],
@@ -79,7 +80,6 @@ async function seedDatabase() {
         file: '/uploads/faithful-32x.mcpack',
         originalFileName: 'faithful-32x.mcpack',
         thumbnail: '/images/default-thumbnail.svg',
-        thumbnailData: '',
         downloads: 2100,
         views: 5200,
         likedBy: [],
@@ -101,7 +101,6 @@ async function seedDatabase() {
         file: '/uploads/modern-ui.mcpack',
         originalFileName: 'modern-ui.mcpack',
         thumbnail: '/images/default-thumbnail.svg',
-        thumbnailData: '',
         downloads: 890,
         views: 2100,
         likedBy: [],

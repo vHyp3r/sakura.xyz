@@ -57,7 +57,7 @@
             <span class="px-2 py-1">◉ Clip</span>
           </div>
           <div class="relative">
-            <img src="<%= pack.thumbnailData ? '/packs/' + pack._id + '/thumbnail' : (pack.thumbnail || '/images/default-thumbnail.svg') %>"
+            <img src="<%= thumbnailUrl(pack) %>"
               alt="<%= pack.name %> screenshot" class="h-72 w-full object-cover sm:h-96"
               onerror="this.onerror=null;this.src='/images/default-thumbnail.svg';">
             <span class="badge badge-neutral absolute bottom-3 left-3">● Screenshot 1 / 1</span>

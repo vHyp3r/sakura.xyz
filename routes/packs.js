@@ -1,7 +1,16 @@
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
-const { getPacks, getPackById, getPackFileStream, incrementDownloads, isPackApproved } = require('../src/services/packService');
+const {
+    getPacks,
+    getPackById,
+    getPackFileStream,
+    getThumbnailStream,
+    hasStoredThumbnail,
+    thumbnailFallback,
+    incrementDownloads,
+    isPackApproved,
+} = require('../src/services/packService');
 const { getAccountSession } = require('../src/services/accountAuth');
 const { getAdminSession } = require('../src/services/adminAuth');
 const { getAccountById } = require('../src/services/accountService');
@@ -56,7 +65,7 @@ function buildShareMeta(pack, siteUrl) {
         description,
         // Packs without a stored thumbnail fall back to a branded raster banner;
         // the SVG default is not rendered by most social crawlers.
-        image: pack.thumbnailData
+        image: hasStoredThumbnail(pack)
             ? `${siteUrl}/packs/${pack._id}/thumbnail`
             : `${siteUrl}/images/social-default.jpg`,
     };
@@ -138,14 +147,27 @@ router.get('/:id/download', async (req, res, next) => {
     }
 });
 
-// Thumbnails are stored inline in the pack document, so they are served from
-// this route instead of being embedded in every page as a base64 data URI.
+// Thumbnails are streamed from their own GridFS bucket, so pages reference this
+// route instead of embedding image bytes in every list of packs.
 router.get('/:id/thumbnail', async (req, res, next) => {
     try {
         const pack = await getPackById(req.params.id);
         if (!pack) return res.status(404).end();
         if (!isPackApproved(pack) && !canViewUnapproved(pack, req)) return res.status(404).end();
 
+        const stored = pack.thumbnailStorageId
+            ? await getThumbnailStream(pack.thumbnailStorageId)
+            : null;
+        if (stored) {
+            const { bucket, file } = stored;
+            res.setHeader('Content-Type', file.contentType || 'application/octet-stream');
+            if (file.length) res.setHeader('Content-Length', String(file.length));
+            res.setHeader('Cache-Control', 'public, max-age=86400');
+            return bucket.openDownloadStream(file._id).on('error', next).pipe(res);
+        }
+
+        // Transitional: packs written before thumbnails moved to GridFS still
+        // carry a data URI until scripts/migrate-thumbnails.js has run.
         if (pack.thumbnailData) {
             const match = /^data:([^;]+);base64,([a-z0-9+/=\s]+)$/i.exec(pack.thumbnailData);
             if (match) {
@@ -155,7 +177,7 @@ router.get('/:id/thumbnail', async (req, res, next) => {
             }
         }
 
-        return res.redirect(pack.thumbnail || '/images/default-thumbnail.svg');
+        return res.redirect(thumbnailFallback(pack));
     } catch (error) {
         return next(error);
     }

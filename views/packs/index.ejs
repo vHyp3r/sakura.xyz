@@ -47,7 +47,7 @@
         <% packs.forEach(function(pack, index) { %>
           <article class="glass-card-hover group overflow-hidden">
             <a href="/packs/<%= pack._id %>" class="relative block">
-              <img src="<%= pack.thumbnailData ? '/packs/' + pack._id + '/thumbnail' : (pack.thumbnail || '/images/default-thumbnail.svg') %>"
+              <img src="<%= thumbnailUrl(pack) %>"
                 alt="<%= pack.name %> preview" class="pack-cover" loading="lazy"
                 onerror="this.onerror=null;this.src='/images/default-thumbnail.svg';">
               <span class="badge badge-neutral absolute left-3 top-3"><%= pack.resolution || 'PACK' %></span>

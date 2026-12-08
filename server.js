@@ -139,6 +139,9 @@ app.use((req, res, next) => {
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
+// Card and detail templates ask this helper for the pack image, so the
+// "stored in GridFS or fall back to the default" decision lives in one place.
+app.locals.thumbnailUrl = require('./src/services/packService').thumbnailUrl;
 
 const mongoConfigured = isMongoConfigured();
 const firebaseConfigured = isFirebaseConfigured();

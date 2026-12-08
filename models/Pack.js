@@ -10,7 +10,11 @@ const packSchema = new mongoose.Schema(
     uploader: { type: String, default: 'Anonymous' },
     uploaderId: { type: String, default: '' },
     thumbnail: { type: String, default: '/images/default-thumbnail.svg' },
-    thumbnailData: { type: String, default: '' },
+    // Thumbnail bytes live in the packThumbnails GridFS bucket; the document
+    // only records which blob belongs to the pack. Documents written before
+    // that change still carry an inline `thumbnailData` string, which the
+    // thumbnail route reads until scripts/migrate-thumbnails.js runs.
+    thumbnailStorageId: { type: mongoose.Schema.Types.ObjectId, default: null },
     file: { type: String, required: true },
     fileStorageId: { type: mongoose.Schema.Types.ObjectId, default: null },
     // Size of the stored archive, used for the per-account upload allowance.

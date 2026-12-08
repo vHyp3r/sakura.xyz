@@ -40,7 +40,7 @@
         <% results.forEach(function(pack) { %>
           <article class="glass-card-hover overflow-hidden">
             <a href="/packs/<%= pack._id %>" class="block">
-              <img src="<%= pack.thumbnailData ? '/packs/' + pack._id + '/thumbnail' : (pack.thumbnail || '/images/default-thumbnail.svg') %>"
+              <img src="<%= thumbnailUrl(pack) %>"
                 alt="<%= pack.name %> thumbnail" class="pack-cover" loading="lazy"
                 onerror="this.onerror=null;this.src='/images/default-thumbnail.svg';">
             </a>
