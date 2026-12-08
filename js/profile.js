@@ -371,6 +371,21 @@
 				const response = await fetch('/api/shop/purchases', { cache: 'no-store' });
 				if (!response.ok) return;
 				const result = await response.json();
+				// Admin-created cosmetics are not in the built-in catalogue, so the
+				// server describes every owned one for the selects below.
+				if (Array.isArray(result.cosmetics)) {
+					result.cosmetics.forEach((item) => {
+						if (!item || !item.id) return;
+						cosmeticCatalog[item.id] = {
+							group: item.group,
+							label: item.label,
+							icon: item.icon,
+							color: item.color,
+							accent: item.accent,
+							soft: item.soft,
+						};
+					});
+				}
 				if (Array.isArray(result.cosmeticIds) && result.cosmeticIds.length) {
 					const localOwned = (() => {
 						try {

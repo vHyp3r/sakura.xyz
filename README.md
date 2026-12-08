@@ -178,7 +178,12 @@ slots are stored on the account (`equippedCosmetic`,
 `profileBackground`, `profileTheme`), so a purchased cosmetic follows the
 account between browsers instead of living in `localStorage`. `PATCH
 /api/account/profile` accepts all three slots, accepts only a cosmetic that
-belongs to that slot, and requires a `userPurchases` row for it.
+belongs to that slot, and requires a `userPurchases` row for it. Admin-created
+items with a `cosmeticId` are equippable too: the slot is derived from the
+item's `type` (avatar/cosmetic, background/cover/banner, theme/style) and the
+label and colours come from the item, so a new cosmetic needs no code change.
+If an item is later deleted the equipped id stops resolving, and the profile
+falls back to the default look instead of failing.
 
 ### Coins and purchases
 
@@ -199,7 +204,9 @@ Each item has a rotation period and slot count. Active items are deterministical
 shuffled using the current Eastern Time period, so the same selection is shown to
 everyone during that period and changes automatically at the next daily, weekly,
 monthly, or seasonal boundary. Permanent items remain available. The built-in rank
-items remain available alongside custom items.
+items remain available alongside custom items. A `cosmeticId` must be unique
+across items, because it decides which profile slot the item unlocks; the admin
+API returns 400 when it is already taken.
 
 - `GET /` - Home page
 - `GET /packs` - List all texture packs

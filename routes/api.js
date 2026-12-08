@@ -14,6 +14,7 @@ const {
   listCollections,
 } = require('../src/services/firestore');
 const { getFirebaseStatus, isFirebaseConfigured } = require('../src/config/firebase');
+const { resolveCosmetic } = require('../src/services/cosmetics');
 const {
   clearAdminSession,
   getAdminSession,
@@ -239,9 +240,18 @@ router.get('/shop/purchases', async (req, res, next) => {
     const session = getAccountSession(req);
     if (!session) return res.status(401).json({ error: 'Account authentication required.' });
     const purchases = await listPurchases(session.username);
+    const cosmeticIds = [...new Set(purchases.map((purchase) => purchase.cosmeticId).filter(Boolean))];
+    // Owned cosmetics are described here so the profile can offer an
+    // admin-created item even when it is not in the current shop rotation.
+    const cosmetics = (await Promise.all(cosmeticIds.map(async (id) => {
+      const cosmetic = await resolveCosmetic(id);
+      return cosmetic ? { id, ...cosmetic } : null;
+    }))).filter(Boolean);
+
     res.json({
       itemIds: purchases.map((purchase) => purchase.itemId),
-      cosmeticIds: purchases.map((purchase) => purchase.cosmeticId).filter(Boolean),
+      cosmeticIds,
+      cosmetics,
     });
   } catch (error) {
     next(error);
@@ -696,7 +706,7 @@ router.post('/admin/shop/items', requireAdmin, async (req, res, next) => {
     });
     res.status(201).json({ item });
   } catch (error) {
-    if (/required|period|price/.test(error.message)) return res.status(400).json({ error: error.message });
+    if (/required|period|price|cosmetic id/.test(error.message)) return res.status(400).json({ error: error.message });
     next(error);
   }
 });
@@ -717,7 +727,7 @@ router.patch('/admin/shop/items/:id', requireAdmin, async (req, res, next) => {
     });
     res.json({ item });
   } catch (error) {
-    if (/required|period|price|not found/.test(error.message)) return res.status(400).json({ error: error.message });
+    if (/required|period|price|cosmetic id|not found/.test(error.message)) return res.status(400).json({ error: error.message });
     next(error);
   }
 });

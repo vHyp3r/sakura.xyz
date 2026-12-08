@@ -29,7 +29,7 @@ router.get('/:username', async (req, res, next) => {
       title: `${profile.displayName} — sakura.xyz`,
       active: '',
       profile,
-      appearance: describeAppearance(profile),
+      appearance: await describeAppearance(profile),
       isOwner,
     });
   } catch (error) {

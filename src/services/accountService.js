@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const { getAccountCollection } = require('./accountStore');
 const { getBadges, getRank, normalizeBadges, normalizeRank } = require('./ranks');
 const { hasCosmetic } = require('./shopPurchase');
-const { AVATAR_COSMETICS, SLOT_GROUPS, getCosmetic } = require('./cosmetics');
+const { AVATAR_COSMETICS, SLOT_GROUPS, resolveCosmetic } = require('./cosmetics');
 
 function normalizeUsername(username) {
   return String(username || '').trim().toLowerCase();
@@ -160,7 +160,9 @@ async function updateAccount(id, updates) {
     changes[field] = value;
     if (!value) continue;
 
-    const cosmetic = getCosmetic(value);
+    // Built-in and admin-created cosmetics both resolve here; an item that was
+    // deleted resolves to null and is simply not equippable.
+    const cosmetic = await resolveCosmetic(value);
     if (!cosmetic || cosmetic.group !== group) {
       const error = new Error('That cosmetic cannot be equipped in this slot.');
       error.status = 400;

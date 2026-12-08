@@ -39,7 +39,31 @@ async function getCollection() {
   const collection = (await getAccountConnection()).db.collection('shopItems');
   await collection.createIndex({ active: 1, period: 1 });
   await collection.createIndex({ createdAt: -1 });
+  await collection.createIndex({ cosmeticId: 1 });
   return collection;
+}
+
+// A cosmetic id must identify exactly one item, otherwise a custom cosmetic's
+// slot (derived from the item type) would be ambiguous.
+async function assertCosmeticIdAvailable(collection, cosmeticId, ignoreId = null) {
+  if (!cosmeticId) return;
+  const query = { cosmeticId };
+  if (ignoreId) query._id = { $ne: new ObjectId(ignoreId) };
+  const existing = await collection.findOne(query, { projection: { _id: 1 } });
+  if (existing) throw new Error('That cosmetic id is already used by another shop item.');
+}
+
+// Custom cosmetics are shop items with a cosmeticId. The lookup deliberately
+// ignores `active`, so deactivating an item does not strip it from the accounts
+// that already bought it.
+async function findShopCosmetic(cosmeticId) {
+  const wanted = String(cosmeticId || '').trim();
+  if (!wanted) return null;
+  const collection = await getCollection();
+  return collection.findOne(
+    { cosmeticId: wanted },
+    { projection: { name: 1, type: 1, icon: 1, color: 1 } }
+  );
 }
 
 function hash(value) {
@@ -133,6 +157,7 @@ async function getActiveShopItem(id) {
 async function createShopItem(input) {
   const collection = await getCollection();
   const item = normalizeItem(input);
+  await assertCosmeticIdAvailable(collection, item.cosmeticId);
   const result = await collection.insertOne({ ...item, createdAt: new Date(), updatedAt: new Date() });
   return { ...item, id: result.insertedId.toString() };
 }
@@ -141,6 +166,7 @@ async function updateShopItem(id, input) {
   if (!ObjectId.isValid(id)) throw new Error('Shop item not found.');
   const collection = await getCollection();
   const item = normalizeItem(input);
+  await assertCosmeticIdAvailable(collection, item.cosmeticId, id);
   const result = await collection.findOneAndUpdate(
     { _id: new ObjectId(id) },
     { $set: { ...item, updatedAt: new Date() } },
@@ -159,6 +185,7 @@ async function deleteShopItem(id) {
 module.exports = {
   createShopItem,
   deleteShopItem,
+  findShopCosmetic,
   getActiveShopItem,
   getRotatedShopItems,
   listShopItems,
