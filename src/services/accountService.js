@@ -25,7 +25,9 @@ function verifyPassword(password, storedHash) {
 function publicAccount(account) {
   if (!account) return null;
   const { passwordHash, ...safeAccount } = account;
-  return { ...safeAccount, rank: getRank(safeAccount.rank), badges: getBadges(safeAccount.badges) };
+  // rankId keeps the raw id next to the display object so the shop can tell
+  // which rank an account already has.
+  return { ...safeAccount, rank: getRank(safeAccount.rank), rankId: normalizeRank(safeAccount.rank), badges: getBadges(safeAccount.badges) };
 }
 
 function publicSearchAccount(account) {

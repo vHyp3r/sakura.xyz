@@ -4,7 +4,7 @@
 	// built-in purchases were rejected ("Invalid item ID") and a reload forgot
 	// what had been bought.
 	const periodLabels = { daily: "Daily", weekly: "Weekly", monthly: "Monthly", seasonal: "Seasonal", permanent: "Permanent" };
-	const state = { account: null, balance: null, owned: new Set(), items: [], filter: "All", nextClaimAt: null, loadError: false };
+	const state = { account: null, rankId: null, balance: null, owned: new Set(), items: [], filter: "All", nextClaimAt: null, loadError: false };
 	let dailyTimer = null;
 
 	const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -56,7 +56,15 @@
 		return `${hours}:${minutes}:${seconds}`;
 	}
 
+	const rankPower = (rank) => ({ member: 0, vip: 1, mvp: 2 })[rank] ?? null;
+
 	function isOwned(item) {
+		// A rank card is owned once the account has that rank or a higher sold one.
+		if (item.rank) {
+			const current = rankPower(state.rankId);
+			const wanted = rankPower(item.rank);
+			return wanted !== null && current !== null && current >= wanted;
+		}
 		return state.owned.has(item.id) || Boolean(item.cosmeticId && state.owned.has(item.cosmeticId));
 	}
 
@@ -98,7 +106,7 @@
 	}
 
 	async function buyRank(item) {
-		showMessage("Issuing your rank key…");
+		showMessage("Activating your rank…");
 		try {
 			const response = await fetch("/api/ranks/purchase", {
 				method: "POST",
@@ -107,10 +115,12 @@
 			});
 			const result = await response.json().catch(() => ({}));
 			if (response.status === 401) throw new Error("Sign in to buy a rank.");
-			if (!response.ok) throw new Error(result.error || "Could not issue your rank key.");
+			if (!response.ok) throw new Error(result.error || "Could not activate your rank.");
 			if (Number.isInteger(result.balance)) state.balance = result.balance;
+			if (result.rankId) state.rankId = result.rankId;
+			state.owned.add(item.id);
 			render();
-			root.querySelector(".shop-message").innerHTML = `Your key is <strong>${escapeHtml(result.key)}</strong>. <a href="${escapeHtml(result.redeemUrl || "/redeem")}">Go to Redeem</a> to activate it.`;
+			showMessage(`${result.rank?.label || item.name} is now active on your account.`);
 		} catch (error) {
 			showMessage(error.message);
 		}
@@ -223,6 +233,9 @@
 			const accountResult = accountResponse.ok ? await accountResponse.json() : {};
 			state.account = accountResult.authenticated
 				? String(accountResult.account?.username || "").trim().toLowerCase() || null
+				: null;
+			state.rankId = accountResult.authenticated
+				? String(accountResult.account?.rankId || "").trim().toLowerCase() || null
 				: null;
 			if (!state.account) return;
 

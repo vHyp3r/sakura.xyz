@@ -474,6 +474,10 @@ router.get('/coins', async (req, res, next) => {
   }
 });
 
+// Ranks sold for coins, cheapest first. A purchase applies the rank to the
+// buyer, so the power order also stops a lower rank from replacing a higher one.
+const RANK_POWER = { member: 0, vip: 1, mvp: 2 };
+
 router.post('/ranks/purchase', authLimiter, async (req, res, next) => {
   try {
     const session = getAccountSession(req);
@@ -481,17 +485,48 @@ router.post('/ranks/purchase', authLimiter, async (req, res, next) => {
     const rank = String(req.body.rank || '').trim().toLowerCase();
     const prices = { vip: 2500, mvp: 5000 };
     if (!prices[rank]) return res.status(400).json({ error: 'That rank is not available for coin purchase.' });
+
+    const account = await getAccountById(session.accountId);
+    if (!account) return res.status(401).json({ error: 'Account authentication required.' });
+    // The key is redeemed for the buyer now, so a second purchase would only
+    // burn coins. Staff ranks have no power value and are never overwritten.
+    const currentPower = RANK_POWER[account.rankId] ?? Number.POSITIVE_INFINITY;
+    if (currentPower >= RANK_POWER[rank]) {
+      return res.status(400).json({ error: 'You already have that rank or a higher one.' });
+    }
+
     const balance = await spendCoins(session.username, prices[rank]);
+    const refund = () => creditCoins(session.username, prices[rank]).catch(() => {});
+
     let issued;
     try {
       issued = await issueRankKey(session.username, rank);
     } catch (error) {
-      // Refund rather than take coins for a key that was never issued.
-      await creditCoins(session.username, prices[rank]).catch(() => {});
+      await refund();
       console.error('Rank key issue failed:', error.message);
-      return res.status(503).json({ error: 'Could not issue your rank key right now. Your coins have been refunded.' });
+      return res.status(503).json({ error: 'Could not activate your rank right now. Your coins have been refunded.' });
     }
-    res.status(201).json({ rank, key: issued.key, balance: balance.balance, redeemUrl: '/redeem' });
+
+    // Kill the key in the same request: the buyer never has to paste it, and it
+    // cannot be redeemed a second time. Gift, giveaway and donation keys keep
+    // the normal redeem flow.
+    let applied;
+    try {
+      await redeemRankKey(issued.key, session.username);
+      applied = await updateAccountRank(session.username, rank);
+      if (!applied) throw new Error('The account could not be updated.');
+    } catch (error) {
+      await refund();
+      console.error('Rank activation failed:', error.message);
+      return res.status(503).json({ error: 'Could not activate your rank right now. Your coins have been refunded.' });
+    }
+
+    res.status(201).json({
+      applied: true,
+      rank: applied.rank,
+      rankId: rank,
+      balance: balance.balance,
+    });
   } catch (error) {
     if (/coins|rank|amount|account/.test(error.message)) return res.status(400).json({ error: error.message });
     next(error);

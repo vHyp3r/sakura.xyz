@@ -155,6 +155,8 @@ require that account's session and return `401` when it is missing.
 - `GET /api/ranks/donations/:id` - Read the signed-in user's donation status
 - `POST /api/ranks/donations/webhook` - Verify a signed wallet watcher event and issue a Donator key
 - `GET /api/ranks/key-status?key=...` - Check whether a rank key is available, redeemed, or invalid without consuming it
+- `POST /api/ranks/purchase` - Buy VIP or MVP with coins; the key is redeemed for the buyer in the same request and the rank is applied at once
+- `POST /api/ranks/redeem` - Redeem a key from a gift, giveaway, or verified donation
 - `GET /api/ranks/keys` - List rank keys issued to or redeemed by the signed-in account, including redeemed status
 - `GET /api/shop/catalog` - Read the built-in shop items plus the active, automatically rotated custom ones
 - `POST /api/shop/purchase` - Buy a shop item with Sakura coins at the server-set price
@@ -204,7 +206,11 @@ Each item has a rotation period and slot count. Active items are deterministical
 shuffled using the current Eastern Time period, so the same selection is shown to
 everyone during that period and changes automatically at the next daily, weekly,
 monthly, or seasonal boundary. Permanent items remain available. The built-in rank
-items remain available alongside custom items. A `cosmeticId` must be unique
+items remain available alongside custom items. Buying VIP or MVP spends the coins,
+issues the key, redeems it for the buyer and applies the rank in one request, so
+nobody has to paste a key after paying. Keys still exist for gifts, admin
+giveaways and verified donations, and the same purchase is refused when the
+account already has that rank or a higher one. A `cosmeticId` must be unique
 across items, because it decides which profile slot the item unlocks; the admin
 API returns 400 when it is already taken.
 
