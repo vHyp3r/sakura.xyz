@@ -283,6 +283,9 @@ router.post(
           resolution: req.body.resolution,
           uploader: accountSession?.username || 'Anonymous',
           uploaderId: accountSession?.accountId || '',
+          // New uploads wait in the moderation queue; the upload page promises
+          // that packs are reviewed before they appear in the library.
+          status: 'pending',
           // The pack body is durably stored in GridFS; this marker keeps the
           // field truthful instead of pointing at a temp file that no longer exists.
           file: `gridfs:${fileStorageId}`,

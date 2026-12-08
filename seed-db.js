@@ -121,7 +121,8 @@ async function seedDatabase() {
       pack.file = `gridfs:${fileStorageId}`;
     }
 
-    const result = await packsCollection.insertMany(testPacks);
+    // Seeded packs are sample library content, not uploads waiting for review.
+    const result = await packsCollection.insertMany(testPacks.map((pack) => ({ ...pack, status: 'approved' })));
     console.log(`✅ Inserted ${Object.keys(result.insertedIds || {}).length} test packs`);
 
     await mongoose.connection.close();

@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= title %></title>
+  <% if (typeof noindex !== 'undefined' && noindex) { %><meta name="robots" content="noindex, nofollow"><% } %>
   <meta name="description" content="<%= share.description %>">
   <link rel="canonical" href="<%= share.url %>">
   <meta name="theme-color" content="#ec4899">
@@ -29,6 +30,24 @@
       / <%= pack.category || 'Texture pack' %>
       / <span class="text-gray-300"><%= pack.name %></span>
     </p>
+
+    <% if (pack.status === 'pending' || pack.status === 'rejected') { %>
+      <div class="glass-card mt-6 border-l-4 p-4 sm:p-5" style="border-left-color: <%= pack.status === 'rejected' ? '#f87171' : '#ec4899' %>;">
+        <% if (pack.status === 'rejected') { %>
+          <strong class="block text-sm font-semibold text-white">This upload was not approved</strong>
+          <p class="mt-1 text-sm text-gray-400">
+            A moderator declined this pack, so it is hidden from the library and cannot be downloaded.
+            Only you and the moderation team can see this page.
+          </p>
+        <% } else { %>
+          <strong class="block text-sm font-semibold text-white">Pending review</strong>
+          <p class="mt-1 text-sm text-gray-400">
+            This pack is in the moderation queue. It becomes visible in the library once a moderator
+            approves it; you can keep this link to check back.
+          </p>
+        <% } %>
+      </div>
+    <% } %>
 
     <div class="mt-6 grid gap-8 lg:grid-cols-5">
       <section class="lg:col-span-3">

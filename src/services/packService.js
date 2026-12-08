@@ -11,8 +11,17 @@ function normalizeTags(tags) {
     .slice(0, 10);
 }
 
+// Moderation: only approved packs are public. Packs predating the queue have no
+// status field at all, and a missing field compares equal to null, so they keep
+// showing up in the library instead of vanishing on deploy.
+const PUBLIC_PACK_FILTER = { status: { $in: ['approved', null] } };
+
+function isPackApproved(pack) {
+  return !pack || !pack.status || pack.status === 'approved';
+}
+
 async function getPacks() {
-  return Pack.find().sort({ createdAt: -1 }).lean();
+  return Pack.find(PUBLIC_PACK_FILTER).sort({ createdAt: -1 }).lean();
 }
 
 async function getPackById(id) {
@@ -27,7 +36,7 @@ async function getPacksByIds(ids) {
   const validIds = (Array.isArray(ids) ? ids : [])
     .filter((id) => mongoose.isValidObjectId(id));
   if (!validIds.length) return [];
-  return Pack.find({ _id: { $in: validIds } }).sort({ createdAt: -1 }).lean();
+  return Pack.find({ ...PUBLIC_PACK_FILTER, _id: { $in: validIds } }).sort({ createdAt: -1 }).lean();
 }
 
 async function createPack(packData) {
@@ -116,7 +125,38 @@ async function getPackFileStream(fileStorageId) {
 }
 
 async function getPopularPacks() {
-  return Pack.find().sort({ downloads: -1, createdAt: -1 }).lean();
+  return Pack.find(PUBLIC_PACK_FILTER).sort({ downloads: -1, createdAt: -1 }).lean();
+}
+
+async function getPendingPacks(limit = 100) {
+  return Pack.find({ status: 'pending' }).sort({ createdAt: 1 }).limit(limit).lean();
+}
+
+async function getRecentlyReviewedPacks(limit = 10) {
+  return Pack.find({ status: { $in: ['approved', 'rejected'] }, reviewedAt: { $ne: null } })
+    .sort({ reviewedAt: -1 })
+    .limit(limit)
+    .lean();
+}
+
+async function getPackStatusCounts() {
+  const rows = await Pack.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]);
+  const counts = { pending: 0, approved: 0, rejected: 0, legacy: 0 };
+  rows.forEach((row) => {
+    if (row._id === null || row._id === undefined || !(row._id in counts)) counts.legacy += row.count;
+    else counts[row._id] = row.count;
+  });
+  counts.public = counts.approved + counts.legacy;
+  return counts;
+}
+
+async function setPackStatus(id, status, reviewedBy) {
+  if (!mongoose.isValidObjectId(id) || !['approved', 'rejected'].includes(status)) return null;
+  return Pack.findByIdAndUpdate(
+    id,
+    { $set: { status, reviewedBy: String(reviewedBy || 'admin'), reviewedAt: new Date() } },
+    { new: true }
+  ).lean();
 }
 
 async function searchPacks(query, options = {}) {
@@ -126,7 +166,7 @@ async function searchPacks(query, options = {}) {
   const searchTerm = String(query).trim();
 
   return Pack.find(
-    { $text: { $search: searchTerm } },
+    { ...PUBLIC_PACK_FILTER, $text: { $search: searchTerm } },
     { score: { $meta: 'textScore' } }
   )
     .sort(sort)
@@ -143,7 +183,7 @@ async function getSearchSuggestions(query, limit = 18) {
 
   // Aggregate unique search terms from packs using text search
   const packs = await Pack.find(
-    { $text: { $search: searchTerm } },
+    { ...PUBLIC_PACK_FILTER, $text: { $search: searchTerm } },
     { score: { $meta: 'textScore' } }
   ).select('category resolution tags').lean();
 
@@ -222,8 +262,14 @@ async function addPackComment(id, accountId, username, body) {
 }
 
 module.exports = {
+  PUBLIC_PACK_FILTER,
+  isPackApproved,
   getPacks,
   getPopularPacks,
+  getPendingPacks,
+  getRecentlyReviewedPacks,
+  getPackStatusCounts,
+  setPackStatus,
   getPackById,
   getPacksByIds,
   storePackFile,

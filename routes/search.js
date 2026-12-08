@@ -1,5 +1,5 @@
 const express = require('express');
-const { getPacks, searchPacks, getSearchSuggestions } = require('../src/services/packService');
+const { getPacks, searchPacks, getSearchSuggestions, PUBLIC_PACK_FILTER } = require('../src/services/packService');
 const router = express.Router();
 
 function escapeRegex(value) {
@@ -30,6 +30,7 @@ router.get('/', async (req, res, next) => {
             const regex = new RegExp(escapedTerm, 'i');
             const Pack = require('../models/Pack');
             totalResults = await Pack.countDocuments({
+                ...PUBLIC_PACK_FILTER,
                 $or: [
                     { name: regex },
                     { description: regex },

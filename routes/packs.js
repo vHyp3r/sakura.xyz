@@ -1,10 +1,27 @@
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
-const { getPacks, getPackById, getPackFileStream, incrementDownloads } = require('../src/services/packService');
+const { getPacks, getPackById, getPackFileStream, incrementDownloads, isPackApproved } = require('../src/services/packService');
 const { getAccountSession } = require('../src/services/accountAuth');
+const { getAdminSession } = require('../src/services/adminAuth');
 const { getAccountById } = require('../src/services/accountService');
 const router = express.Router();
+
+// Pending and rejected packs are visible only to their uploader and to admins
+// reviewing the queue, so a shared link cannot leak an unmoderated pack.
+function canViewUnapproved(pack, req) {
+    if (getAdminSession(req)) return true;
+    const session = getAccountSession(req);
+    return Boolean(session && pack.uploaderId && session.accountId === String(pack.uploaderId));
+}
+
+function renderNotFound(res) {
+    return res.status(404).render('error', {
+        title: 'Pack Not Found',
+        message: 'The requested texture pack could not be found.',
+        status: 404,
+    });
+}
 
 router.get('/', async (req, res, next) => {
     try {
@@ -49,10 +66,10 @@ router.get('/:id', async (req, res, next) => {
     try {
         const pack = await getPackById(req.params.id);
         if (!pack) {
-        return res.status(404).render('error', {
-            title: 'Pack Not Found',
-            message: 'The requested texture pack could not be found.'
-        });
+        return renderNotFound(res);
+    }
+    if (!isPackApproved(pack) && !canViewUnapproved(pack, req)) {
+        return renderNotFound(res);
     }
     const filePath = pack.file
         ? path.join(__dirname, '..', 'public', pack.file.replace(/^\//, ''))
@@ -68,6 +85,7 @@ router.get('/:id', async (req, res, next) => {
         owner,
         isOwner,
         share: buildShareMeta(pack, res.locals.siteUrl),
+        noindex: !isPackApproved(pack),
         fileAvailable: Boolean((filePath && fs.existsSync(filePath)) || storedFile),
     });
     } catch (error) {
@@ -81,6 +99,13 @@ router.get('/:id/download', async (req, res, next) => {
         if (!pack) {
         return res.status(404).send('Pack file not found.');
     }
+        // Rejected packs cannot be downloaded by anyone, including the uploader;
+        // pending packs stay downloadable so the owner can check their own file.
+        const downloadable = isPackApproved(pack)
+            || (pack.status === 'pending' && canViewUnapproved(pack, req));
+        if (!downloadable) {
+            return res.status(404).send('Pack file not found.');
+        }
 
         const isJava = req.query.edition === 'java';
         const fileStorageId = isJava ? pack.javaFileStorageId : pack.fileStorageId;
@@ -119,6 +144,7 @@ router.get('/:id/thumbnail', async (req, res, next) => {
     try {
         const pack = await getPackById(req.params.id);
         if (!pack) return res.status(404).end();
+        if (!isPackApproved(pack) && !canViewUnapproved(pack, req)) return res.status(404).end();
 
         if (pack.thumbnailData) {
             const match = /^data:([^;]+);base64,([a-z0-9+/=\s]+)$/i.exec(pack.thumbnailData);

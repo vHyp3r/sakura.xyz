@@ -63,6 +63,21 @@
           </div>
         </section>
 
+        <% if (typeof moderation !== 'undefined' && moderation) { %>
+          <section class="mt-8">
+            <a href="/dashboard/moderation" class="glass-card flex flex-col gap-3 p-6 transition-colors hover-bg-glass-light sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p class="text-sm text-gray-400">Moderation queue</p>
+                <p class="mt-2 text-2xl font-semibold text-white">
+                  <%= moderation.pending %> pending
+                  <span class="ml-2 text-sm font-normal text-gray-500"><%= moderation.public %> public · <%= moderation.rejected %> rejected</span>
+                </p>
+              </div>
+              <span class="badge badge-pink px-4 py-2"><%= moderation.pending ? 'Review uploads →' : 'Nothing waiting' %></span>
+            </a>
+          </section>
+        <% } %>
+
         <section class="mt-10">
           <div class="flex items-center justify-between gap-4">
             <h2 class="text-xl font-semibold text-white"><%= summary.status.kind === 'mongodb' ? 'MongoDB Collections' : 'Firestore Collections' %></h2>

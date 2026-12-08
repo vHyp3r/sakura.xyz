@@ -189,7 +189,8 @@ app.use('/upload', csrfProtection, uploadRouter);
 app.use('/search', searchRouter);
 app.use('/discover', discoverRouter);
 app.use('/random', randomRouter);
-app.use('/dashboard', dashboardRouter);
+// The dashboard hosts the moderation queue, whose approve/reject forms need CSRF.
+app.use('/dashboard', csrfProtection, dashboardRouter);
 app.use('/api', converterRouter);
 // Apply CSRF to API routes that need it (csrf-token, login, register), but skip webhook
 app.use('/api', apiCsrfProtection, apiRouter);

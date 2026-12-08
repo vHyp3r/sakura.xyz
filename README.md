@@ -227,6 +227,18 @@ Thumbnails are stored on the pack document and streamed from
 image data. The `POST /upload` form includes a CSRF field, and `PATCH /api/packs/:id`
 verifies that the requester owns the pack before accepting an upload.
 
+### Moderation
+
+Uploads are created with `status: 'pending'`, so they appear in the home page,
+library, search and discover feeds only after an admin approves them. A pending or
+rejected pack's detail page, thumbnail and download return 404 to everyone except its
+uploader and signed-in admins, which keeps a shared link from exposing unreviewed
+content. Admins work the queue at `/dashboard/moderation`, which lists pending
+uploads with a preview and Approve/Reject buttons; the buttons post to
+`/dashboard/moderation/:id/approve|reject` behind the admin session and CSRF token.
+Packs created before moderation existed have no `status` field and are treated as
+approved, so enabling the queue does not empty the existing library.
+
 ### Link previews
 
 Pack pages carry Open Graph and Twitter card metadata (title, description, canonical

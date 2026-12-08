@@ -18,7 +18,7 @@
       </div>
       <h1 class="page-title mt-5">Upload successful</h1>
       <p class="mt-3 text-gray-400">
-        Your texture pack "<span class="font-semibold text-white"><%= packName %></span>" has been uploaded.
+        Your texture pack "<span class="font-semibold text-white"><%= packName %></span>" has been uploaded and submitted for review.
       </p>
 
       <dl class="mt-6 space-y-3 text-sm">
@@ -38,11 +38,14 @@
         <% } %>
       </dl>
 
-      <p class="field-help">The pack will be available for download shortly after processing.</p>
+      <p class="field-help">
+        A moderator checks new uploads before they appear in the library. Until then the pack is
+        visible to you and to moderators only, and you can preview it from the link below.
+      </p>
 
       <div class="mt-8 flex flex-col gap-3 sm:flex-row">
         <% if (typeof packId !== 'undefined' && packId) { %>
-          <a href="/packs/<%= packId %>" class="btn-primary flex-1">View this pack</a>
+          <a href="/packs/<%= packId %>" class="btn-primary flex-1">Preview this pack</a>
         <% } %>
         <a href="/packs" class="btn-secondary flex-1">All packs</a>
         <a href="/upload" class="btn-secondary flex-1">Upload another</a>

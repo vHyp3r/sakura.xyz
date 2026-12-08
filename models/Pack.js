@@ -36,6 +36,16 @@ const packSchema = new mongoose.Schema(
     },
     isPort: { type: Boolean, default: false },
     isRecolor: { type: Boolean, default: false },
+    // Uploads start as pending and are hidden from the public library until a
+    // moderator approves them. Packs created before moderation existed have no
+    // status field and stay visible.
+    status: {
+      type: String,
+      enum: ['pending', 'approved', 'rejected'],
+      default: 'approved',
+    },
+    reviewedBy: { type: String, default: '' },
+    reviewedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

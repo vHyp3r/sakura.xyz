@@ -24,7 +24,7 @@ const {
 const { creditCoins, getBalance, listBalances, setBalance, spendCoins } = require('../src/services/coinService');
 const { clearAccountSession, getAccountSession, setAccountSession } = require('../src/services/accountAuth');
 const { authenticateAccount, getAccountById, registerAccount, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank } = require('../src/services/accountService');
-const { addPackComment, getPackById, getPacksByIds, recordPackView, storePackBuffer, togglePackList } = require('../src/services/packService');
+const { addPackComment, getPackById, getPacksByIds, recordPackView, storePackBuffer, togglePackList, isPackApproved } = require('../src/services/packService');
 const Pack = require('../models/Pack');
 const { BADGES, RANKS } = require('../src/services/ranks');
 const {
@@ -49,6 +49,14 @@ const { recordAuditLog } = require('../src/services/auditLog');
 
 const router = express.Router();
 const packEditUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } });
+
+// Pending and rejected packs are owner-only on the JSON endpoints too, matching
+// the HTML routes, so a 404 detail page cannot be bypassed through the API.
+function isPackVisibleTo(pack, req) {
+  if (isPackApproved(pack)) return true;
+  const session = getAccountSession(req);
+  return Boolean(session && pack.uploaderId && session.accountId === String(pack.uploaderId));
+}
 
 // Authenticate and authorise before the upload body is buffered, so an
 // anonymous caller cannot make the server hold 100 MB in memory.
@@ -335,6 +343,10 @@ router.post('/packs/:id/view', async (req, res, next) => {
     const visitorSource = session?.accountId
       ? `account:${session.accountId}`
       : `visitor:${req.ip}|${req.get('user-agent') || 'unknown'}`;
+    const existing = await getPackById(req.params.id);
+    if (!existing || !isPackVisibleTo(existing, req)) {
+      return res.status(404).json({ error: 'Pack not found.' });
+    }
     const visitorKey = crypto.createHash('sha256').update(visitorSource).digest('hex');
     const pack = await recordPackView(req.params.id, visitorKey);
     if (!pack) return res.status(404).json({ error: 'Pack not found.' });
@@ -360,6 +372,8 @@ router.post('/packs/:id/like', async (req, res, next) => {
   try {
     const session = getAccountSession(req);
     if (!session) return res.status(401).json({ error: 'Sign in to like packs.' });
+    const pack = await getPackById(req.params.id);
+    if (!pack || !isPackVisibleTo(pack, req)) return res.status(404).json({ error: 'Pack not found.' });
     const result = await togglePackList(req.params.id, 'likedBy', session.accountId);
     if (!result) return res.status(404).json({ error: 'Pack not found.' });
     await toggleAccountPack(session.accountId, 'likedPacks', req.params.id);
@@ -373,6 +387,8 @@ router.post('/packs/:id/super-react', async (req, res, next) => {
   try {
     const session = getAccountSession(req);
     if (!session) return res.status(401).json({ error: 'Sign in to send a super reaction.' });
+    const pack = await getPackById(req.params.id);
+    if (!pack || !isPackVisibleTo(pack, req)) return res.status(404).json({ error: 'Pack not found.' });
     const result = await togglePackList(req.params.id, 'superReactedBy', session.accountId);
     if (!result) return res.status(404).json({ error: 'Pack not found.' });
     res.json({ reacted: result.active, reactions: result.count });
@@ -384,7 +400,7 @@ router.post('/packs/:id/super-react', async (req, res, next) => {
 router.get('/packs/:id/comments', async (req, res, next) => {
   try {
     const pack = await getPackById(req.params.id);
-    if (!pack) return res.status(404).json({ error: 'Pack not found.' });
+    if (!pack || !isPackVisibleTo(pack, req)) return res.status(404).json({ error: 'Pack not found.' });
     res.json({ comments: pack.comments || [] });
   } catch (error) {
     next(error);
@@ -395,6 +411,8 @@ router.post('/packs/:id/comments', async (req, res, next) => {
   try {
     const session = getAccountSession(req);
     if (!session) return res.status(401).json({ error: 'Sign in to comment.' });
+    const pack = await getPackById(req.params.id);
+    if (!pack || !isPackVisibleTo(pack, req)) return res.status(404).json({ error: 'Pack not found.' });
     const comment = await addPackComment(req.params.id, session.accountId, session.username, req.body.body);
     if (!comment) return res.status(404).json({ error: 'Pack not found.' });
     res.status(201).json({ comment });
