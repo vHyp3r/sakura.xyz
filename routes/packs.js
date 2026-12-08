@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const {
     getPacks,
+    countPacks,
     getPackById,
     getPackFileStream,
     getThumbnailStream,
@@ -14,6 +15,7 @@ const {
 const { getAccountSession } = require('../src/services/accountAuth');
 const { getAdminSession } = require('../src/services/adminAuth');
 const { getAccountById } = require('../src/services/accountService');
+const { PAGE_SIZE, buildPagination, readPage } = require('../src/lib/pagination');
 const router = express.Router();
 
 // Pending and rejected packs are visible only to their uploader and to admins
@@ -34,12 +36,17 @@ function renderNotFound(res) {
 
 router.get('/', async (req, res, next) => {
     try {
-        const packs = await getPacks();
+        // Count first so ?page= can be clamped to the last page that exists.
+        const total = await countPacks();
+        const pagination = buildPagination({ page: readPage(req.query.page), total, pageSize: PAGE_SIZE });
+        const packs = await getPacks({ limit: PAGE_SIZE, skip: (pagination.page - 1) * PAGE_SIZE });
 
         res.render('packs/index', {
-        title: 'All Texture Packs',
-                packs,
-    });
+            title: 'All Texture Packs',
+            packs,
+            pagination,
+            total,
+        });
     } catch (error) {
         next(error);
     }

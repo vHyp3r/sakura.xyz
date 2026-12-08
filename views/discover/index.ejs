@@ -45,6 +45,18 @@
                             </article>
                         <% }); %>
                     </div>
+
+                    <% if (pagination.totalPages > 1) { %>
+                        <nav class="mt-10 flex items-center justify-center gap-3" aria-label="Popular packs pagination">
+                            <% if (pagination.hasPrev) { %>
+                                <a class="pagination-link" href="/discover?page=<%= pagination.page - 1 %>">← Previous</a>
+                            <% } %>
+                            <span class="text-sm text-gray-500">Page <%= pagination.page %> of <%= pagination.totalPages %></span>
+                            <% if (pagination.hasNext) { %>
+                                <a class="pagination-link" href="/discover?page=<%= pagination.page + 1 %>">Next →</a>
+                            <% } %>
+                        </nav>
+                    <% } %>
                 <% } else { %>
                     <div class="glass-card mx-auto mt-12 max-w-2xl p-10 text-center">
                         <p class="text-gray-400">No texture packs available yet.</p>

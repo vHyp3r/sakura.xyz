@@ -5,10 +5,11 @@ const router = express.Router();
 // Home page
 router.get('/', async (req, res, next) => {
   try {
-    const packs = await getPacks();
+    // Only the six cards the page shows, not the whole library.
+    const packs = await getPacks({ limit: 6 });
     res.render('index', {
       title: 'Sakura.xyz — Minecraft Texture Pack Gallery',
-      packs: packs.slice(0, 6),
+      packs,
     });
   } catch (error) {
     next(error);

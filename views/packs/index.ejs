@@ -14,7 +14,7 @@
       <div>
         <span class="section-label">Community library</span>
         <h1 class="page-title mt-4">Texture packs</h1>
-        <p class="page-subtitle"><%= packs.length %> pack<%= packs.length === 1 ? '' : 's' %> available right now.</p>
+        <p class="page-subtitle"><%= total %> pack<%= total === 1 ? '' : 's' %> available right now.</p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
         <a href="/upload" class="btn-primary">↥ Upload a pack</a>
@@ -51,7 +51,7 @@
                 alt="<%= pack.name %> preview" class="pack-cover" loading="lazy"
                 onerror="this.onerror=null;this.src='/images/default-thumbnail.svg';">
               <span class="badge badge-neutral absolute left-3 top-3"><%= pack.resolution || 'PACK' %></span>
-              <span class="badge badge-pink absolute right-3 top-3">#<%= index + 1 %></span>
+              <span class="badge badge-pink absolute right-3 top-3">#<%= (pagination.page - 1) * pagination.limit + index + 1 %></span>
             </a>
             <div class="p-5">
               <h2 class="text-base font-semibold text-white">
@@ -71,6 +71,18 @@
           </article>
         <% }); %>
       </div>
+
+      <% if (pagination.totalPages > 1) { %>
+        <nav class="mt-10 flex items-center justify-center gap-3" aria-label="Pack pagination">
+          <% if (pagination.hasPrev) { %>
+            <a class="pagination-link" href="/packs?page=<%= pagination.page - 1 %>">← Previous</a>
+          <% } %>
+          <span class="text-sm text-gray-500">Page <%= pagination.page %> of <%= pagination.totalPages %></span>
+          <% if (pagination.hasNext) { %>
+            <a class="pagination-link" href="/packs?page=<%= pagination.page + 1 %>">Next →</a>
+          <% } %>
+        </nav>
+      <% } %>
     <% } %>
   </main>
 

@@ -260,6 +260,16 @@ uploads with a preview and Approve/Reject buttons; the buttons post to
 Packs created before moderation existed have no `status` field and are treated as
 approved, so enabling the queue does not empty the existing library.
 
+### Gallery pages
+
+`/packs` (newest first) and `/discover` (most downloaded) show 24 packs per page with
+Previous/Next navigation, so the library stays fast as it grows. The home page asks the
+database for only the six cards it renders, `/random` picks a pack with a server-side
+`$sample` instead of loading the collection, and search suggestions read at most 200
+matching packs. The compound indexes in `models/Pack.js` (`status + createdAt`,
+`status + downloads`, `status + reviewedAt`, `uploaderId + createdAt`) back those
+queries; MongoDB builds them when the app connects.
+
 ### Link previews
 
 Pack pages carry Open Graph and Twitter card metadata (title, description, canonical

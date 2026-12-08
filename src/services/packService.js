@@ -20,8 +20,21 @@ function isPackApproved(pack) {
   return !pack || !pack.status || pack.status === 'approved';
 }
 
-async function getPacks() {
-  return Pack.find(PUBLIC_PACK_FILTER).sort({ createdAt: -1 }).lean();
+// The gallery is paged: every caller asks for the page it renders, so a large
+// library never travels in one response and the home page does not load
+// thousands of documents to show six.
+const PAGE_SIZE = 24;
+
+async function getPacks({ limit = PAGE_SIZE, skip = 0 } = {}) {
+  return Pack.find(PUBLIC_PACK_FILTER)
+    .sort({ createdAt: -1 })
+    .skip(Math.max(0, Number(skip) || 0))
+    .limit(Math.max(1, Number(limit) || PAGE_SIZE))
+    .lean();
+}
+
+async function countPacks() {
+  return Pack.countDocuments(PUBLIC_PACK_FILTER);
 }
 
 async function getPackById(id) {
@@ -177,8 +190,19 @@ async function getThumbnailStream(thumbnailStorageId) {
   return findStoredFile(PACK_THUMBNAIL_BUCKET, thumbnailStorageId);
 }
 
-async function getPopularPacks() {
-  return Pack.find(PUBLIC_PACK_FILTER).sort({ downloads: -1, createdAt: -1 }).lean();
+async function getPopularPacks({ limit = PAGE_SIZE, skip = 0 } = {}) {
+  return Pack.find(PUBLIC_PACK_FILTER)
+    .sort({ downloads: -1, createdAt: -1 })
+    .skip(Math.max(0, Number(skip) || 0))
+    .limit(Math.max(1, Number(limit) || PAGE_SIZE))
+    .lean();
+}
+
+// Random discovery used to load every pack just to pick one. $sample lets
+// MongoDB choose a single document instead.
+async function getRandomPack() {
+  const [pack] = await Pack.aggregate([{ $match: PUBLIC_PACK_FILTER }, { $sample: { size: 1 } }]);
+  return pack || null;
 }
 
 async function getPendingPacks(limit = 100) {
@@ -235,10 +259,12 @@ async function getSearchSuggestions(query, limit = 18) {
   const regex = new RegExp(escapedTerm, 'i');
 
   // Aggregate unique search terms from packs using text search
+  // Suggestions only need a sample of the matches; the cap keeps a very common
+  // term from pulling the whole collection into memory.
   const packs = await Pack.find(
     { ...PUBLIC_PACK_FILTER, $text: { $search: searchTerm } },
     { score: { $meta: 'textScore' } }
-  ).select('category resolution tags').lean();
+  ).select('category resolution tags').limit(200).lean();
 
   const terms = new Set();
   packs.forEach(pack => {
@@ -316,9 +342,12 @@ async function addPackComment(id, accountId, username, body) {
 
 module.exports = {
   PUBLIC_PACK_FILTER,
+  PAGE_SIZE,
   isPackApproved,
   getPacks,
+  countPacks,
   getPopularPacks,
+  getRandomPack,
   getPendingPacks,
   getRecentlyReviewedPacks,
   getPackStatusCounts,

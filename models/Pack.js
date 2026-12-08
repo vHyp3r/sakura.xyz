@@ -64,7 +64,15 @@ packSchema.index({
   uploader: 'text',
 });
 
-// Compound index for popular packs sorting
-packSchema.index({ downloads: -1, createdAt: -1 });
+// Every public query filters on status first, so the status prefix lets MongoDB
+// serve the sort from the index instead of sorting the collection in memory.
+packSchema.index({ status: 1, createdAt: -1 });
+packSchema.index({ status: 1, downloads: -1, createdAt: -1 });
+// Moderation queue: pending oldest-first and the recently-reviewed list.
+packSchema.index({ status: 1, reviewedAt: -1 });
+// Upload allowance and the profile's "my packs" list.
+packSchema.index({ uploaderId: 1, createdAt: -1 });
+// The profile's authored-comments lookup reaches into the array field.
+packSchema.index({ 'comments.accountId': 1 });
 
 module.exports = mongoose.model('Pack', packSchema);
