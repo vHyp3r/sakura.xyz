@@ -208,7 +208,9 @@ everyone during that period and changes automatically at the next daily, weekly,
 monthly, or seasonal boundary. Permanent items remain available. The built-in rank
 items remain available alongside custom items. Buying VIP or MVP spends the coins,
 issues the key, redeems it for the buyer and applies the rank in one request, so
-nobody has to paste a key after paying. Keys still exist for gifts, admin
+nobody has to paste a key after paying. The upgrade is claimed with one conditional
+update, so a double click cannot buy the same rank twice or spend the coins
+twice. Keys still exist for gifts, admin
 giveaways and verified donations, and the same purchase is refused when the
 account already has that rank or a higher one. A `cosmeticId` must be unique
 across items, because it decides which profile slot the item unlocks; the admin

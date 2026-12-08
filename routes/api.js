@@ -24,7 +24,7 @@ const {
 } = require('../src/services/adminAuth');
 const { claimDailyCoins, creditCoins, getBalance, listBalances, setBalance, spendCoins } = require('../src/services/coinService');
 const { clearAccountSession, getAccountSession, setAccountSession } = require('../src/services/accountAuth');
-const { authenticateAccount, getAccountById, registerAccount, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank } = require('../src/services/accountService');
+const { authenticateAccount, claimRankUpgrade, getAccountById, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank } = require('../src/services/accountService');
 const { addPackComment, getPackById, getPacksByIds, recordPackView, storePackBuffer, togglePackList, isPackApproved } = require('../src/services/packService');
 const Pack = require('../models/Pack');
 const { BADGES, RANKS } = require('../src/services/ranks');
@@ -495,7 +495,24 @@ router.post('/ranks/purchase', authLimiter, async (req, res, next) => {
       return res.status(400).json({ error: 'You already have that rank or a higher one.' });
     }
 
-    const balance = await spendCoins(session.username, prices[rank]);
+    // Claim the upgrade before touching coins. A second click that read the same
+    // starting rank loses this conditional update and stops here, so one click
+    // costs one charge even when both requests arrive together.
+    const claimed = await claimRankUpgrade(session.username, account.rankId, rank);
+    if (!claimed) {
+      return res.status(409).json({ error: 'That rank purchase is already being applied. Check your rank before trying again.' });
+    }
+    const release = () => releaseRankUpgrade(session.username, account.rankId, rank).catch((error) => {
+      console.error('Rank rollback failed:', error.message);
+    });
+
+    let balance;
+    try {
+      balance = await spendCoins(session.username, prices[rank]);
+    } catch (error) {
+      await release();
+      throw error;
+    }
     const refund = () => creditCoins(session.username, prices[rank]).catch(() => {});
 
     let issued;
@@ -503,6 +520,7 @@ router.post('/ranks/purchase', authLimiter, async (req, res, next) => {
       issued = await issueRankKey(session.username, rank);
     } catch (error) {
       await refund();
+      await release();
       console.error('Rank key issue failed:', error.message);
       return res.status(503).json({ error: 'Could not activate your rank right now. Your coins have been refunded.' });
     }
@@ -510,20 +528,18 @@ router.post('/ranks/purchase', authLimiter, async (req, res, next) => {
     // Kill the key in the same request: the buyer never has to paste it, and it
     // cannot be redeemed a second time. Gift, giveaway and donation keys keep
     // the normal redeem flow.
-    let applied;
     try {
       await redeemRankKey(issued.key, session.username);
-      applied = await updateAccountRank(session.username, rank);
-      if (!applied) throw new Error('The account could not be updated.');
     } catch (error) {
       await refund();
+      await release();
       console.error('Rank activation failed:', error.message);
       return res.status(503).json({ error: 'Could not activate your rank right now. Your coins have been refunded.' });
     }
 
     res.status(201).json({
       applied: true,
-      rank: applied.rank,
+      rank: claimed.rank,
       rankId: rank,
       balance: balance.balance,
     });

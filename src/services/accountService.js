@@ -112,6 +112,28 @@ async function resetAccountPassword(identifier, password) {
   return { username: account.username, email: account.email };
 }
 
+// Applies a rank upgrade with one conditional update: the account must still
+// hold the rank the buyer saw when they clicked. Two requests that read the same
+// starting rank cannot both match, so a double click buys the upgrade once.
+async function claimRankUpgrade(username, fromRank, toRank) {
+  const account = await (await getAccountCollection()).findOneAndUpdate(
+    { username: normalizeUsername(username), rank: normalizeRank(fromRank) },
+    { $set: { rank: normalizeRank(toRank), updatedAt: new Date() } },
+    { returnDocument: 'after' }
+  );
+  return account ? publicAccount(account.value || account) : null;
+}
+
+// Used when the coins or the key could not be settled. It only moves the account
+// back while it still holds the rank this request applied, so a later gift key
+// is never undone.
+async function releaseRankUpgrade(username, fromRank, toRank) {
+  await (await getAccountCollection()).updateOne(
+    { username: normalizeUsername(username), rank: normalizeRank(toRank) },
+    { $set: { rank: normalizeRank(fromRank), updatedAt: new Date() } }
+  );
+}
+
 async function updateAccountRank(identifier, rank, badges) {
   const login = String(identifier || '').trim().toLowerCase();
   const account = await (await getAccountCollection()).findOne({
@@ -239,4 +261,4 @@ async function getPublicProfile(username) {
   };
 }
 
-module.exports = { AVATAR_COSMETICS, authenticateAccount, getAccountById, getPublicProfile, registerAccount, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank };
+module.exports = { AVATAR_COSMETICS, authenticateAccount, claimRankUpgrade, getAccountById, getPublicProfile, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank };

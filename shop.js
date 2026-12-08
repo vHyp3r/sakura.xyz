@@ -4,7 +4,7 @@
 	// built-in purchases were rejected ("Invalid item ID") and a reload forgot
 	// what had been bought.
 	const periodLabels = { daily: "Daily", weekly: "Weekly", monthly: "Monthly", seasonal: "Seasonal", permanent: "Permanent" };
-	const state = { account: null, rankId: null, balance: null, owned: new Set(), items: [], filter: "All", nextClaimAt: null, loadError: false };
+	const state = { account: null, rankId: null, pendingRank: false, balance: null, owned: new Set(), items: [], filter: "All", nextClaimAt: null, loadError: false };
 	let dailyTimer = null;
 
 	const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -84,6 +84,9 @@
 
 	function renderProductCard(item) {
 		const owned = isOwned(item);
+		// A rank request in flight disables every rank button, so a second click
+		// cannot start another purchase.
+		const busy = Boolean(item.rank && state.pendingRank && !owned);
 		const card = document.createElement("article");
 		card.className = "shop-card";
 		const benefits = Array.isArray(item.benefits) && item.benefits.length
@@ -94,7 +97,7 @@
 			: item.price === null || item.price === undefined
 				? "Not for sale"
 				: `🪙 ${Number(item.price).toLocaleString()}`;
-		card.innerHTML = `<div class="shop-art" style="background:${escapeHtml(item.color)}">${escapeHtml(item.icon)}</div><div class="shop-card-body"><div class="shop-meta"><span class="shop-type">${escapeHtml(item.type)}</span><span class="shop-period">${periodLabels[item.period] || ""}</span></div><h3>${escapeHtml(item.name)}</h3>${item.rank ? `<span class="shop-rank" style="--rank-color:${escapeHtml(item.color)}">${escapeHtml(String(item.rank).toUpperCase())} rank</span>` : ""}${benefits}<strong>${price}</strong><button class="shop-buy" ${owned ? "disabled" : ""}>${buttonLabel(item, owned)}</button></div>`;
+		card.innerHTML = `<div class="shop-art" style="background:${escapeHtml(item.color)}">${escapeHtml(item.icon)}</div><div class="shop-card-body"><div class="shop-meta"><span class="shop-type">${escapeHtml(item.type)}</span><span class="shop-period">${periodLabels[item.period] || ""}</span></div><h3>${escapeHtml(item.name)}</h3>${item.rank ? `<span class="shop-rank" style="--rank-color:${escapeHtml(item.color)}">${escapeHtml(String(item.rank).toUpperCase())} rank</span>` : ""}${benefits}<strong>${price}</strong><button class="shop-buy" ${owned || busy ? "disabled" : ""}>${busy ? "Activating…" : buttonLabel(item, owned)}</button></div>`;
 		if (!owned) {
 			card.querySelector("button").onclick = () => {
 				if (item.donation) window.location.href = "/donate";
@@ -106,6 +109,9 @@
 	}
 
 	async function buyRank(item) {
+		if (state.pendingRank) return;
+		state.pendingRank = true;
+		render();
 		showMessage("Activating your rank…");
 		try {
 			const response = await fetch("/api/ranks/purchase", {
@@ -123,6 +129,9 @@
 			showMessage(`${result.rank?.label || item.name} is now active on your account.`);
 		} catch (error) {
 			showMessage(error.message);
+		} finally {
+			state.pendingRank = false;
+			render();
 		}
 	}
 
