@@ -207,7 +207,7 @@
 			</nav>
 			<section>
 				<div class="card" id="profile">
-					<div class="card-head"><h2>Public profile</h2><p>Your name and bio are visible on your profile.</p></div>
+					<div class="card-head"><h2>Public profile</h2><p>Anyone with the link can open your profile page and see the name, bio and fields below.</p></div>
 					<form>
 						<div class="avatar-row"><div class="avatar" aria-label="Avatar preview">SK</div><div><strong>Profile picture</strong><small>JPG, PNG or GIF · max 5 MB</small><span id="accountRank" class="rank-badge">Member</span><div id="accountBadges" class="profile-badges"></div><button class="button" type="button">Change photo</button></div></div>
 						<div class="grid">
@@ -217,6 +217,7 @@
 							<label>Pronouns<select><option>Prefer not to say</option><option>she / her</option><option>he / him</option><option>they / them</option></select></label>
 							<label>Location<input type="text" value="Tokyo, Japan"></label>
 							<label class="full">Website<input type="url" value="https://sakura.xyz"></label>
+							<span class="hint full" id="publicFieldNotice">Pronouns, location and website are shown publicly on your profile page. Leave them empty to keep them off it.</span>
 						</div>
 						<div class="actions"><button class="button" type="reset">Cancel</button><button class="primary" type="submit">Save changes</button></div>
 					</form>
@@ -224,7 +225,7 @@
 				<div class="card" id="account"><strong>Account preferences</strong><p id="accountIdentity">Your profile settings are saved to your account.</p><button class="button" id="logoutButton" type="button">Sign out</button></div>
 								<div class="card" id="find-people"><div class="card-head"><h2>Find people</h2><p>Search discoverable Sakura profiles by username or display name.</p></div><div class="account-search"><label for="accountSearch">Search profiles<input id="accountSearch" type="search" minlength="2" placeholder="Try a username"></label><div id="accountSearchResults" class="account-search-results" aria-live="polite"></div></div></div>
 				<div class="card" id="notifications"><div class="privacy"><div><h3>Show email address</h3><p>Let other members contact you by email.</p></div><label class="switch"><input id="showEmail" data-setting="showEmail" type="checkbox"><span class="slider"></span></label></div></div>
-				<div class="card"><div class="privacy"><div><h3>Profile discoverability</h3><p>Allow your profile to appear in search results.</p></div><label class="switch"><input id="discoverable" data-setting="discoverable" type="checkbox" checked><span class="slider"></span></label></div></div>
+				<div class="card"><div class="privacy"><div><h3>Search listing</h3><p>Show your profile in the "Find people" search results. Turning this off does not hide your profile page: anyone with your /u/... link can still open it.</p></div><label class="switch"><input id="discoverable" data-setting="discoverable" type="checkbox" checked aria-label="Show my profile in search results"><span class="slider"></span></label></div></div>
 				<div class="card" id="appearance"><div class="card-head"><h2>Cosmetics</h2><p>Equip items you own from the Sakura Shop.</p></div><div class="cosmetic-grid"><div class="cosmetic-field"><label for="avatarCosmetic">Avatar cosmetic<select id="avatarCosmetic"><option value="">Default initials</option></select></label></div><div class="cosmetic-field"><label for="profileBackground">Profile background<select id="profileBackground"><option value="">Default background</option></select></label></div><div class="cosmetic-field"><label for="profileTheme">Profile theme<select id="profileTheme"><option value="">Default theme</option></select></label></div></div><div class="cosmetic-status" id="cosmeticStatus">Visit the Shop to unlock cosmetics.</div></div>
 				<div class="card" id="activity"><div class="card-head"><h2>Your activity</h2><p>Stats, published packs, saved packs, liked packs and your comments.</p></div><div class="profile-metrics" id="profileMetrics"></div><p class="hint"><span id="profilePackCount">0</span> packs · <span id="profileDownloads">0</span> downloads · <span id="profileViews">0</span> views · <span id="profileLikes">0</span> likes</p><h3>Published packs</h3><div class="profile-pack-grid" id="profilePacks"></div><h3>Saved packs</h3><div class="profile-pack-grid" id="savedPacks"></div><h3>Liked packs</h3><div class="profile-pack-grid" id="profileLiked"></div><h3>Your comments</h3><div id="profileComments"></div></div>
 				<button class="button danger" type="button">Delete profile</button>

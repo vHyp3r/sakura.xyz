@@ -170,9 +170,11 @@ require that account's session and return `401` when it is missing.
 
 Every account has a read-only page at `/u/:username` showing its display name,
 rank, badges, bio and the cosmetics it has equipped (avatar cosmetic, profile
-background and theme). The owner sees an **Edit profile** link; accounts with
-`discoverable: false` return 404 to everyone else while still working for their
-owner. The appearance slots are stored on the account (`equippedCosmetic`,
+background and theme). The owner sees an **Edit profile** link, plus a note when
+the profile is hidden from search. `discoverable` only controls the "Find
+people" listing: a shared `/u/:username` link always opens, and the settings
+page says so next to the toggle and beside the public fields. The appearance
+slots are stored on the account (`equippedCosmetic`,
 `profileBackground`, `profileTheme`), so a purchased cosmetic follows the
 account between browsers instead of living in `localStorage`. `PATCH
 /api/account/profile` accepts all three slots, accepts only a cosmetic that

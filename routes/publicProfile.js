@@ -14,8 +14,9 @@ function renderNotFound(res) {
 }
 
 // Read-only profile: identity, rank, badges and the cosmetics the account has
-// equipped. The owner can still open their own page when they are not
-// discoverable, so the privacy flag hides them from everyone else only.
+// equipped. The `discoverable` flag only controls the "Find people" listing, so
+// a profile shared by link always opens; hiding it here too would silently break
+// links the owner handed out.
 router.get('/:username', async (req, res, next) => {
   try {
     const profile = await getPublicProfile(req.params.username);
@@ -23,7 +24,6 @@ router.get('/:username', async (req, res, next) => {
 
     const session = getAccountSession(req);
     const isOwner = Boolean(session && session.username === profile.username);
-    if (!profile.discoverable && !isOwner) return renderNotFound(res);
 
     res.render('profile/public', {
       title: `${profile.displayName} — sakura.xyz`,
