@@ -93,6 +93,10 @@
 		input, textarea, select { width:100%; margin-top:7px; padding:11px 12px; border:1px solid var(--line); border-radius:8px; color:#f3f4f6; background:rgba(255,255,255,.04); font:inherit; outline:none; transition:border-color .2s, box-shadow .2s; }
 		textarea { min-height:88px; resize:vertical; }
 		input:focus, textarea:focus, select:focus { border-color:rgba(244,114,182,.6); box-shadow:0 0 0 3px rgba(236,72,153,.15); }
+		/* The browser list may stay light, so its text stays dark and readable. */
+		select { color-scheme: light; }
+		select option, select optgroup { color:#111827; background-color:#fff; }
+		select option:checked { color:#fff; background-color:#ec4899; }
 		.full { grid-column:1/-1; }
 		.hint { color:var(--muted); font-size:12px; font-weight:400; }
 		.form-status { color:var(--accent-text); }
@@ -119,6 +123,11 @@
 		.cosmetic-field label { font-size:12px; }
 		.cosmetic-field select { margin-top:9px; }
 		.cosmetic-empty { grid-column:1/-1; color:var(--muted); font-size:13px; }
+		.locker-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:12px; padding:0 24px 8px; }
+		.locker-item { display:flex; align-items:center; gap:11px; padding:12px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.03); }
+		.locker-item strong { display:block; font-size:13px; color:#f3f4f6; }
+		.locker-item small { display:block; margin-top:2px; color:var(--muted); font-size:11px; }
+		.locker-icon { display:flex; flex:0 0 auto; width:38px; height:38px; align-items:center; justify-content:center; border:2px solid var(--line); border-radius:10px; font-size:18px; }
 		.cosmetic-status { padding:0 24px 20px; color:var(--muted); font-size:12px; }
 		#account { padding:24px; }
 		#account p { margin:0; color:var(--muted); font-size:13px; }
@@ -226,7 +235,7 @@
 								<div class="card" id="find-people"><div class="card-head"><h2>Find people</h2><p>Search discoverable Sakura profiles by username or display name.</p></div><div class="account-search"><label for="accountSearch">Search profiles<input id="accountSearch" type="search" minlength="2" placeholder="Try a username"></label><div id="accountSearchResults" class="account-search-results" aria-live="polite"></div></div></div>
 				<div class="card" id="notifications"><div class="privacy"><div><h3>Show email address</h3><p>Let other members contact you by email.</p></div><label class="switch"><input id="showEmail" data-setting="showEmail" type="checkbox"><span class="slider"></span></label></div></div>
 				<div class="card"><div class="privacy"><div><h3>Search listing</h3><p>Show your profile in the "Find people" search results. Turning this off does not hide your profile page: anyone with your /u/... link can still open it.</p></div><label class="switch"><input id="discoverable" data-setting="discoverable" type="checkbox" checked aria-label="Show my profile in search results"><span class="slider"></span></label></div></div>
-				<div class="card" id="appearance"><div class="card-head"><h2>Cosmetics</h2><p>Equip items you own from the Sakura Shop.</p></div><div class="cosmetic-grid"><div class="cosmetic-field"><label for="avatarCosmetic">Avatar cosmetic<select id="avatarCosmetic"><option value="">Default initials</option></select></label></div><div class="cosmetic-field"><label for="profileBackground">Profile background<select id="profileBackground"><option value="">Default background</option></select></label></div><div class="cosmetic-field"><label for="profileTheme">Profile theme<select id="profileTheme"><option value="">Default theme</option></select></label></div></div><div class="cosmetic-status" id="cosmeticStatus">Visit the Shop to unlock cosmetics.</div></div>
+				<div class="card" id="appearance"><div class="card-head"><h2>Cosmetic locker</h2><p>Every item you own from the Sakura Shop. Pick one below to show it on your profile.</p></div><div class="locker-grid" id="lockerGrid"></div><div class="cosmetic-grid"><div class="cosmetic-field"><label for="avatarCosmetic">Avatar cosmetic<select id="avatarCosmetic"><option value="">Default initials</option></select></label></div><div class="cosmetic-field"><label for="profileBackground">Profile background<select id="profileBackground"><option value="">Default background</option></select></label></div><div class="cosmetic-field"><label for="profileTheme">Profile theme<select id="profileTheme"><option value="">Default theme</option></select></label></div></div><div class="cosmetic-status" id="cosmeticStatus">Visit the Shop to unlock cosmetics.</div></div>
 				<div class="card" id="activity"><div class="card-head"><h2>Your activity</h2><p>Stats, published packs, saved packs, liked packs and your comments.</p></div><div class="profile-metrics" id="profileMetrics"></div><p class="hint"><span id="profilePackCount">0</span> packs · <span id="profileDownloads">0</span> downloads · <span id="profileViews">0</span> views · <span id="profileLikes">0</span> likes</p><h3>Published packs</h3><div class="profile-pack-grid" id="profilePacks"></div><h3>Saved packs</h3><div class="profile-pack-grid" id="savedPacks"></div><h3>Liked packs</h3><div class="profile-pack-grid" id="profileLiked"></div><h3>Your comments</h3><div id="profileComments"></div></div>
 				<button class="button danger" type="button">Delete profile</button>
 			</section>

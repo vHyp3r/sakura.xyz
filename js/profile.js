@@ -142,23 +142,56 @@
 			}
 		};
 
+		// The locker is built from what the server says the account owns, so an
+		// item bought in another browser shows up here too.
+		let ownedItems = [];
+		let ownedCosmetics = [];
+		const slotLabels = { avatarCosmetic: 'Avatar cosmetic', profileBackground: 'Background', profileTheme: 'Theme' };
+
+		const renderLocker = () => {
+			const grid = document.querySelector('#lockerGrid');
+			if (!grid) return;
+			grid.replaceChildren();
+			if (!ownedItems.length) {
+				const empty = document.createElement('p');
+				empty.className = 'cosmetic-empty';
+				empty.textContent = 'You do not own any cosmetics yet. Items you buy in the Shop appear here.';
+				grid.appendChild(empty);
+				return;
+			}
+			const equipped = readJson(appearanceKey, {});
+			ownedItems.forEach(item => {
+				const cosmetic = item.cosmetic;
+				const tile = document.createElement('div');
+				tile.className = 'locker-item';
+				const icon = document.createElement('span');
+				icon.className = 'locker-icon';
+				icon.textContent = cosmetic?.icon || '✦';
+				if (cosmetic?.color) icon.style.borderColor = cosmetic.color;
+				const text = document.createElement('div');
+				const name = document.createElement('strong');
+				name.textContent = item.name || (cosmetic ? cosmetic.label : 'Shop item');
+				const note = document.createElement('small');
+				if (!cosmetic) note.textContent = 'Not equippable';
+				else if (equipped[cosmetic.group] === cosmetic.id) note.textContent = `Equipped · ${slotLabels[cosmetic.group] || 'Cosmetic'}`;
+				else note.textContent = slotLabels[cosmetic.group] || 'Cosmetic';
+				text.append(name, note);
+				tile.append(icon, text);
+				grid.appendChild(tile);
+			});
+		};
+
 		const renderCosmetics = () => {
-			const owned = (() => {
-				try {
-					const accountValue = JSON.parse(localStorage.getItem(accountStorageKey('owned')) || 'null');
-					if (Array.isArray(accountValue)) return accountValue;
-					const legacyValue = JSON.parse(localStorage.getItem('sakura-owned') || '[]');
-					return Array.isArray(legacyValue) ? legacyValue : [];
-				} catch (_) { return []; }
-			})();
 			const equipped = readJson(appearanceKey, {});
 			const selects = ['avatarCosmetic', 'profileBackground', 'profileTheme'];
 			selects.forEach(group => {
 				const select = document.querySelector(`#${group}`);
 				if (!select) return;
 				select.replaceChildren(new Option(group === 'avatarCosmetic' ? 'Default initials' : `Default ${group === 'profileBackground' ? 'background' : 'theme'}`, ''));
-				owned.filter(id => cosmeticCatalog[id]?.group === group).forEach(id => select.add(new Option(cosmeticCatalog[id].label, id)));
+				ownedCosmetics.filter(item => item.group === group).forEach(item => select.add(new Option(item.label, item.id)));
 				select.value = equipped[group] || '';
+				if (select.dataset.bound) return;
+				select.dataset.bound = '1';
 				select.addEventListener('change', async () => {
 					const next = readJson(appearanceKey, {});
 					if (select.value) next[group] = select.value;
@@ -173,11 +206,13 @@
 						return;
 					}
 					applyAppearance();
-					if (status) status.textContent = select.value ? `${cosmeticCatalog[select.value].label} equipped.` : 'Cosmetic removed.';
+					renderLocker();
+					if (status) status.textContent = select.value ? `${cosmeticCatalog[select.value]?.label || 'Cosmetic'} equipped.` : 'Cosmetic removed.';
 				});
 			});
 			const status = document.querySelector('#cosmeticStatus');
-			if (status && owned.some(id => cosmeticCatalog[id])) status.textContent = 'Your owned cosmetics are ready to equip.';
+			if (status) status.textContent = ownedItems.length ? 'Your owned items are shown below.' : 'Visit the Shop to unlock cosmetics.';
+			renderLocker();
 		};
 
 		const renderPackGrid = (container, packs, emptyMessage) => {
@@ -367,39 +402,37 @@
 		};
 
 		async function loadServerPurchases() {
+			ownedItems = [];
+			ownedCosmetics = [];
 			try {
 				const response = await fetch('/api/shop/purchases', { cache: 'no-store' });
 				if (!response.ok) return;
 				const result = await response.json();
-				// Admin-created cosmetics are not in the built-in catalogue, so the
-				// server describes every owned one for the selects below.
-				if (Array.isArray(result.cosmetics)) {
-					result.cosmetics.forEach((item) => {
-						if (!item || !item.id) return;
-						cosmeticCatalog[item.id] = {
-							group: item.group,
-							label: item.label,
-							icon: item.icon,
-							color: item.color,
-							accent: item.accent,
-							soft: item.soft,
-						};
-					});
+				// The server describes every owned item, including admin-created
+				// ones that are not in the built-in catalogue.
+				if (Array.isArray(result.items)) {
+					ownedItems = result.items;
+				} else if (Array.isArray(result.cosmeticIds)) {
+					const cosmetics = Array.isArray(result.cosmetics) ? result.cosmetics : [];
+					ownedItems = result.cosmeticIds.map(id => ({ itemId: id, name: id, cosmetic: cosmetics.find(entry => entry.id === id) || null }));
 				}
-				if (Array.isArray(result.cosmeticIds) && result.cosmeticIds.length) {
-					const localOwned = (() => {
-						try {
-							const accountValue = JSON.parse(localStorage.getItem(accountStorageKey('owned')) || 'null');
-							if (Array.isArray(accountValue)) return accountValue;
-							const legacyValue = JSON.parse(localStorage.getItem('sakura-owned') || '[]');
-							return Array.isArray(legacyValue) ? legacyValue : [];
-						} catch (_) { return []; }
-					})();
-					const merged = [...new Set([...localOwned, ...result.cosmeticIds])];
-					saveJson(accountStorageKey('owned'), merged);
-				}
+				const seen = new Set();
+				ownedItems.forEach(item => {
+					const cosmetic = item.cosmetic;
+					if (!cosmetic || !cosmetic.id || !cosmetic.group || seen.has(cosmetic.id)) return;
+					seen.add(cosmetic.id);
+					cosmeticCatalog[cosmetic.id] = {
+						group: cosmetic.group,
+						label: cosmetic.label,
+						icon: cosmetic.icon,
+						color: cosmetic.color,
+						accent: cosmetic.accent,
+						soft: cosmetic.soft,
+					};
+					ownedCosmetics.push({ ...cosmetic });
+				});
 			} catch (_) {
-				// Fallback to localStorage
+				// The locker stays empty when the server cannot be read.
 			}
 		}
 
