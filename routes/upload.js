@@ -15,6 +15,7 @@ const {
 } = require('../src/services/packService');
 const { getAccountSession } = require('../src/services/accountAuth');
 const { MCPACK, UPLOAD } = require('../src/config/limits');
+const { sendCsrfFailure } = require('../src/lib/csrfFailure');
 
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
@@ -365,6 +366,13 @@ router.use((error, req, res, next) => {
       message,
       status,
     });
+  }
+
+  // The upload form posts a token, so a page left open across a restart turns
+  // this check into an error after multer has already written the temp files.
+  if (error.code === 'EBADCSRFTOKEN') {
+    removeFiles(req.files).catch(() => {});
+    return sendCsrfFailure(req, res);
   }
 
   if (error.status && error.status < 500) {

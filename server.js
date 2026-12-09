@@ -12,6 +12,7 @@ const { initFirebase, getFirebaseStatus, isFirebaseConfigured } = require('./src
 const { isMongoConfigured, getDataStoreStatus } = require('./src/services/dataStore');
 const { requireAdmin } = require('./src/services/adminAuth');
 const { requireAccount } = require('./src/services/accountAuth');
+const { sendCsrfFailure } = require('./src/lib/csrfFailure');
 
 const app = express();
 app.set('trust proxy', 1); // Trust first proxy for rate limiting and secure cookies behind proxy
@@ -234,10 +235,8 @@ app.use((err, req, res, next) => {
     if (req.path.startsWith('/api/')) {
       return res.status(403).json({ error: 'Invalid CSRF token.' });
     }
-    return res.status(403).render('error', {
-      title: 'Forbidden',
-      message: 'Invalid CSRF token.',
-    });
+    // A form left open across a restart gets a page that says how to retry.
+    return sendCsrfFailure(req, res);
   }
 
   const status = Number.isInteger(err.status) ? err.status : 500;

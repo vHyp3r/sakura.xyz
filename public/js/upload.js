@@ -203,6 +203,14 @@
         document.close();
         return;
       }
+      // A full page (the expired-form page, for example) explains itself better
+      // than a one-line message under the button.
+      if (xhr.responseText && /<html[\s>]/i.test(xhr.responseText)) {
+        document.open();
+        document.write(xhr.responseText);
+        document.close();
+        return;
+      }
       setBusy(false);
       showError(formError, 'The upload failed. Please try again in a moment.');
       showError(packError, '');
