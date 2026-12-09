@@ -8,3 +8,5 @@ public/uploads/
 python/__pycache__/
 # Stray binary accidentally dragged into routes/
 routes/Pasted Image
+# Local review screenshots; keep them on disk only.
+artifacts/
