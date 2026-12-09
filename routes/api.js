@@ -172,7 +172,9 @@ async function resolvePurchasableItem(itemId) {
       itemId: `catalog-${document._id}`,
       name: document.name,
       price: document.price,
-      cosmeticId: document.cosmeticId || null,
+      // Same rule as the admin form: an item without its own cosmetic id uses
+      // the id the shop already addresses it by.
+      cosmeticId: document.cosmeticId || `catalog-${document._id}`,
     };
   }
 
@@ -240,17 +242,27 @@ router.get('/shop/purchases', async (req, res, next) => {
     const session = getAccountSession(req);
     if (!session) return res.status(401).json({ error: 'Account authentication required.' });
     const purchases = await listPurchases(session.username);
-    const cosmeticIds = [...new Set(purchases.map((purchase) => purchase.cosmeticId).filter(Boolean))];
-    // Owned cosmetics are described here so the profile can offer an
-    // admin-created item even when it is not in the current shop rotation.
-    const cosmetics = (await Promise.all(cosmeticIds.map(async (id) => {
-      const cosmetic = await resolveCosmetic(id);
-      return cosmetic ? { id, ...cosmetic } : null;
-    }))).filter(Boolean);
+    // Every owned item is described here, so the locker can list all of them
+    // even when the item is no longer in the shop rotation. An item bought
+    // before cosmetic ids were automatic is still resolved from its shop id.
+    const items = await Promise.all(purchases.map(async (purchase) => {
+      const cosmeticId = purchase.cosmeticId
+        || (String(purchase.itemId).startsWith('catalog-') ? purchase.itemId : null);
+      const cosmetic = cosmeticId ? await resolveCosmetic(cosmeticId) : null;
+      return {
+        itemId: purchase.itemId,
+        name: purchase.name || (cosmetic ? cosmetic.label : 'Shop item'),
+        purchasedAt: purchase.purchasedAt || null,
+        cosmeticId,
+        cosmetic: cosmetic ? { id: cosmeticId, ...cosmetic } : null,
+      };
+    }));
+    const cosmetics = items.map((item) => item.cosmetic).filter(Boolean);
 
     res.json({
-      itemIds: purchases.map((purchase) => purchase.itemId),
-      cosmeticIds,
+      items,
+      itemIds: items.map((item) => item.itemId),
+      cosmeticIds: [...new Set(cosmetics.map((cosmetic) => cosmetic.id))],
       cosmetics,
     });
   } catch (error) {

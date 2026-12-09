@@ -60,10 +60,24 @@ async function findShopCosmetic(cosmeticId) {
   const wanted = String(cosmeticId || '').trim();
   if (!wanted) return null;
   const collection = await getCollection();
-  return collection.findOne(
-    { cosmeticId: wanted },
-    { projection: { name: 1, type: 1, icon: 1, color: 1 } }
-  );
+  const projection = { projection: { name: 1, type: 1, icon: 1, color: 1 } };
+  // `catalog-<ObjectId>` is the shop id of an admin item. Items created before
+  // cosmetic ids were automatic stored none, so the document id answers too.
+  if (wanted.startsWith('catalog-')) {
+    const rawId = wanted.slice('catalog-'.length);
+    if (ObjectId.isValid(rawId)) {
+      const byId = await collection.findOne({ _id: new ObjectId(rawId) }, projection);
+      if (byId) return byId;
+    }
+  }
+  return collection.findOne({ cosmeticId: wanted }, projection);
+}
+
+// Every admin item gets a cosmetic id, so a bought item always reaches the
+// locker. An explicit id from the admin form still wins.
+function cosmeticIdFor(id, requested) {
+  const value = String(requested || '').trim();
+  return value || `catalog-${id}`;
 }
 
 function hash(value) {
@@ -156,16 +170,17 @@ async function getActiveShopItem(id) {
 
 async function createShopItem(input) {
   const collection = await getCollection();
-  const item = normalizeItem(input);
+  const _id = new ObjectId();
+  const item = normalizeItem({ ...input, cosmeticId: cosmeticIdFor(_id, input.cosmeticId) });
   await assertCosmeticIdAvailable(collection, item.cosmeticId);
-  const result = await collection.insertOne({ ...item, createdAt: new Date(), updatedAt: new Date() });
-  return { ...item, id: result.insertedId.toString() };
+  await collection.insertOne({ _id, ...item, createdAt: new Date(), updatedAt: new Date() });
+  return { ...item, id: _id.toString() };
 }
 
 async function updateShopItem(id, input) {
   if (!ObjectId.isValid(id)) throw new Error('Shop item not found.');
   const collection = await getCollection();
-  const item = normalizeItem(input);
+  const item = normalizeItem({ ...input, cosmeticId: cosmeticIdFor(id, input.cosmeticId) });
   await assertCosmeticIdAvailable(collection, item.cosmeticId, id);
   const result = await collection.findOneAndUpdate(
     { _id: new ObjectId(id) },

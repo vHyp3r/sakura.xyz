@@ -59,7 +59,15 @@ async function hasCosmetic(username, cosmeticId) {
   const wantedCosmetic = String(cosmeticId || '').trim();
   if (!normalizedUsername || !wantedCosmetic) return false;
   const collection = await getPurchasesCollection();
-  return Boolean(await collection.findOne({ username: normalizedUsername, cosmeticId: wantedCosmetic }));
+  // Purchases written before cosmetic ids were automatic have no cosmeticId,
+  // so the item id counts as ownership too.
+  const normalized = normalizeItemId(wantedCosmetic);
+  const candidates = [...new Set([wantedCosmetic, normalized])];
+  if (normalized.startsWith('catalog-')) candidates.push(normalized.slice('catalog-'.length));
+  return Boolean(await collection.findOne({
+    username: normalizedUsername,
+    $or: [{ cosmeticId: { $in: candidates } }, { itemId: { $in: candidates } }],
+  }));
 }
 
 async function recordPurchase({ username, itemId, cosmeticId = null, name = '', price = 0 }) {
