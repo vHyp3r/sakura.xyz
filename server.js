@@ -2,6 +2,7 @@ require('dotenv').config();
 
 const express = require('express');
 const path = require('path');
+const compression = require('compression');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const csrf = require('csurf');
@@ -54,6 +55,10 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false,
   hsts: IS_PRODUCTION ? { maxAge: 31536000, includeSubDomains: true, preload: true } : false,
 }));
+
+// Compress HTML, CSS and JS before they go over the network. Phone data plans
+// are the slowest path to the site, and these files shrink by most of their size.
+app.use(compression());
 
 // Rate limiting - global
 const globalLimiter = rateLimit({
@@ -197,7 +202,9 @@ app.use((req, res, next) => {
 
 app.use('/', indexRouter);
 app.use('/packs', packsRouter);
-app.use('/upload', csrfProtection, uploadRouter);
+// The upload form is multipart, so the CSRF check must run after multer reads
+// the body. routes/upload.js applies csrfProtection on its own routes.
+app.use('/upload', uploadRouter);
 app.use('/search', searchRouter);
 app.use('/discover', discoverRouter);
 app.use('/random', randomRouter);

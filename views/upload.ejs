@@ -4,7 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><%= title %></title>
-  <link rel="stylesheet" href="/css/tailwind.css?v=20261210b">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/favicon.ico">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#0b0b10">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/tailwind.css?v=20261211a">
 </head>
 <body class="pb-20">
   <%- include('partials/nav', { active: 'upload' }) %>
@@ -23,7 +28,7 @@
       </span>
     </div>
 
-    <form action="/upload" method="POST" enctype="multipart/form-data" class="glass-card mt-8 space-y-6 p-6 sm:p-8">
+    <form id="uploadForm" action="/upload" method="POST" enctype="multipart/form-data" class="glass-card mt-8 space-y-6 p-6 sm:p-8">
       <input type="hidden" name="_csrf" value="<%= csrfValue %>">
 
       <div>
@@ -62,14 +67,45 @@
 
       <div>
         <label for="packFile" class="field-label">Texture pack file (.mcpack)</label>
-        <input type="file" id="packFile" name="packFile" accept=".mcpack" required class="field-input">
+        <label class="upload-drop" for="packFile">
+          <input type="file" id="packFile" name="packFile" required class="upload-drop-input">
+          <span class="upload-drop-icon" aria-hidden="true">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0L7 9m5-5 5 5M4 20h16" />
+            </svg>
+          </span>
+          <span class="upload-drop-text">
+            <span class="upload-drop-title">Tap to choose your pack</span>
+            <span class="upload-drop-name" id="packFileName">No file chosen</span>
+          </span>
+        </label>
         <p class="field-help">Required. Must contain a manifest.json. Maximum size 100 MB.</p>
+        <p class="alert alert-error upload-alert" id="packFileError" role="alert" hidden></p>
       </div>
 
       <div>
         <label for="thumbnail" class="field-label">Thumbnail <span class="text-gray-500">(optional)</span></label>
-        <input type="file" id="thumbnail" name="thumbnail" accept="image/png,image/jpeg,image/webp,image/gif" class="field-input">
+        <label class="upload-drop" for="thumbnail">
+          <input type="file" id="thumbnail" name="thumbnail" accept="image/png,image/jpeg,image/webp,image/gif" class="upload-drop-input">
+          <span class="upload-drop-icon" aria-hidden="true">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4-4 3 3 5-6 4 5M4 5h16v14H4z" />
+            </svg>
+          </span>
+          <span class="upload-drop-text">
+            <span class="upload-drop-title">Tap to choose a picture</span>
+            <span class="upload-drop-name" id="thumbnailName">No picture chosen</span>
+          </span>
+        </label>
+        <div class="thumb-preview" id="thumbnailPreview" hidden>
+          <img id="thumbnailImage" alt="Thumbnail preview" width="64" height="64" class="thumb-preview-image">
+          <div class="thumb-preview-body">
+            <p class="field-help thumb-preview-meta" id="thumbnailMeta"></p>
+            <button type="button" id="thumbnailClear" class="chip">Remove picture</button>
+          </div>
+        </div>
         <p class="field-help">PNG, JPEG, WebP or GIF up to 2 MB. 400 x 400 px recommended.</p>
+        <p class="alert alert-error upload-alert" id="thumbnailError" role="alert" hidden></p>
       </div>
 
       <div>
@@ -78,11 +114,21 @@
         <p class="field-help">Up to 10 tags. Spaces become hyphens.</p>
       </div>
 
-      <button type="submit" class="btn-primary w-full">Upload pack</button>
+      <div class="upload-progress" id="uploadProgress" hidden>
+        <div class="upload-progress-track">
+          <div class="upload-progress-fill" id="uploadProgressFill"></div>
+        </div>
+        <p class="upload-progress-label" id="uploadProgressLabel" aria-live="polite">Starting the upload…</p>
+      </div>
+      <p class="alert alert-error upload-alert" id="formError" role="alert" hidden></p>
+
+      <button type="submit" id="uploadSubmit" class="btn-primary w-full">Upload pack</button>
+      <p class="field-help text-center">Large packs can take a few minutes on a phone connection. Keep this page open until the upload finishes.</p>
     </form>
   </main>
 
   <%- include('partials/footer') %>
   <script src="/js/main.js"></script>
+  <script src="/js/upload.js?v=20261211a"></script>
 </body>
 </html>

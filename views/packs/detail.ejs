@@ -7,7 +7,11 @@
   <% if (typeof noindex !== 'undefined' && noindex) { %><meta name="robots" content="noindex, nofollow"><% } %>
   <meta name="description" content="<%= share.description %>">
   <link rel="canonical" href="<%= share.url %>">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/favicon.ico">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <meta name="theme-color" content="#ec4899">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="sakura.xyz">
   <meta property="og:title" content="<%= share.title %>">

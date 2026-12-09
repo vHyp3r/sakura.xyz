@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const csrf = require('csurf');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -14,6 +15,13 @@ const {
 } = require('../src/services/packService');
 const { getAccountSession } = require('../src/services/accountAuth');
 const { MCPACK, UPLOAD } = require('../src/config/limits');
+
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+
+// Same cookie settings as server.js. The check sits inside this router because a
+// multipart body is only readable after multer has parsed it; a check at the
+// mount point sees no _csrf field and rejects every real upload.
+const csrfProtection = csrf({ cookie: { httpOnly: true, sameSite: 'lax', secure: IS_PRODUCTION } });
 
 // Zip bomb protection limits for .mcpack uploads
 const { MAX_ENTRIES: MAX_MCPACK_ENTRIES, MAX_UNCOMPRESSED_BYTES: MAX_MCPACK_UNCOMPRESSED, MAX_COMPRESSION_RATIO: MAX_MCPACK_COMPRESSION_RATIO } = MCPACK;
@@ -212,7 +220,7 @@ async function enforceUploadAllowance(req, res, next) {
 }
 
 // Upload form page
-router.get('/', requireUploadAccount, async (req, res, next) => {
+router.get('/', requireUploadAccount, csrfProtection, async (req, res, next) => {
   try {
     const usage = await loadUploadUsage(req.uploadAccount.accountId);
     res.render('upload', {
@@ -220,6 +228,9 @@ router.get('/', requireUploadAccount, async (req, res, next) => {
       active: 'upload',
       account: req.uploadAccount,
       quota: quotaView(usage),
+      // This router is mounted behind csrfProtection, so the form needs the
+      // token here; res.locals does not carry it for /upload.
+      csrfToken: req.csrfToken(),
     });
   } catch (error) {
     next(error);
@@ -235,6 +246,7 @@ router.post(
     { name: 'packFile', maxCount: 1 },
     { name: 'thumbnail', maxCount: 1 },
   ]),
+  csrfProtection,
   async (req, res, next) => {
     const files = req.files || {};
     try {
@@ -356,6 +368,8 @@ router.use((error, req, res, next) => {
   }
 
   if (error.status && error.status < 500) {
+    // A CSRF or validation failure can arrive after multer wrote temp files.
+    removeFiles(req.files).catch(() => {});
     return res.status(error.status).render('error', {
       title: error.title || 'Upload failed',
       message: error.message,

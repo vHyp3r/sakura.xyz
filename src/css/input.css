@@ -763,3 +763,134 @@
 select { color-scheme: light; }
 select option, select optgroup { color: #111827; background-color: #ffffff; }
 select option:checked { color: #ffffff; background-color: #ec4899; }
+
+/* Upload page: each file gets one big tap target instead of the small native
+   file control, which is hard to hit on a phone. */
+.upload-drop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 4.5rem;
+  padding: 0.85rem 1rem;
+  border: 1px dashed rgba(244, 114, 182, 0.35);
+  border-radius: 0.75rem;
+  background-color: rgba(236, 72, 153, 0.06);
+  color: #d1d5db;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms, background-color 150ms;
+}
+
+.upload-drop:active {
+  background-color: rgba(236, 72, 153, 0.14);
+}
+
+.upload-drop:focus-within {
+  border-color: rgba(244, 114, 182, 0.8);
+  box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.15);
+}
+
+/* The real input stays in the page for the native picker, but it is not drawn. */
+.upload-drop-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.upload-drop-icon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  height: 2.5rem;
+  width: 2.5rem;
+  border: 1px solid rgba(244, 114, 182, 0.3);
+  border-radius: 0.6rem;
+  background-color: rgba(244, 114, 182, 0.1);
+  color: #f472b6;
+}
+
+.upload-drop-text {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.upload-drop-title {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #f9a8d4;
+}
+
+.upload-drop-name {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.75rem;
+  line-height: 1.1rem;
+  color: #9ca3af;
+  overflow-wrap: anywhere;
+}
+
+.upload-alert {
+  margin-top: 0.75rem;
+}
+
+.thumb-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.thumb-preview-image {
+  flex: 0 0 auto;
+  height: 4rem;
+  width: 4rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0.5rem;
+  object-fit: cover;
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+.thumb-preview-body {
+  min-width: 0;
+}
+
+.thumb-preview-meta {
+  margin-top: 0;
+  overflow-wrap: anywhere;
+}
+
+.upload-progress {
+  margin-top: 0.5rem;
+}
+
+.upload-progress-track {
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.upload-progress-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 9999px;
+  background-image: linear-gradient(to right, #f472b6, #db2777);
+  transition: width 200ms ease;
+}
+
+.upload-progress-label {
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1.1rem;
+  color: #9ca3af;
+}
