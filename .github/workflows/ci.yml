@@ -20,6 +20,18 @@ jobs:
     name: Syntax, dependencies and stylesheet
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The rank purchase tests use a real MongoDB: the purchase safety comes from
+    # atomic updates, so a mock would not catch a regression.
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 })'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
@@ -33,7 +45,9 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Check that every server file parses
+      - name: Run the syntax checks and the rank purchase tests
+        env:
+          TEST_MONGODB_URI: mongodb://127.0.0.1:27017/sakura_ci_test
         run: npm test
 
       - name: Build the stylesheet
