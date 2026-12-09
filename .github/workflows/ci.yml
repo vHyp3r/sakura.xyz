@@ -68,12 +68,13 @@ jobs:
 
     steps:
       - name: Call the Render deploy hook
-        if: ${{ secrets.RENDER_DEPLOY_HOOK_URL != '' }}
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         # Fail the run when Render rejects the call, so a broken hook is seen.
-        run: curl -fsS --retry 3 --retry-delay 5 -X POST "$RENDER_DEPLOY_HOOK_URL"
-
-      - name: Say that the hook is not set up
-        if: ${{ secrets.RENDER_DEPLOY_HOOK_URL == '' }}
-        run: echo "The RENDER_DEPLOY_HOOK_URL secret is not set. Add it to deploy on push."
+        # Skip the call, and say why, while the secret is still missing.
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "The RENDER_DEPLOY_HOOK_URL secret is not set. Add it to deploy on push."
+            exit 0
+          fi
+          curl -fsS --retry 3 --retry-delay 5 -X POST "$RENDER_DEPLOY_HOOK_URL"
