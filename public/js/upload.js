@@ -145,6 +145,42 @@
     return ok;
   }
 
+  function csrfToken() {
+    const field = form.querySelector('input[name="_csrf"]');
+    return field ? field.value : '';
+  }
+
+  // Ask the server if the token is still good before the file leaves the phone.
+  // Returns 'ok', 'expired' (the expired page is already on screen) or
+  // 'unknown' (no answer; let the upload report a real fault).
+  function checkToken() {
+    const token = csrfToken();
+    if (!token || !window.fetch) return Promise.resolve('unknown');
+
+    const action = form.getAttribute('action') || '/upload';
+    const url = action.replace(/\/+$/, '') + '/token';
+
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'X-CSRF-Token': token },
+      credentials: 'same-origin',
+      body: '',
+      cache: 'no-store',
+    }).then((response) => {
+      if (response.ok) return 'ok';
+      return response.text().then((text) => {
+        // The server sends the expired-form page, not a one-line message.
+        if (text && /<html[\s>]/i.test(text)) {
+          document.open();
+          document.write(text);
+          document.close();
+          return 'expired';
+        }
+        return 'unknown';
+      });
+    }).catch(() => 'unknown');
+  }
+
   function setProgress(percent, label) {
     uploadPercent = Math.max(0, Math.min(100, percent));
     progressFill.style.width = uploadPercent + '%';
@@ -159,7 +195,7 @@
     if (!busy) progress.hidden = true;
   }
 
-  form.addEventListener('submit', (event) => {
+  form.addEventListener('submit', async (event) => {
     if (uploading) {
       event.preventDefault();
       return;
@@ -172,8 +208,13 @@
 
     event.preventDefault();
     showError(formError, '');
-    setProgress(0, 'Starting the upload…');
     setBusy(true);
+    submitButton.textContent = 'Checking the page…';
+
+    const tokenState = await checkToken();
+    if (tokenState === 'expired') return;
+
+    setProgress(0, 'Starting the upload…');
 
     const xhr = new XMLHttpRequest();
     xhr.open('POST', form.action, true);

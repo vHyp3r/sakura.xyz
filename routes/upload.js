@@ -238,6 +238,16 @@ router.get('/', requireUploadAccount, csrfProtection, async (req, res, next) => 
   }
 });
 
+// Cheap token check for the upload page script. The browser sends nothing but
+// the token here, so a form left open across a restart is caught before up to
+// 100 MB of pack data goes over the network. The route ignores GET, so the
+// client must POST; a bad token falls through to the error handler below and
+// shows the same expired-form page as a real upload would.
+router.post('/token', requireUploadAccount, csrfProtection, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ ok: true });
+});
+
 // Handle file upload
 router.post(
   '/',
@@ -370,6 +380,7 @@ router.use((error, req, res, next) => {
 
   // The upload form posts a token, so a page left open across a restart turns
   // this check into an error after multer has already written the temp files.
+  // The /token route reaches this branch too, but without any files.
   if (error.code === 'EBADCSRFTOKEN') {
     removeFiles(req.files).catch(() => {});
     return sendCsrfFailure(req, res);
