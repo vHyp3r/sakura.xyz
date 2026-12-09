@@ -61,12 +61,8 @@ body {
 .section-nav > a span { color: var(--shop-pink-light); }
 .section-nav a:hover,
 .section-nav a.active { color: #fff; background: rgba(236, 72, 153, 0.12); }
-.section-nav .links { display: flex; gap: 0.15rem; flex-wrap: wrap; }
-
-@media (max-width: 767px) {
-	.section-nav { justify-content: center; }
-	.section-nav .links { display: none; }
-}
+.section-nav .links { display: flex; gap: 0.15rem; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.section-nav .links::-webkit-scrollbar { display: none; }
 
 .sakura-shop {
 	box-sizing: border-box;

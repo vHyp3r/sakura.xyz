@@ -188,7 +188,7 @@ body {
   height: calc(100% - 112px);
   min-height: 0;
   overflow: auto;
-  padding: clamp(28px, 10vh, 84px) clamp(22px, 8vw, 34px) 160px;
+  padding: clamp(16px, 3vh, 28px) clamp(22px, 8vw, 34px) 160px;
   scrollbar-width: thin;
   scrollbar-color: var(--border-subtle) transparent;
 }
@@ -249,10 +249,6 @@ body {
   color: var(--muted);
   line-height: 1.6;
   font-size: 0.95rem;
-}
-
-.welcome {
-  margin-top: 8vh;
 }
 
 .eyebrow {

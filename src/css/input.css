@@ -338,6 +338,8 @@
 
   .chip {
     @apply inline-flex items-center rounded-full px-3 py-1.5 text-xs font-medium transition-colors duration-200;
+    /* Comfortable thumb target on every screen size. */
+    min-height: 2.5rem;
     border: 1px solid rgba(255, 255, 255, 0.1);
     background-color: rgba(255, 255, 255, 0.04);
     color: #d1d5db;
@@ -503,6 +505,9 @@
   }
 
   .home-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.5rem;
     border: 1px solid rgba(255, 255, 255, 0.2);
     border-radius: 9999px;
     background-color: rgba(0, 0, 0, 0.2);

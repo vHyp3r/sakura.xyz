@@ -19,7 +19,7 @@
   <meta name="twitter:title" content="<%= share.title %>">
   <meta name="twitter:description" content="<%= share.description %>">
   <meta name="twitter:image" content="<%= share.image %>">
-  <link rel="stylesheet" href="/css/tailwind.css">
+  <link rel="stylesheet" href="/css/tailwind.css?v=20261210b">
 </head>
 <body class="pb-20">
   <%- include('../partials/nav', { active: 'packs' }) %>
@@ -50,7 +50,7 @@
     <% } %>
 
     <div class="mt-6 grid gap-8 lg:grid-cols-5">
-      <section class="lg:col-span-3">
+      <section class="order-2 lg:order-1 lg:col-span-3">
         <div class="glass-card overflow-hidden">
           <div class="flex items-center gap-2 border-b border-subtle px-4 py-2 text-xs text-gray-500">
             <span class="rounded-md bg-glass-light px-2 py-1 text-white">▧ Screenshot</span>
@@ -67,7 +67,7 @@
         <p class="mt-4 text-sm leading-relaxed text-gray-400"><%= pack.description || 'No description provided for this texture pack.' %></p>
       </section>
 
-      <aside class="lg:col-span-2">
+      <aside class="order-1 lg:order-2 lg:col-span-2">
         <span class="section-label"><%= pack.category || 'Texture pack' %></span>
         <h1 class="page-title mt-4"><%= pack.name %></h1>
         <p class="mt-2 text-sm text-gray-500">

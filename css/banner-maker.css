@@ -27,7 +27,8 @@ body {
 .section-nav > a { color:#fff; font-family:'Space Grotesk',sans-serif; font-size:.95rem; }
 .section-nav > a span { color:var(--pink-light); }
 .section-nav a:hover,.section-nav a.active { color:#fff; background:rgba(236,72,153,.12); }
-.links { display:flex; gap:.15rem; flex-wrap:wrap; }
+.links { display:flex; gap:.15rem; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; }
+.links::-webkit-scrollbar { display:none; }
 
 .maker-shell { width:min(1200px,calc(100% - 2rem)); margin:1.5rem auto 3rem; }
 .notice { padding:.75rem .9rem; border:1px solid var(--border); border-radius:12px; background:rgba(236,72,153,.08); color:var(--body); }
@@ -80,7 +81,6 @@ body {
 .empty { color:var(--muted); padding:.7rem 0; }
 
 @media (max-width:900px) { .maker-grid { grid-template-columns:1fr 1fr; } .controls { grid-column:1/-1; } }
-@media (max-width:767px) { .section-nav { justify-content:center; } .section-nav .links { display:none; } }
 @media (max-width:620px) { .maker-grid { grid-template-columns:1fr; } .controls { grid-column:auto; } .maker-header { align-items:start; flex-direction:column; } .preview-stage { min-height:330px; } }
 
 /* Dropdown lists. Some browsers draw the list with a light background whatever

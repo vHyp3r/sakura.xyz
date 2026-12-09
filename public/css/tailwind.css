@@ -1101,6 +1101,8 @@ h1, h2, h3, h4, .brand-wordmark {
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 150ms;
   transition-duration: 200ms;
+  /* Comfortable thumb target on every screen size. */
+  min-height: 2.5rem;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background-color: rgba(255, 255, 255, 0.04);
   color: #d1d5db;
@@ -1280,6 +1282,9 @@ h1, h2, h3, h4, .brand-wordmark {
 }
 
 .home-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 9999px;
   background-color: rgba(0, 0, 0, 0.2);
@@ -1529,6 +1534,14 @@ h1, h2, h3, h4, .brand-wordmark {
 
 .z-10 {
   z-index: 10;
+}
+
+.order-1 {
+  order: 1;
+}
+
+.order-2 {
+  order: 2;
 }
 
 .mx-auto {
@@ -2274,10 +2287,6 @@ h1, h2, h3, h4, .brand-wordmark {
   padding-top: 6rem;
 }
 
-.pt-32 {
-  padding-top: 8rem;
-}
-
 .pb-1 {
   padding-bottom: 0.25rem;
 }
@@ -2747,12 +2756,12 @@ select option:checked {
     padding-bottom: 5rem;
   }
 
-  .sm\:pt-28 {
-    padding-top: 7rem;
+  .sm\:pt-20 {
+    padding-top: 5rem;
   }
 
-  .sm\:pt-36 {
-    padding-top: 9rem;
+  .sm\:pt-28 {
+    padding-top: 7rem;
   }
 
   .sm\:pb-44 {
@@ -2804,6 +2813,14 @@ select option:checked {
 }
 
 @media (min-width: 1024px) {
+  .lg\:order-1 {
+    order: 1;
+  }
+
+  .lg\:order-2 {
+    order: 2;
+  }
+
   .lg\:col-span-2 {
     grid-column: span 2 / span 2;
   }
@@ -2847,6 +2864,10 @@ select option:checked {
   .lg\:px-8 {
     padding-left: 2rem;
     padding-right: 2rem;
+  }
+
+  .lg\:pt-28 {
+    padding-top: 7rem;
   }
 
   .lg\:text-5xl {
