@@ -87,3 +87,10 @@ body {
   .converter-copy h1 { font-size:2.6rem; }
   .converter-workspace { padding:16px; }
 }
+
+/* Dropdown lists. Some browsers draw the list with a light background whatever
+   the page theme is, so the list keeps dark text on white. Light text would
+   disappear on that highlight. */
+select { color-scheme: light; }
+select option, select optgroup { color: #111827; background-color: #ffffff; }
+select option:checked { color: #ffffff; background-color: #ec4899; }

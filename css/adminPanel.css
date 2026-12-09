@@ -616,3 +616,10 @@ h1, h2, h3 { font-family: 'Space Grotesk', 'DM Sans', sans-serif; color: var(--t
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Dropdown lists. Some browsers draw the list with a light background whatever
+   the page theme is, so the list keeps dark text on white. Light text would
+   disappear on that highlight. */
+select { color-scheme: light; }
+select option, select optgroup { color: #111827; background-color: #ffffff; }
+select option:checked { color: #ffffff; background-color: #ec4899; }

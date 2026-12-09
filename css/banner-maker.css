@@ -82,3 +82,10 @@ body {
 @media (max-width:900px) { .maker-grid { grid-template-columns:1fr 1fr; } .controls { grid-column:1/-1; } }
 @media (max-width:767px) { .section-nav { justify-content:center; } .section-nav .links { display:none; } }
 @media (max-width:620px) { .maker-grid { grid-template-columns:1fr; } .controls { grid-column:auto; } .maker-header { align-items:start; flex-direction:column; } .preview-stage { min-height:330px; } }
+
+/* Dropdown lists. Some browsers draw the list with a light background whatever
+   the page theme is, so the list keeps dark text on white. Light text would
+   disappear on that highlight. */
+select { color-scheme: light; }
+select option, select optgroup { color: #111827; background-color: #ffffff; }
+select option:checked { color: #ffffff; background-color: #ec4899; }
