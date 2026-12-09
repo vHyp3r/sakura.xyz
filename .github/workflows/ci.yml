@@ -62,7 +62,9 @@ jobs:
   deploy:
     name: Deploy to Render
     needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Run on a push to main, or when someone starts the workflow by hand, so
+    # the current main can go live without an empty commit.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
