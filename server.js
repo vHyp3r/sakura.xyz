@@ -121,7 +121,15 @@ app.get('/privacy', (req, res) => res.sendFile(path.join(__dirname, 'html', 'pri
 app.get('/validate', (req, res) => res.sendFile(path.join(__dirname, 'html', 'validate.html')));
 app.get('/shop', (req, res) => res.sendFile(path.join(__dirname, 'html', 'shop.html')));
 app.get('/banner-maker', (req, res) => res.sendFile(path.join(__dirname, 'html', 'banner-maker.html')));
+// Each mobile tab has its own URL, so Back stays on the page and a tab link can
+// be shared. The page reads the tab from the path. Only the real tabs answer;
+// any other path goes to the normal 404 page instead of a copy of this page.
+const MOBILE_UI_VIEWS = ['home', 'discover', 'create', 'shop', 'profile'];
 app.get('/mobile-ui', (req, res) => res.sendFile(path.join(__dirname, 'html', 'mobile-ui.html')));
+app.get('/mobile-ui/:view', (req, res, next) => {
+  if (!MOBILE_UI_VIEWS.includes(req.params.view)) return next();
+  return res.sendFile(path.join(__dirname, 'html', 'mobile-ui.html'));
+});
 app.get('/redeem', (req, res) => res.sendFile(path.join(__dirname, 'html', 'redeem.html')));
 app.get('/donate', (req, res) => res.sendFile(path.join(__dirname, 'html', 'donate.html')));
 

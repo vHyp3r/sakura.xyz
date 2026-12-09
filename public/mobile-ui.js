@@ -3,89 +3,241 @@
   const shell = document.querySelector('.phone-shell');
   const profileBtn = document.querySelector('#profile-button');
 
+  // Every card is a link to a real page. The shop and profile views ignore
+  // these fixed cards and show what the server says instead.
   const views = {
     home: {
-      title: 'Welcome back',
-      description: 'Your Sakura space is ready. Pick up where you left off or start something new.',
       eyebrow: 'Sakura mobile',
+      title: 'Welcome back',
+      description: 'Your Sakura space is ready. Open a page or pick up where you left off.',
       cards: [
-        { heading: 'Continue exploring', text: 'Find new packs and community designs.', accent: 'pink' },
-        { heading: 'Quick create', text: 'Build a banner or cape in the maker.', accent: 'cyan' },
-        { heading: 'Check the shop', text: 'New ranks, cosmetics, and creator items.', accent: 'amber' },
-        { heading: 'Your profile', text: 'Manage cosmetics, rank, and settings.', accent: 'pink' },
-      ]
+        { heading: 'Discover packs', text: 'Browse fresh Minecraft designs from the community.', href: '/discover', icon: '♧' },
+        { heading: 'Banner maker', text: 'Design a banner with real Minecraft patterns.', href: '/banner-maker', icon: '✎' },
+        { heading: 'Sakura shop', text: 'Ranks, cosmetics, and creator items.', href: '/shop', icon: '♛' },
+        { heading: 'Your profile', text: 'Cosmetics, rank, and settings.', href: '/profile', icon: '☺' },
+      ],
     },
     discover: {
-      title: 'Discover',
-      description: 'Browse fresh Minecraft designs from the community. Updated daily.',
       eyebrow: 'Browse designs',
+      title: 'Discover',
+      description: 'Find packs, creators, and something new to try in game.',
       cards: [
-        { heading: 'Popular packs', text: 'See what creators are sharing today.', accent: 'pink' },
-        { heading: 'Trending banners', text: 'Top community banner designs this week.', accent: 'cyan' },
-        { heading: 'Search packs', text: 'Find a texture pack or inspiration.', accent: 'amber' },
-        { heading: 'Random discover', text: 'Get surprised with a random design.', accent: 'pink' },
-      ]
+        { heading: 'All packs', text: 'Every texture pack in the library.', href: '/packs', icon: '▣' },
+        { heading: 'Search packs', text: 'Search by name, tag, or creator.', href: '/search', icon: '⌕' },
+        { heading: 'Random pack', text: 'Open a random pack from the library.', href: '/random', icon: '⚄' },
+        { heading: 'Validate a pack', text: 'Check a pack before you share it.', href: '/validate', icon: '↔' },
+      ],
     },
     create: {
-      title: 'Create',
-      description: 'Turn an idea into something you can share. Tools built for Minecraft creators.',
       eyebrow: 'Creative tools',
+      title: 'Create',
+      description: 'Make a banner, check a pack, or share your own work.',
       cards: [
-        { heading: 'Banner maker', text: 'Design a Minecraft banner with real patterns.', accent: 'pink' },
-        { heading: 'Cape designer', text: 'Create custom capes for your profile.', accent: 'cyan' },
-        { heading: 'Upload pack', text: 'Share a new texture pack with the community.', accent: 'amber' },
-        { heading: 'Import template', text: 'Start from a community template.', accent: 'pink' },
-      ]
+        { heading: 'Banner maker', text: 'Design a Minecraft banner with real patterns.', href: '/banner-maker', icon: '✎' },
+        { heading: 'Upload a pack', text: 'Share a texture pack with the community.', href: '/upload', icon: '↥' },
+        { heading: 'Validate a pack', text: 'Check pack data before you share it.', href: '/validate', icon: '↔' },
+        { heading: 'Redeem a key', text: 'Turn a rank key into a rank.', href: '/redeem', icon: '⌘' },
+      ],
     },
     shop: {
-      title: 'Shop',
-      description: 'Ranks, cosmetics, and creator items. Your keys unlock exclusive content.',
       eyebrow: 'Sakura shop',
-      cards: [
-        { heading: 'Featured items', text: 'Explore the rotating Sakura shop selection.', accent: 'pink' },
-        { heading: 'Your keys', text: 'View and redeem rank keys you own.', accent: 'cyan' },
-        { heading: 'Cosmetics', text: 'Banners, capes, particles, and trails.', accent: 'amber' },
-        { heading: 'Rank upgrades', text: 'Unlock perks, colors, and exclusive access.', accent: 'pink' },
-      ]
+      title: 'Shop',
+      description: 'Items and prices come from the shop server.',
+      load: 'shop',
     },
     profile: {
-      title: 'Profile',
-      description: 'Manage your account, cosmetics, and rank. Everything that makes you, you.',
       eyebrow: 'Your account',
-      cards: [
-        { heading: 'Account settings', text: 'Open your Sakura profile and preferences.', accent: 'pink' },
-        { heading: 'My cosmetics', text: 'Choose the banners, capes, and items you own.', accent: 'cyan' },
-        { heading: 'Rank & keys', text: 'View your current rank and available keys.', accent: 'amber' },
-        { heading: 'Activity', text: 'Your creations, likes, and community stats.', accent: 'pink' },
-      ]
+      title: 'Profile',
+      description: 'Your locker shows every item you own.',
+      load: 'locker',
     },
   };
+
+  const tabViews = ['home', 'discover', 'create', 'shop', 'profile'];
+
+  const slotLabels = {
+    avatarCosmetic: 'Avatar cosmetic',
+    profileBackground: 'Background',
+    profileTheme: 'Theme',
+  };
+
+  function makeCard(card) {
+    const link = document.createElement('a');
+    link.className = 'card';
+    link.href = card.href;
+
+    if (card.icon) {
+      const icon = document.createElement('span');
+      icon.className = 'card-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = card.icon;
+      link.append(icon);
+    }
+
+    const heading = document.createElement('strong');
+    heading.textContent = card.heading;
+    link.append(heading);
+
+    if (card.text) {
+      const text = document.createElement('small');
+      text.textContent = card.text;
+      link.append(text);
+    }
+
+    if (card.meta) {
+      const meta = document.createElement('span');
+      meta.className = 'card-meta';
+      meta.textContent = card.meta;
+      link.append(meta);
+    }
+
+    link.insertAdjacentHTML(
+      'beforeend',
+      '<svg class="card-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>'
+    );
+    return link;
+  }
+
+  function note(text) {
+    const line = document.createElement('p');
+    line.className = 'card-note';
+    line.textContent = text;
+    return line;
+  }
+
+  async function loadShopCards() {
+    const response = await fetch('/api/shop/catalog', { cache: 'no-store' });
+    if (!response.ok) throw new Error('Unable to load the shop.');
+    const data = await response.json();
+    const items = Array.isArray(data.items) ? data.items : [];
+    const cards = items.map((item) => ({
+      heading: item.name || 'Shop item',
+      text: item.type || 'Shop item',
+      meta: item.price === null || item.price === undefined
+        ? 'Open the shop'
+        : `${Number(item.price).toLocaleString()} coins`,
+      icon: item.icon || '✦',
+      href: '/shop',
+    }));
+    cards.push({ heading: 'Your keys', text: 'Redeem a rank key you own.', href: '/redeem', icon: '⌘' });
+    return cards;
+  }
+
+  async function loadLockerCards() {
+    const meResponse = await fetch('/api/account/me', { cache: 'no-store' });
+    const me = meResponse.ok ? await meResponse.json() : {};
+
+    if (!me.authenticated) {
+      return [
+        { heading: 'Sign in', text: 'Your locker shows the items you own after you sign in.', href: '/login', icon: '⇥' },
+        { heading: 'Open the shop', text: 'Browse ranks and cosmetics.', href: '/shop', icon: '♛' },
+      ];
+    }
+
+    const response = await fetch('/api/shop/purchases', { cache: 'no-store' });
+    if (!response.ok) throw new Error('Unable to load your locker.');
+    const data = await response.json();
+    const items = Array.isArray(data.items) ? data.items : [];
+
+    const cards = items.map((item) => {
+      const cosmetic = item.cosmetic || null;
+      return {
+        heading: item.name || (cosmetic ? cosmetic.label : 'Shop item'),
+        text: cosmetic ? slotLabels[cosmetic.group] || 'Cosmetic' : 'Not equippable',
+        meta: 'Equip on your profile',
+        icon: (cosmetic && cosmetic.icon) || '✦',
+        href: '/profile',
+      };
+    });
+
+    if (!cards.length) {
+      cards.push({ heading: 'Your locker is empty', text: 'Items you buy in the shop appear here.', href: '/shop', icon: '♛' });
+    }
+    cards.push({ heading: 'Your keys', text: 'Redeem a rank key you own.', href: '/redeem', icon: '⌘' });
+    return cards;
+  }
+
+  let renderToken = 0;
+
+  function paint(view, viewName, nodes) {
+    const wrap = document.createElement('div');
+    wrap.className = `view stagger ${viewName === 'home' ? 'welcome' : ''}`;
+
+    const eyebrow = document.createElement('p');
+    eyebrow.className = 'eyebrow';
+    eyebrow.textContent = view.eyebrow;
+
+    const heading = document.createElement('h1');
+    heading.textContent = view.title;
+
+    const description = document.createElement('p');
+    description.textContent = view.description;
+
+    const grid = document.createElement('div');
+    grid.className = 'cards';
+    grid.append(...nodes);
+
+    wrap.append(eyebrow, heading, description, grid);
+    content.replaceChildren(wrap);
+  }
 
   function render(viewName) {
     const view = views[viewName];
     if (!view) return;
 
-    const cardsHtml = view.cards.map((card, i) => `
-      <article class="card" data-accent="${card.accent}" style="animation-delay: ${i * 60}ms">
-        <strong>${card.heading}</strong>
-        <small>${card.text}</small>
-      </article>
-    `).join('');
-
-    content.innerHTML = `
-      <div class="view stagger ${viewName === 'home' ? 'welcome' : ''}">
-        <p class="eyebrow">${view.eyebrow}</p>
-        <h1>${view.title}</h1>
-        <p>${view.description}</p>
-        <div class="cards">${cardsHtml}</div>
-      </div>
-    `;
+    const token = ++renderToken;
 
     document.querySelectorAll('.nav-item').forEach((item) => {
       const active = item.dataset.view === viewName;
       item.classList.toggle('active', active);
       item.setAttribute('aria-selected', String(active));
     });
+
+    if (!view.load) {
+      paint(view, viewName, view.cards.map(makeCard));
+      return;
+    }
+
+    paint(view, viewName, [note('Loading…')]);
+
+    const loader = view.load === 'shop' ? loadShopCards : loadLockerCards;
+    loader()
+      .then((cards) => {
+        if (token !== renderToken) return;
+        paint(view, viewName, cards.map(makeCard));
+      })
+      .catch(() => {
+        if (token !== renderToken) return;
+        paint(view, viewName, [
+          makeCard({
+            heading: 'Could not load the list',
+            text: 'Open the page to see the latest data.',
+            href: view.load === 'shop' ? '/shop' : '/profile',
+          }),
+        ]);
+      });
+  }
+
+  // Each tab has its own URL, so Back returns to the tab you were on instead
+  // of leaving the page. A tab change adds a history entry; Back and Forward
+  // only re-render.
+  function viewFromPath() {
+    const name = location.pathname.split('/').filter(Boolean)[1];
+    return tabViews.indexOf(name) !== -1 ? name : 'home';
+  }
+
+  function tabUrl(viewName) {
+    return viewName === 'home' ? '/mobile-ui' : `/mobile-ui/${viewName}`;
+  }
+
+  function go(viewName, replace) {
+    if (!views[viewName]) return;
+    const url = tabUrl(viewName);
+    if (location.pathname !== url) {
+      if (replace) history.replaceState({ view: viewName }, '', url);
+      else history.pushState({ view: viewName }, '', url);
+    }
+    render(viewName);
   }
 
   function updateDeviceMode() {
@@ -96,14 +248,17 @@
   }
 
   document.querySelectorAll('.nav-item').forEach((item) => {
-    item.addEventListener('click', () => render(item.dataset.view));
+    item.addEventListener('click', () => go(item.dataset.view));
   });
 
-  profileBtn.addEventListener('click', () => render('profile'));
+  profileBtn.addEventListener('click', () => go('profile'));
 
+  window.addEventListener('popstate', () => render(viewFromPath()));
   window.addEventListener('resize', updateDeviceMode, { passive: true });
   window.addEventListener('orientationchange', updateDeviceMode, { passive: true });
 
   updateDeviceMode();
-  render('home');
+  // Keep the URL you arrived on. A shared link such as /mobile-ui/shop opens
+  // on the Shop tab.
+  go(viewFromPath(), true);
 })();
