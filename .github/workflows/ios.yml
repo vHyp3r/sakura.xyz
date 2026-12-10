@@ -39,8 +39,15 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Copy the page and the config into the app
-        run: npx cap sync ios
+      # The web shell, the app config and the Capacitor package link are in the
+      # repo, so the Capacitor CLI is not part of the build. This step stops
+      # early with a clear error if a link into node_modules is missing.
+      - name: Check the app files
+        run: |
+          xcodebuild -version
+          test -d ios/App/CapApp-SPM/symlinks/capacitor-ios || { echo "The Capacitor package link is missing"; exit 1; }
+          test -f ios/App/App/public/index.html || { echo "The web shell is missing"; exit 1; }
+          test -f ios/App/App/capacitor.config.json || { echo "The app config is missing"; exit 1; }
 
       # No certificate: the build only needs to compile. Signing happens on the
       # iPad, so the output is an unsigned .app packed into a .ipa.
@@ -60,8 +67,11 @@ jobs:
 
       - name: Pack the IPA
         run: |
+          app=$(find build -name 'App.app' -type d | head -1)
+          test -n "$app" || { echo 'App.app was not built'; exit 1; }
+          echo "Packing $app"
           mkdir -p out/Payload
-          cp -R build/Build/Products/Release-iphoneos/App.app out/Payload/
+          cp -R "$app" out/Payload/App.app
           cd out
           zip -qry Sakura.ipa Payload
           ls -lh Sakura.ipa

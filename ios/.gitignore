@@ -1,16 +1,12 @@
 App/build
 App/Pods
 App/output
-App/App/public
 DerivedData
 xcuserdata
 
 # Cordova plugins for Capacitor
 capacitor-cordova-ios-plugins
 
-# Generated Config files
-App/App/capacitor.config.json
-App/App/config.xml
-
-# Links into node_modules, written again by `npx cap sync ios`
-App/CapApp-SPM/symlinks
+# The web shell, the app config and the package link are committed on purpose.
+# `npx cap sync ios` writes them, and the CI build reads them without running
+# the Capacitor CLI, which failed on a clean machine.
