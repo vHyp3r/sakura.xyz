@@ -1,0 +1,74 @@
+name: iOS app
+
+# Build an unsigned IPA for a jailbroken iPad. The app is a Capacitor shell
+# around the live mobile page, so it needs no Apple account to build. Sign and
+# install the IPA on the device with AppSync Unified or TrollStore.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - 'capacitor.config.json'
+      - 'mobile-shell/**'
+      - '.github/workflows/ios.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the unsigned IPA
+    runs-on: macos-15
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Copy the page and the config into the app
+        run: npx cap sync ios
+
+      # No certificate: the build only needs to compile. Signing happens on the
+      # iPad, so the output is an unsigned .app packed into a .ipa.
+      - name: Build the app
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Pack the IPA
+        run: |
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app out/Payload/
+          cd out
+          zip -qry Sakura.ipa Payload
+          ls -lh Sakura.ipa
+
+      - name: Upload the IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sakura-ipa
+          path: out/Sakura.ipa
+          if-no-files-found: error

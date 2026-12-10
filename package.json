@@ -29,6 +29,8 @@
   },
   "homepage": "https://github.com/vHyp3r/sakura.xyz#readme",
   "dependencies": {
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/ios": "^9.1.1",
     "adm-zip": "^0.6.1",
     "autoprefixer": "^10.5.0",
     "compression": "^1.8.2",
@@ -47,5 +49,8 @@
     "postcss": "^8.5.15",
     "sharp": "^0.35.5",
     "tailwindcss": "^2.2.19"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.1"
   }
 }
