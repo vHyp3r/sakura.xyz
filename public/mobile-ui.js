@@ -191,6 +191,9 @@
       const active = item.dataset.view === viewName;
       item.classList.toggle('active', active);
       item.setAttribute('aria-selected', String(active));
+      // Only the active tab stays in the Tab key order, as a tab list expects.
+      item.tabIndex = active ? 0 : -1;
+      if (active) content.setAttribute('aria-labelledby', item.id);
     });
 
     if (!view.load) {
@@ -249,6 +252,25 @@
 
   document.querySelectorAll('.nav-item').forEach((item) => {
     item.addEventListener('click', () => go(item.dataset.view));
+  });
+
+  // A tab list moves between tabs with the arrow keys, Home and End. The tab
+  // under the keys opens at once, and the other tabs are skipped by Tab.
+  document.querySelector('.mobile-nav').addEventListener('keydown', (event) => {
+    const tabs = [...document.querySelectorAll('.nav-item')];
+    const current = tabs.indexOf(document.activeElement);
+    if (current === -1) return;
+
+    let next = null;
+    if (event.key === 'ArrowRight') next = (current + 1) % tabs.length;
+    else if (event.key === 'ArrowLeft') next = (current - 1 + tabs.length) % tabs.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = tabs.length - 1;
+    if (next === null) return;
+
+    event.preventDefault();
+    tabs[next].focus();
+    go(tabs[next].dataset.view);
   });
 
   profileBtn.addEventListener('click', () => go('profile'));

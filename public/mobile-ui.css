@@ -603,6 +603,21 @@ body {
   }
 }
 
+/* Opened from the home screen there is no browser bar, so the page fills the
+   screen and the duplicate site bar is not needed. */
+@media (display-mode: standalone) {
+  body { padding: 0; }
+  .section-nav { display: none; }
+  .phone-shell {
+    width: 100%;
+    height: 100svh;
+    min-height: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .phone-shell::before { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
