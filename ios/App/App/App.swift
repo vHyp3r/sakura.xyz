@@ -1,20 +1,3 @@
-import SwiftUI
-import Capacitor
-
-@main
-struct CapacitorApp: App {
-    @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-
-    var body: some Scene {
-        WindowGroup {
-            CapacitorView()
-                .ignoresSafeArea()
-                .onOpenURL { url in
-                    SceneDelegateProxy.shared.handle(openURL: url)
-                }
-                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-                    SceneDelegateProxy.shared.handle(userActivity: activity)
-                }
-        }
-    }
-}
+// Empty on purpose. The app starts from AppDelegate.swift with UIKit.
+// This file must not import SwiftUI, or the build links SwiftUICore, which
+// iOS 16 does not have. The file stays so the Xcode project keeps its file list.

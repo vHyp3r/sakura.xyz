@@ -89,6 +89,12 @@ jobs:
           echo "Packing $app"
           mkdir -p out/Payload
           cp -R "$app" out/Payload/App.app
+          # SwiftUICore does not exist before iOS 18. Stop the build if the app
+          # links it, so a broken IPA cannot reach the device again.
+          otool -L out/Payload/App.app/App
+          if otool -L out/Payload/App.app/App | grep -q SwiftUICore; then
+            echo 'The app links SwiftUICore, which iOS 16 does not have'; exit 1
+          fi
           codesign --force --sign - --timestamp=none out/Payload/App.app/App
           codesign --force --sign - --timestamp=none out/Payload/App.app
           codesign --verify --strict --verbose=2 out/Payload/App.app
