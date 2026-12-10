@@ -165,13 +165,11 @@ body {
   z-index: -1;
 }
 
-.profile-button:hover,
 .profile-button:active {
   border-color: var(--border-accent);
   transform: scale(1.05);
 }
 
-.profile-button:hover::before,
 .profile-button:active::before {
   opacity: 0.4;
 }
@@ -314,7 +312,6 @@ body {
   transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.card:hover,
 .card:active {
   border-color: var(--border-accent);
   transform: translateY(-3px);
@@ -323,12 +320,10 @@ body {
     0 0 0 1px var(--border-accent);
 }
 
-.card:hover::before,
 .card:active::before {
   opacity: 1;
 }
 
-.card:hover::after,
 .card:active::after {
   transform: scaleX(1);
 }
@@ -380,7 +375,6 @@ body {
   transition: transform 0.25s ease, color 0.25s ease;
 }
 
-.card:hover .card-chevron,
 .card:active .card-chevron {
   color: var(--pink-soft);
   transform: translateX(3px);
@@ -464,15 +458,49 @@ body {
   filter: blur(12px);
 }
 
-.nav-item:hover,
 .nav-item:active {
   color: var(--text-primary);
   transform: scale(1.1);
 }
 
-.nav-item:hover span,
 .nav-item:active span {
   transform: translateY(-1px) scale(1.15);
+}
+
+/* A finger leaves the hover state on the last thing it touched, which made the
+   tab you just left look active. Hover is for a mouse with a pointer. */
+@media (hover: hover) and (pointer: fine) {
+  .profile-button:hover {
+    border-color: var(--border-accent);
+    transform: scale(1.05);
+  }
+
+  .profile-button:hover::before { opacity: 0.4; }
+
+  .card:hover {
+    border-color: var(--border-accent);
+    transform: translateY(-3px);
+    box-shadow:
+      var(--shadow-md),
+      0 0 0 1px var(--border-accent);
+  }
+
+  .card:hover::before { opacity: 1; }
+  .card:hover::after { transform: scaleX(1); }
+
+  .card:hover .card-chevron {
+    color: var(--pink-soft);
+    transform: translateX(3px);
+  }
+
+  .nav-item:hover {
+    color: var(--text-primary);
+    transform: scale(1.1);
+  }
+
+  .nav-item:hover span {
+    transform: translateY(-1px) scale(1.15);
+  }
 }
 
 .nav-item.active {
@@ -491,15 +519,17 @@ body {
   transform: translateY(-2px) scale(1.05);
 }
 
+/* On a phone the shell is the whole screen. The top site bar only showed the
+   brand there, and it repeated the brand in the phone header, so it is gone
+   and the shell takes the space it used. */
 @media (max-width: 430px) {
-  body { padding: 0 0 8px; }
-  .section-nav { justify-content: center; }
-  .section-nav .links { display: none; }
+  body { padding: 0; gap: 0; }
+  .section-nav { display: none; }
   .phone-shell {
     width: 100%;
-    height: calc(100svh - 88px);
+    height: 100svh;
     min-height: 0;
-    border-radius: 0 0 48px 48px;
+    border-radius: 0;
     box-shadow: none;
   }
   .phone-shell::before { display: none; }
@@ -509,7 +539,8 @@ body {
     bottom: 0;
     border-radius: 48px 48px 0 0;
     gap: 8px;
-    padding: 12px 16px;
+    /* Keep the tabs above the home bar on an iPhone. */
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
   }
   .nav-item {
     width: 50px;
@@ -518,9 +549,17 @@ body {
   }
 }
 
+/* A wider window is not a phone that fills the screen. Keep the frame here,
+   with a small margin, so the shell does not look like a cut-off column. */
 @media (max-width: 767px) and (min-width: 431px) {
-  .section-nav { justify-content: center; }
-  .section-nav .links { display: none; }
+  body { padding: 16px; gap: 0; }
+  .section-nav { display: none; }
+  .phone-shell {
+    height: min(calc(100svh - 32px), 844px);
+    /* A short window must still show the tabs without a page scroll. */
+    min-height: 0;
+    border-radius: 40px;
+  }
 }
 
 @media (orientation: landscape) and (min-width: 700px) {
