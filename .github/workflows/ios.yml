@@ -1,8 +1,9 @@
 name: iOS app
 
-# Build an unsigned IPA for a jailbroken iPad. The app is a Capacitor shell
-# around the live mobile page, so it needs no Apple account to build. Sign and
-# install the IPA on the device with AppSync Unified or TrollStore.
+# Build an ad-hoc signed IPA for a jailbroken iPad. The app is a Capacitor
+# shell around the live mobile page, so it needs no Apple account to build.
+# iOS refuses a binary with no signature at all, so the build signs the app with
+# an empty identity. Install the IPA with AppSync Unified or TrollStore.
 on:
   workflow_dispatch:
   push:
@@ -22,7 +23,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build the unsigned IPA
+    name: Build the signed IPA
     runs-on: macos-15
     timeout-minutes: 30
 
@@ -62,8 +63,7 @@ jobs:
           ls -l ios/App/CapApp-SPM/symlinks
           xcodebuild -version
 
-      # No certificate: the build only needs to compile. Signing happens on the
-      # iPad, so the output is an unsigned .app packed into a .ipa.
+      # No certificate: the build only needs to compile.
       - name: Build the app
         run: |
           xcodebuild \
@@ -78,13 +78,21 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             build
 
-      - name: Pack the IPA
+      # iOS kills an app whose binary has no code signature, even on a
+      # jailbroken iPad. An ad-hoc signature (identity "-") needs no
+      # certificate and makes the kernel accept the binary.
+      - name: Sign and pack the IPA
         run: |
+          set -euo pipefail
           app=$(find build -name 'App.app' -type d | head -1)
           test -n "$app" || { echo 'App.app was not built'; exit 1; }
           echo "Packing $app"
           mkdir -p out/Payload
           cp -R "$app" out/Payload/App.app
+          codesign --force --sign - --timestamp=none out/Payload/App.app/App
+          codesign --force --sign - --timestamp=none out/Payload/App.app
+          codesign --verify --strict --verbose=2 out/Payload/App.app
+          codesign -dv --verbose=2 out/Payload/App.app
           cd out
           zip -qry Sakura.ipa Payload
           ls -lh Sakura.ipa
