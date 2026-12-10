@@ -567,43 +567,21 @@ body {
   }
 }
 
-/* A wide window shows the phone at its full size. */
+/* A wide window shows the phone at its full size. The frame shrinks when the
+   window is too short for it and the site bar, so the tabs stay on screen. */
 @media (min-width: 700px) {
-  .phone-shell { width: min(100%, 844px); }
-}
-
-@media (orientation: landscape) and (min-width: 700px) {
+  body { max-height: 100svh; overflow: hidden; }
   .phone-shell {
-    height: min(100svh, 390px);
+    width: min(100%, 844px);
+    height: min(100svh, 844px);
     min-height: 0;
-    border-radius: 42px;
-  }
-  .mobile-header {
-    padding-top: calc(14px + env(safe-area-inset-top));
-  }
-  .mobile-content {
-    padding-top: 22px;
-    padding-left: clamp(32px, 8vw, 90px);
-    padding-right: clamp(32px, 8vw, 90px);
-    padding-bottom: 140px;
-  }
-  .welcome { margin-top: 0; }
-  .mobile-nav {
-    right: clamp(28px, 6vw, 72px);
-    left: clamp(28px, 6vw, 72px);
-    bottom: calc(14px + env(safe-area-inset-bottom));
-    gap: 10px;
-    padding: 12px 16px;
-  }
-  .nav-item {
-    width: 50px;
-    height: 58px;
+    flex: 0 1 auto;
   }
 }
 
 /* A phone in landscape is too short for the site bar and the frame, so it
-   fills the screen the same way it does in portrait. It comes last so it
-   wins over the landscape block above. */
+   fills the screen the same way it does in portrait. A tablet in landscape is
+   tall enough to keep the frame, which looks the same as in portrait. */
 @media (orientation: landscape) and (max-height: 500px) {
   body { padding: 0; }
   .section-nav { display: none; }
