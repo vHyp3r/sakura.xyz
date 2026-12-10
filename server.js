@@ -136,6 +136,17 @@ app.get('/mobile-ui/:view', (req, res, next) => {
   if (!MOBILE_UI_VIEWS.includes(req.params.view)) return next();
   return res.sendFile(path.join(__dirname, 'html', 'mobile-ui.html'));
 });
+// The iPad app opens its local start page first, then checks this route before
+// it loads the gallery. Render answers with its own waiting page while the
+// server wakes up, so the check must come from this process: JSON, status 200.
+// The start page runs on capacitor://localhost, so the answer must allow that
+// origin. The global rate limit skips successful requests.
+app.get('/healthz', (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.set('Cache-Control', 'no-store');
+  res.status(200).json({ ok: true, app: 'sakura' });
+});
 app.get('/redeem', (req, res) => res.sendFile(path.join(__dirname, 'html', 'redeem.html')));
 app.get('/donate', (req, res) => res.sendFile(path.join(__dirname, 'html', 'donate.html')));
 

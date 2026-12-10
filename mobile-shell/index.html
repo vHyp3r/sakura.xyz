@@ -3,27 +3,130 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b10">
   <title>Sakura</title>
   <style>
     :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100svh;
-      display: grid;
-      place-items: center;
-      gap: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 32px 24px calc(32px + env(safe-area-inset-bottom));
       background: #0b0b10;
       color: #f9fafb;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       text-align: center;
     }
-    p { color: #9ca3af; margin: 0; }
-    a { color: #f472b6; }
+    h1 { margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -0.02em; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #f472b6; animation: pulse 1.4s ease-in-out infinite; }
+    #status { margin: 0; max-width: 22rem; color: #9ca3af; font-size: 15px; line-height: 1.5; }
+    button {
+      margin-top: 8px;
+      padding: 12px 22px;
+      min-height: 44px;
+      border: 1px solid #f472b6;
+      border-radius: 999px;
+      background: transparent;
+      color: #f9fafb;
+      font: inherit;
+      font-size: 16px;
+    }
+    button:active { background: #f472b6; color: #0b0b10; }
+    button[hidden] { display: none; }
+    @keyframes pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
   </style>
 </head>
 <body>
-  <h1>Sakura</h1>
-  <p>The app needs a connection the first time.</p>
-  <p><a href="https://sakura-xyz.onrender.com/mobile-ui">Open sakura.xyz</a></p>
+  <h1>Sakura <span class="dot" aria-hidden="true"></span></h1>
+  <p id="status" role="status">Connecting to sakura.xyz. This can take a minute.</p>
+  <button id="retry" type="button" hidden>Try again</button>
+  <script>
+    // The app starts on this local page, not on the live site. The server sleeps
+    // when nobody uses it, and a cold start shows a blank screen if the app goes
+    // straight to the site. So the page asks /healthz until the server answers,
+    // then opens the gallery.
+    (function () {
+      var SITE = 'https://sakura-xyz.onrender.com';
+      var PAGE = SITE + '/mobile-ui?app=1';
+      var CHECK = SITE + '/healthz';
+      var WAIT_MS = 120000; // A sleeping server can take about one minute.
+      var CHECK_MS = 2500;
+      var CHECK_TIMEOUT_MS = 8000;
+
+      var statusEl = document.getElementById('status');
+      var retryEl = document.getElementById('retry');
+      var startedAt = 0;
+      var busy = false;
+      var done = false;
+      var timer = 0;
+
+      function say(text) {
+        statusEl.textContent = text;
+      }
+
+      function openGallery() {
+        if (done) { return; }
+        done = true;
+        say('Opening the gallery.');
+        window.location.replace(PAGE);
+      }
+
+      function wait() {
+        clearTimeout(timer);
+        if (done) { return; }
+        retryEl.hidden = false;
+        if (Date.now() - startedAt >= WAIT_MS) {
+          say('The gallery does not answer yet. Check the connection, then try again.');
+          return;
+        }
+        timer = setTimeout(probe, CHECK_MS);
+      }
+
+      function probe() {
+        clearTimeout(timer);
+        if (busy || done) { return; }
+        busy = true;
+
+        var stop = new AbortController();
+        var cutoff = setTimeout(function () { stop.abort(); }, CHECK_TIMEOUT_MS);
+
+        fetch(CHECK, { cache: 'no-store', signal: stop.signal })
+          .then(function (res) {
+            if (!res.ok) { throw new Error('Server answered ' + res.status); }
+            return res.json();
+          })
+          .then(function (body) {
+            clearTimeout(cutoff);
+            busy = false;
+            if (body && body.ok === true) {
+              openGallery();
+              return;
+            }
+            wait();
+          })
+          .catch(function () {
+            clearTimeout(cutoff);
+            busy = false;
+            wait();
+          });
+      }
+
+      retryEl.addEventListener('click', function () {
+        startedAt = Date.now();
+        say('Connecting to sakura.xyz. This can take a minute.');
+        retryEl.hidden = true;
+        probe();
+      });
+
+      startedAt = Date.now();
+      probe();
+    })();
+  </script>
 </body>
 </html>
