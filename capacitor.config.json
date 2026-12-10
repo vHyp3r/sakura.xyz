@@ -3,7 +3,7 @@
   "appName": "Sakura",
   "webDir": "mobile-shell",
   "server": {
-    "url": "https://sakura-xyz.onrender.com/mobile-ui",
+    "url": "https://sakura-xyz.onrender.com/mobile-ui?app=1",
     "cleartext": false
   },
   "ios": {

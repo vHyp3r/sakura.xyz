@@ -16,7 +16,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/mobile-ui.css?v=20261210f">
+  <link rel="stylesheet" href="/mobile-ui.css?v=20261210g">
+  <!-- The iOS app loads this page with ?app=1. There is no browser chrome in
+       the app, so the page fills the screen and drops the site bar. -->
+  <script>if (location.search.indexOf('app=1') !== -1) document.documentElement.dataset.shell = 'app';</script>
 <style>[hidden]{display:none!important}</style>
 </head>
 <body>
