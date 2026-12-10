@@ -7,6 +7,9 @@ xcuserdata
 # Cordova plugins for Capacitor
 capacitor-cordova-ios-plugins
 
-# The web shell, the app config and the package link are committed on purpose.
-# `npx cap sync ios` writes them, and the CI build reads them without running
-# the Capacitor CLI, which failed on a clean machine.
+# Written by the iOS workflow from mobile-shell and capacitor.config.json,
+# so they are never committed.
+App/App/public
+App/App/capacitor.config.json
+App/App/config.xml
+App/CapApp-SPM/symlinks

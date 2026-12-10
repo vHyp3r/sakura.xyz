@@ -39,15 +39,28 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
-      # The web shell, the app config and the Capacitor package link are in the
-      # repo, so the Capacitor CLI is not part of the build. This step stops
-      # early with a clear error if a link into node_modules is missing.
-      - name: Check the app files
+      # Build the three generated files from the repo ones, so they cannot
+      # drift from mobile-shell and capacitor.config.json. `npx cap sync` would
+      # write them too, but it failed on a clean runner, and this is plain copy
+      # and link work.
+      - name: Copy the shell and the config into the app
         run: |
+          set -euo pipefail
+          rm -rf ios/App/App/public
+          mkdir -p ios/App/App/public
+          cp -R mobile-shell/. ios/App/App/public/
+          cp capacitor.config.json ios/App/App/capacitor.config.json
+          printf '%s\n' \
+            "<?xml version='1.0' encoding='utf-8'?>" \
+            '<widget version="1.0.0" xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0">' \
+            '  <access origin="*" />' \
+            '</widget>' > ios/App/App/config.xml
+          mkdir -p ios/App/CapApp-SPM/symlinks
+          ln -sfn ../../../../node_modules/@capacitor/ios ios/App/CapApp-SPM/symlinks/capacitor-ios
+          test -f ios/App/App/public/index.html
+          test -d ios/App/CapApp-SPM/symlinks/capacitor-ios
+          ls -l ios/App/CapApp-SPM/symlinks
           xcodebuild -version
-          test -d ios/App/CapApp-SPM/symlinks/capacitor-ios || { echo "The Capacitor package link is missing"; exit 1; }
-          test -f ios/App/App/public/index.html || { echo "The web shell is missing"; exit 1; }
-          test -f ios/App/App/capacitor.config.json || { echo "The app config is missing"; exit 1; }
 
       # No certificate: the build only needs to compile. Signing happens on the
       # iPad, so the output is an unsigned .app packed into a .ipa.
