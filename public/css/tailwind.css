@@ -1105,6 +1105,40 @@ h1, h2, h3, h4, .brand-wordmark {
   color: #f9a8d4;
 }
 
+/* Rating stars: one round button per star, big enough for a thumb. */
+
+.star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.04);
+  color: #4b5563;
+  font-size: 1.05rem;
+  line-height: 1;
+  transition: color 150ms, border-color 150ms, background-color 150ms;
+}
+
+.star:hover {
+  border-color: rgba(251, 191, 36, 0.6);
+  color: #fbbf24;
+}
+
+.star.on {
+  border-color: rgba(251, 191, 36, 0.45);
+  background-color: rgba(251, 191, 36, 0.12);
+  color: #fbbf24;
+}
+
+.star:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 2px;
+}
+
 .pack-comment {
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 1rem;

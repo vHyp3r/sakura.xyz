@@ -47,6 +47,10 @@ async function getAccountCollection() {
       collection.createIndex({ username: 1 }, { unique: true }),
       collection.createIndex({ email: 1 }, { unique: true }),
       collection.createIndex({ discoverable: 1, username: 1 }),
+      // A pack page counts its favorites with countDocuments({ savedPacks: id }).
+      // Without this index every pack view would read the whole account
+      // collection to find the accounts that saved the pack.
+      collection.createIndex({ savedPacks: 1 }),
     ]).catch((error) => {
       // Do not cache a rejection forever: allow the next request to retry.
       indexesReady = null;

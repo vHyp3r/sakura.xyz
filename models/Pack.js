@@ -29,6 +29,17 @@ const packSchema = new mongoose.Schema(
     views: { type: Number, default: 0 },
     likedBy: { type: [String], default: [] },
     superReactedBy: { type: [String], default: [] },
+    // One rating per account, 1 to 5. The average and the count are worked out
+    // from this list each time they are shown, so no stored number can drift
+    // away from the votes.
+    ratings: {
+      type: [{
+        accountId: String,
+        value: Number,
+        createdAt: { type: Date, default: Date.now },
+      }],
+      default: [],
+    },
     comments: {
       type: [{
         accountId: String,
@@ -72,6 +83,10 @@ packSchema.index({ status: 1, downloads: -1, createdAt: -1 });
 packSchema.index({ status: 1, reviewedAt: -1 });
 // Upload allowance and the profile's "my packs" list.
 packSchema.index({ uploaderId: 1, createdAt: -1 });
+// The account summary looks for a pack with "uploaderId = me OR uploader = my
+// name". The first branch uses the index above; without this one the second
+// branch read every pack on each profile view.
+packSchema.index({ uploader: 1, createdAt: -1 });
 // The profile's authored-comments lookup reaches into the array field.
 packSchema.index({ 'comments.accountId': 1 });
 

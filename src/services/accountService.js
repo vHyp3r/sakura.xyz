@@ -217,6 +217,14 @@ async function toggleAccountPack(id, field, packId) {
   return { active: !included, values: next };
 }
 
+// A favorite is a saved pack, so the count is the number of accounts that hold
+// this pack in their list. No copy of the number is stored on the pack.
+async function countPackFavorites(packId) {
+  const value = String(packId || '');
+  if (!value) return 0;
+  return (await getAccountCollection()).countDocuments({ savedPacks: value });
+}
+
 async function searchAccounts(query, limit = 20) {
   const normalizedQuery = String(query || '').trim().toLowerCase();
   if (normalizedQuery.length < 2) return [];
@@ -261,4 +269,4 @@ async function getPublicProfile(username) {
   };
 }
 
-module.exports = { AVATAR_COSMETICS, authenticateAccount, claimRankUpgrade, getAccountById, getPublicProfile, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank };
+module.exports = { AVATAR_COSMETICS, authenticateAccount, claimRankUpgrade, countPackFavorites, getAccountById, getPublicProfile, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank };

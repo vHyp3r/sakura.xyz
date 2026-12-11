@@ -23,7 +23,7 @@
   <meta name="twitter:title" content="<%= share.title %>">
   <meta name="twitter:description" content="<%= share.description %>">
   <meta name="twitter:image" content="<%= share.image %>">
-  <link rel="stylesheet" href="/css/tailwind.css?v=20261211">
+  <link rel="stylesheet" href="/css/tailwind.css?v=20261212">
 </head>
 <body class="pb-20">
   <%- include('../partials/nav', { active: 'packs' }) %>
@@ -96,6 +96,28 @@
           <span><%= (pack.downloads || 0).toLocaleString() %> downloads</span>
           <span><span id="packViews"><%= (pack.views || 0).toLocaleString() %></span> views</span>
           <span><span id="packLikes"><%= (pack.likedBy || []).length %></span> likes</span>
+          <span id="favoriteCountText"><%= favoriteCount %> favorite<%= favoriteCount === 1 ? '' : 's' %></span>
+        </div>
+
+        <%# Stars. The filled ones show this viewer's rating when there is one,
+            else they round the average, so the page still reads without a script. %>
+        <% const filledStars = rating.value || Math.round(rating.average); %>
+        <div class="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4">
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="flex items-center gap-1" role="group" aria-label="Rate this pack">
+              <% for (let star = 1; star <= 5; star += 1) { %>
+                <button type="button" class="star<%= star <= filledStars ? ' on' : '' %>" data-rating-value="<%= star %>"
+                  aria-pressed="<%= star <= filledStars %>" aria-label="<%= star %> star<%= star === 1 ? '' : 's' %>">★</button>
+              <% } %>
+            </div>
+            <p class="text-sm text-gray-400">
+              <strong class="text-white" id="ratingAverage"><%= rating.count ? rating.average.toFixed(1) : 'No ratings yet' %></strong>
+              <span class="text-gray-500" id="ratingCount"><%= rating.count ? (rating.count === 1 ? '1 rating' : rating.count + ' ratings') : '' %></span>
+            </p>
+          </div>
+          <p class="mt-2 text-xs text-gray-500">
+            <% if (signedIn) { %>Tap a star to rate this pack. You can change your rating later.<% } else { %><a class="text-pink-300 hover:text-pink-200" href="/login">Sign in</a> to rate this pack.<% } %>
+          </p>
         </div>
 
         <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -104,7 +126,7 @@
           <% } else { %>
             <span class="flex min-w-0 items-center justify-center rounded-full border border-white/10 bg-white/5 px-4 py-3 text-sm text-gray-400 sm:flex-1">Download file unavailable</span>
           <% } %>
-          <button class="btn-secondary whitespace-nowrap rounded-full py-3" id="savePackButton" type="button">♡ Add to library</button>
+          <button class="btn-secondary whitespace-nowrap rounded-full py-3" id="savePackButton" type="button" aria-pressed="<%= favorited %>"><%= favorited ? '♥ Favorited' : '♡ Favorite' %></button>
           <button class="btn-secondary whitespace-nowrap rounded-full py-3" id="sharePackButton" type="button">Share</button>
         </div>
 
@@ -199,7 +221,7 @@
   <script src="/js/csrf-fetch.js"></script>
   <script>window.packId = '<%= pack._id %>';</script>
   <script>window.packJavaAvailable = <%= Boolean(pack.javaFileStorageId) %>; window.packIsOwner = <%= Boolean(isOwner) %>; window.packBedrockVersion = <%- JSON.stringify(pack.bedrockVersion || '') %>; window.packJavaVersion = <%- JSON.stringify(pack.javaVersion || '') %>;</script>
-  <script src="/js/pack-detail.js?v=20261211"></script>
+  <script src="/js/pack-detail.js?v=20261212"></script>
   <script>
     // Gallery: one thumbnail per image. More images add more buttons.
     const galleryButtons = document.querySelectorAll('[data-gallery-src]');

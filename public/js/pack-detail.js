@@ -12,6 +12,10 @@
   const commentCount = document.querySelector('#commentCount');
   const commentForm = document.querySelector('#commentForm');
   const commentBody = document.querySelector('#commentBody');
+  const starButtons = document.querySelectorAll('[data-rating-value]');
+  const ratingAverage = document.querySelector('#ratingAverage');
+  const ratingCount = document.querySelector('#ratingCount');
+  const favoriteCountText = document.querySelector('#favoriteCountText');
   const editionButtons = document.querySelectorAll('[data-edition]');
   const versionSelect = document.querySelector('#versionSelect');
   const packEditForm = document.querySelector('#packEditForm');
@@ -37,6 +41,31 @@
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || 'Unable to complete that action.');
     return result;
+  };
+
+  const paintStars = (value) => {
+    starButtons.forEach((button) => {
+      const on = Number(button.dataset.ratingValue) <= Number(value || 0);
+      button.classList.toggle('on', on);
+      button.setAttribute('aria-pressed', String(on));
+    });
+  };
+
+  const paintRating = (rating) => {
+    if (!rating) return;
+    const count = Number(rating.count) || 0;
+    paintStars(Number(rating.value) || Math.round(Number(rating.average) || 0));
+    if (ratingAverage) ratingAverage.textContent = count ? Number(rating.average).toFixed(1) : 'No ratings yet';
+    if (ratingCount) ratingCount.textContent = count === 1 ? '1 rating' : count ? `${count} ratings` : '';
+  };
+
+  const paintFavorite = (saved, count) => {
+    saveButton.textContent = saved ? '♥ Favorited' : '♡ Favorite';
+    saveButton.setAttribute('aria-pressed', String(Boolean(saved)));
+    if (favoriteCountText && count !== undefined && count !== null) {
+      const total = Number(count) || 0;
+      favoriteCountText.textContent = `${total} favorite${total === 1 ? '' : 's'}`;
+    }
   };
 
   const loadAccount = async () => {
@@ -70,7 +99,7 @@
   const requireAction = async (action) => {
     try {
       const result = await action();
-      if (result.saved !== undefined) saveButton.textContent = result.saved ? '✓ In library' : '♡ Add to library';
+      if (result.saved !== undefined) paintFavorite(result.saved, result.favorites);
       if (result.liked !== undefined) {
         likeButton.textContent = result.liked ? '♥' : '♡';
         document.querySelector('#packLikes').textContent = result.likes;
@@ -84,6 +113,22 @@
   };
 
   saveButton.onclick = () => requireAction(() => request(`/api/packs/${packId}/library`, { method: 'POST' }));
+  starButtons.forEach((button) => {
+    button.addEventListener('click', async () => {
+      const value = Number(button.dataset.ratingValue);
+      if (!value) return;
+      try {
+        const result = await request(`/api/packs/${packId}/rating`, {
+          method: 'POST',
+          body: JSON.stringify({ value }),
+        });
+        paintRating(result);
+        setStatus(`You rated this pack ${value} star${value === 1 ? '' : 's'}.`);
+      } catch (error) {
+        setStatus(error.message);
+      }
+    });
+  });
   likeButton.onclick = () => requireAction(() => request(`/api/packs/${packId}/like`, { method: 'POST' }));
   superReactButton.onclick = () => requireAction(() => request(`/api/packs/${packId}/super-react`, { method: 'POST' }));
   authorButton.onclick = () => {
@@ -145,7 +190,9 @@
 
   loadAccount().then((account) => {
     if (!account) return;
-    saveButton.textContent = account.savedPacks?.includes(packId) ? '✓ In library' : '♡ Add to library';
+    // The stars already show this account's rating from the server render; only
+    // the favorite state needs a refresh here, for a page served from cache.
+    paintFavorite(account.savedPacks?.includes(packId));
     likeButton.textContent = account.likedPacks?.includes(packId) ? '♥' : '♡';
   }).catch(() => {});
 })();

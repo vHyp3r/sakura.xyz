@@ -11,10 +11,11 @@ const {
     thumbnailFallback,
     incrementDownloads,
     isPackApproved,
+    summarizeRatings,
 } = require('../src/services/packService');
 const { getAccountSession } = require('../src/services/accountAuth');
 const { getAdminSession } = require('../src/services/adminAuth');
-const { getAccountById } = require('../src/services/accountService');
+const { countPackFavorites, getAccountById } = require('../src/services/accountService');
 const { PAGE_SIZE, buildPagination, readPage } = require('../src/lib/pagination');
 const router = express.Router();
 
@@ -95,11 +96,25 @@ router.get('/:id', async (req, res, next) => {
     const isOwner = Boolean(session && pack.uploaderId && session.accountId === String(pack.uploaderId));
     const storedFile = await getPackFileStream(pack.fileStorageId);
 
+    // Stars and the favorite button show their real state before any script
+    // runs: the average and count come from the pack, the viewer's rating and
+    // favorite state from their account. A slow or broken account database
+    // must not hide the pack, so its part falls back to "no account".
+    const viewer = session ? await getAccountById(session.accountId).catch(() => null) : null;
+    const rating = summarizeRatings(pack, session && session.accountId);
+    const favorited = Boolean(viewer && Array.isArray(viewer.savedPacks)
+        && viewer.savedPacks.map(String).includes(String(pack._id)));
+    const favoriteCount = await countPackFavorites(pack._id).catch(() => 0);
+
     res.render('packs/detail', {
         title: pack.name,
         pack,
         owner,
         isOwner,
+        rating,
+        favorited,
+        favoriteCount,
+        signedIn: Boolean(session),
         share: buildShareMeta(pack, res.locals.siteUrl),
         noindex: !isPackApproved(pack),
         fileAvailable: Boolean((filePath && fs.existsSync(filePath)) || storedFile),

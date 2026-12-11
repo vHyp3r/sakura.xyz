@@ -198,10 +198,17 @@ async function getPopularPacks({ limit = PAGE_SIZE, skip = 0 } = {}) {
     .lean();
 }
 
-// Random discovery used to load every pack just to pick one. $sample lets
-// MongoDB choose a single document instead.
+// Random discovery used to load every pack just to pick one. $sample only
+// picks from the whole collection when it runs first, and it cannot look inside
+// a filter, so it still read every public pack on each visit. A count, then a
+// skip to a random offset, reads one row and walks the index only.
 async function getRandomPack() {
-  const [pack] = await Pack.aggregate([{ $match: PUBLIC_PACK_FILTER }, { $sample: { size: 1 } }]);
+  const total = await countPacks();
+  if (!total) return null;
+  const [pack] = await Pack.find(PUBLIC_PACK_FILTER)
+    .skip(Math.floor(Math.random() * total))
+    .limit(1)
+    .lean();
   return pack || null;
 }
 
@@ -250,6 +257,14 @@ async function searchPacks(query, options = {}) {
     .skip(skip)
     .limit(limit)
     .lean();
+}
+
+// Same query as searchPacks, so the page count matches the rows it lists. The
+// text index answers it; a regular expression over six fields could not use an
+// index and read every pack on each search.
+async function countSearchResults(query) {
+  if (!query || !String(query).trim()) return 0;
+  return Pack.countDocuments({ ...PUBLIC_PACK_FILTER, $text: { $search: String(query).trim() } });
 }
 
 async function getSearchSuggestions(query, limit = 18) {
@@ -326,6 +341,54 @@ async function togglePackList(id, field, accountId) {
   return { active: !included, count: updated[field].length };
 }
 
+const RATING_MIN = 1;
+const RATING_MAX = 5;
+
+// The list is the only record of a rating, so a bad value that slipped into the
+// database is ignored here instead of skewing the average.
+function readRatings(pack) {
+  if (!pack || !Array.isArray(pack.ratings)) return [];
+  return pack.ratings.filter((rating) => {
+    const value = Number(rating && rating.value);
+    return Number.isFinite(value) && value >= RATING_MIN && value <= RATING_MAX;
+  });
+}
+
+// What the detail page needs for the stars: the average to one decimal, how
+// many people voted, and the value this viewer gave (0 when they have not).
+function summarizeRatings(pack, accountId) {
+  const ratings = readRatings(pack);
+  const count = ratings.length;
+  const sum = ratings.reduce((total, rating) => total + Number(rating.value), 0);
+  const mine = accountId
+    ? ratings.find((rating) => String(rating.accountId) === String(accountId))
+    : null;
+  return {
+    average: count ? Math.round((sum / count) * 10) / 10 : 0,
+    count,
+    value: mine ? Number(mine.value) : 0,
+  };
+}
+
+// An account keeps one rating per pack: the old value leaves before the new one
+// arrives, so a second vote changes the score instead of adding a vote.
+async function setPackRating(id, accountId, value) {
+  if (!mongoose.isValidObjectId(id) || !accountId) return null;
+  const rating = Math.round(Number(value));
+  if (!Number.isFinite(rating) || rating < RATING_MIN || rating > RATING_MAX) {
+    throw new Error('Choose a rating from 1 to 5 stars.');
+  }
+
+  await Pack.updateOne({ _id: id }, { $pull: { ratings: { accountId: String(accountId) } } });
+  const pack = await Pack.findByIdAndUpdate(
+    id,
+    { $push: { ratings: { accountId: String(accountId), value: rating, createdAt: new Date() } } },
+    { new: true, projection: { ratings: 1 } }
+  ).lean();
+  if (!pack) return null;
+  return summarizeRatings(pack, accountId);
+}
+
 async function addPackComment(id, accountId, username, body) {
   if (!mongoose.isValidObjectId(id)) return null;
   const text = String(body || '').trim();
@@ -370,8 +433,11 @@ module.exports = {
   incrementViews,
   recordPackView,
   togglePackList,
+  summarizeRatings,
+  setPackRating,
   addPackComment,
   normalizeTags,
   searchPacks,
+  countSearchResults,
   getSearchSuggestions,
 };
