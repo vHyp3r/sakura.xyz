@@ -333,6 +333,38 @@ async function listBalances(limit = 50) {
   return records;
 }
 
+// Runs the whole rank purchase money flow around a caller-supplied `apply`
+// step. The caller does the account/key work in `apply` and returns a truthy
+// value on success; returning falsy or throwing triggers a refund. Returns
+// { ok, reason?, balance?, applied? }.
+async function runRankPurchase({ username, rank, price, apply }) {
+  const normalizedUsername = normalizeUsername(username);
+  if (!normalizedUsername || !rank || !Number.isInteger(Number(price)) || Number(price) < 1) {
+    throw new Error('A valid rank and coin amount are required.');
+  }
+  const numericPrice = Number(price);
+
+  const reservation = await reserveRankPurchase(normalizedUsername, rank, numericPrice);
+  if (!reservation.ok) {
+    return { ok: false, reason: reservation.reason, balance: reservation.balance };
+  }
+
+  let applied;
+  try {
+    applied = await apply();
+  } catch (error) {
+    await refundPendingRankPurchase(normalizedUsername).catch(() => {});
+    throw error;
+  }
+  if (!applied) {
+    await refundPendingRankPurchase(normalizedUsername).catch(() => {});
+    return { ok: false, reason: 'conflict', balance: reservation.balance };
+  }
+
+  await clearPendingRankPurchase(normalizedUsername).catch(() => {});
+  return { ok: true, balance: reservation.balance, applied };
+}
+
 module.exports = {
   DAILY_CLAIM_AMOUNT,
   DEFAULT_BALANCE,
@@ -346,6 +378,7 @@ module.exports = {
   listBalances,
   refundPendingRankPurchase,
   reserveRankPurchase,
+  runRankPurchase,
   setBalance,
   spendCoins,
 };
