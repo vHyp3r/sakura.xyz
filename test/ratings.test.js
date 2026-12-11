@@ -43,7 +43,7 @@ const { getDataStoreStatus } = require('../src/services/dataStore');
 const { getAccountConnection } = require('../src/services/accountStore');
 const { countPackFavorites, registerAccount } = require('../src/services/accountService');
 const { setAccountSession } = require('../src/services/accountAuth');
-const { getPackById, summarizeRatings } = require('../src/services/packService');
+const { getPackById, summarizeRatings, rebuildPackRatings } = require('../src/services/packService');
 const Pack = require('../models/Pack');
 const router = require('../routes/api');
 
@@ -194,7 +194,7 @@ test('a value outside 1 to 5 is refused and changes nothing', async () => {
 
   await rate(account, pack._id, 4);
 
-  for (const value of [6, 0, 'x']) {
+  for (const value of [6, -1, 'x']) {
     const { res, failure } = await rate(account, pack._id, value);
     assert.equal(failure, null, `"${value}" must be answered, not thrown`);
     assert.equal(res.statusCode, 400, `"${value}" must be refused`);
@@ -204,6 +204,63 @@ test('a value outside 1 to 5 is refused and changes nothing', async () => {
   const stored = summarizeRatings(await getPackById(String(pack._id)), account._id);
   assert.equal(stored.average, 4, 'a refused value must not touch the average');
   assert.equal(stored.count, 1);
+});
+
+test('a rating writes the summary numbers with the vote', async () => {
+  const pack = await createPack('Summary numbers');
+  const first = await createAccount();
+  const second = await createAccount();
+
+  await rate(first, pack._id, 5);
+  await rate(second, pack._id, 4);
+
+  const stored = await Pack.findById(pack._id).lean();
+  assert.equal(stored.ratingSum, 9);
+  assert.equal(stored.ratingCount, 2);
+  assert.equal(stored.ratingAverage, 4.5);
+});
+
+test('a vote of zero takes the rating back', async () => {
+  const pack = await createPack('Remove vote');
+  const account = await createAccount();
+
+  await rate(account, pack._id, 4);
+  const removed = await rate(account, pack._id, 0);
+
+  assert.equal(removed.failure, null);
+  assert.deepEqual(removed.res.body, { average: 0, count: 0, value: 0 });
+  assert.equal((await storedRatings(pack._id)).length, 0);
+
+  const stored = await Pack.findById(pack._id).lean();
+  assert.equal(stored.ratingCount, 0);
+  assert.equal(stored.ratingAverage, 0);
+  assert.equal(stored.ratingSum, 0);
+});
+
+test('the repair keeps the newest row of one account and rebuilds the summary', async () => {
+  const account = await createAccount();
+  const pack = await Pack.create({
+    name: 'Two rows',
+    file: 'gridfs:test',
+    ratings: [
+      { accountId: String(account._id), value: 5, createdAt: new Date('2026-12-01') },
+      { accountId: String(account._id), value: 3, createdAt: new Date('2026-12-02') },
+    ],
+    ratingSum: 8,
+    ratingCount: 2,
+    ratingAverage: 4,
+  });
+
+  const report = await rebuildPackRatings({ apply: true });
+
+  assert.ok(report.duplicates >= 1, 'the second row must be reported');
+
+  const stored = await Pack.findById(pack._id).lean();
+  assert.equal(stored.ratings.length, 1, 'one account must keep one row');
+  assert.equal(stored.ratings[0].value, 3, 'the newest row must win');
+  assert.equal(stored.ratingSum, 3);
+  assert.equal(stored.ratingCount, 1);
+  assert.equal(stored.ratingAverage, 3);
 });
 
 test('a rating needs a signed-in account', async () => {
