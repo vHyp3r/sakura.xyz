@@ -131,10 +131,56 @@ app.get('/banner-maker', (req, res) => res.sendFile(path.join(__dirname, 'html',
 // be shared. The page reads the tab from the path. Only the real tabs answer;
 // any other path goes to the normal 404 page instead of a copy of this page.
 const MOBILE_UI_VIEWS = ['home', 'discover', 'create', 'shop', 'profile'];
-app.get('/mobile-ui', (req, res) => res.sendFile(path.join(__dirname, 'html', 'mobile-ui.html')));
+
+// The mobile page opens on a list of the newest packs, so it needs their
+// images, names and tags. If the library cannot be read, the page still opens:
+// the tabs, the shop and the profile work without that list. The app starts on
+// this page, so the list never holds it up for long: after a few seconds the
+// page goes out with the tabs alone.
+const MOBILE_PACKS_WAIT_MS = 3000;
+
+function renderMobileUi(req, res, next) {
+  const { getPacks, thumbnailUrl } = require('./src/services/packService');
+  let timer = null;
+  const wait = new Promise((resolve) => {
+    timer = setTimeout(() => resolve([]), MOBILE_PACKS_WAIT_MS);
+  });
+  const list = getPacks({ limit: 4 }).catch(() => []);
+
+  return Promise.race([list, wait])
+    .then((packs) => {
+      clearTimeout(timer);
+      const recentPacks = packs.map((pack) => ({
+        id: String(pack._id),
+        name: pack.name,
+        uploader: pack.uploader,
+        resolution: pack.resolution,
+        image: thumbnailUrl(pack),
+      }));
+      const tags = [];
+      packs.forEach((pack) => (pack.tags || []).forEach((tag) => {
+        if (!tags.includes(tag)) tags.push(tag);
+      }));
+      return res.render('mobile-ui', {
+        title: 'Sakura Mobile',
+        recentPacks,
+        tags: tags.slice(0, 5),
+      });
+    })
+    .catch(() => {
+      clearTimeout(timer);
+      return res.render('mobile-ui', {
+        title: 'Sakura Mobile',
+        recentPacks: [],
+        tags: [],
+      });
+    });
+}
+
+app.get('/mobile-ui', renderMobileUi);
 app.get('/mobile-ui/:view', (req, res, next) => {
   if (!MOBILE_UI_VIEWS.includes(req.params.view)) return next();
-  return res.sendFile(path.join(__dirname, 'html', 'mobile-ui.html'));
+  return renderMobileUi(req, res, next);
 });
 // The iPad app opens its local start page first, then checks this route before
 // it loads the gallery. Render answers with its own waiting page while the

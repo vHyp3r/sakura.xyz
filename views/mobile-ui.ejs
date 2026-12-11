@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -12,17 +12,18 @@
   <link rel="icon" href="/favicon.ico">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-  <title>Sakura Mobile</title>
+  <title><%= title %></title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/mobile-ui.css?v=20261210g">
+  <link rel="stylesheet" href="/css/tailwind.css">
+  <link rel="stylesheet" href="/mobile-ui.css?v=20261211a">
   <!-- The iOS app loads this page with ?app=1. There is no browser chrome in
        the app, so the page fills the screen and drops the site bar. A tab change
        rewrites the URL, so the flag is also kept for the session: Back from a
        link then shows the app layout again, not the site bar. -->
   <script>(function(){var app=location.search.indexOf('app=1')!==-1;try{if(app)sessionStorage.setItem('sakura-app','1');else app=sessionStorage.getItem('sakura-app')==='1';}catch(e){}if(app)document.documentElement.dataset.shell='app';})();</script>
-<style>[hidden]{display:none!important}</style>
+  <style>[hidden]{display:none!important}</style>
 </head>
 <body>
   <nav class="section-nav" aria-label="Sakura sections"><a href="/" aria-label="Sakura home">🌸 sakura<span>.xyz</span></a><div class="links"><a href="/">Home</a><a href="/packs">Packs</a><a href="/discover">Discover</a><a href="/shop">Shop</a><a href="/validate">Validate</a><a href="/redeem">Redeem</a><a href="/donate">Donate</a><a href="/profile">Profile</a><a href="/admin">Admin</a></div></nav>
@@ -31,11 +32,24 @@
       <a class="brand" href="/" aria-label="Sakura home">
         <span class="brand-prefix">sakura</span><span class="brand-suffix">.xyz</span>
       </a>
-      <button class="profile-button" id="profile-button" aria-label="Profile & settings" aria-expanded="false">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
-        <span class="badge" aria-label="Notifications" hidden></span>
-      </button>
+      <div class="flex items-center gap-2">
+        <a href="/search" class="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 text-xs font-medium text-gray-300" aria-label="Search packs">
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+          Search
+        </a>
+        <button class="profile-button" id="profile-button" aria-label="Profile &amp; settings" aria-expanded="false">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
+          <span class="badge" aria-label="Notifications" hidden></span>
+        </button>
+      </div>
     </header>
+
+    <nav class="mobile-chips" aria-label="Popular tags">
+      <a class="chip active" href="/search">All</a>
+      <% tags.forEach(function (tag) { %>
+        <a class="chip" href="/search?q=<%= encodeURIComponent(tag) %>"><%= tag %></a>
+      <% }); %>
+    </nav>
 
     <div class="mobile-content" id="mobile-content" role="tabpanel" aria-live="polite" aria-labelledby="tab-home"></div>
 
@@ -63,6 +77,7 @@
     </div>
 
   </main>
-  <script src="/mobile-ui.js?v=20261210g"></script>
+  <script type="application/json" id="mobile-packs"><%- JSON.stringify(recentPacks).replace(/</g, '\\u003c') %></script>
+  <script src="/mobile-ui.js?v=20261211a"></script>
 </body>
 </html>
