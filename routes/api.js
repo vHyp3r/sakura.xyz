@@ -24,8 +24,8 @@ const {
 } = require('../src/services/adminAuth');
 const { claimDailyCoins, clearPendingRankPurchase, getBalance, getPendingRankPurchase, listBalances, refundPendingRankPurchase, runRankPurchase, setBalance } = require('../src/services/coinService');
 const { clearAccountSession, getAccountSession, setAccountSession } = require('../src/services/accountAuth');
-const { authenticateAccount, claimRankUpgrade, getAccountById, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank } = require('../src/services/accountService');
-const { addPackComment, getPackById, getPacksByIds, recordPackView, storePackBuffer, togglePackList, isPackApproved } = require('../src/services/packService');
+const { authenticateAccount, claimRankUpgrade, countPackFavorites, getAccountById, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank } = require('../src/services/accountService');
+const { addPackComment, getPackById, getPacksByIds, recordPackView, setPackRating, storePackBuffer, thumbnailUrl, togglePackList, isPackApproved } = require('../src/services/packService');
 const Pack = require('../models/Pack');
 const { BADGES, RANKS } = require('../src/services/ranks');
 const {
@@ -79,6 +79,17 @@ async function requirePackOwner(req, res, next) {
     return next(error);
   }
 }
+
+// A vote or a favorite is a small write, but a script can send many of them.
+// Successful writes count here, unlike the auth limit, because a flood of good
+// requests is the problem this limit answers.
+const reactionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  message: { error: 'Too many votes or favorites. Try again in a few minutes.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 // Stricter rate limiting for auth endpoints
 const authLimiter = rateLimit({
@@ -305,12 +316,20 @@ router.patch('/account/profile', async (req, res, next) => {
   }
 });
 
+// The list of favorite packs. Each row carries the same small set of fields the
+// mobile cards need, so the page does not have to know how a cover is stored.
 router.get('/account/library', async (req, res, next) => {
   try {
     const session = getAccountSession(req);
     if (!session) return res.status(401).json({ error: 'Account authentication required.' });
     const account = await getAccountById(session.accountId);
-    const packs = await getPacksByIds(account?.savedPacks || []);
+    const packs = (await getPacksByIds(account?.savedPacks || [])).map((pack) => ({
+      id: String(pack._id),
+      name: pack.name,
+      uploader: pack.uploader,
+      resolution: pack.resolution,
+      image: thumbnailUrl(pack),
+    }));
     res.json({ packs });
   } catch (error) {
     next(error);
@@ -385,14 +404,41 @@ router.post('/packs/:id/view', async (req, res, next) => {
   }
 });
 
-router.post('/packs/:id/library', async (req, res, next) => {
+router.post('/packs/:id/library', reactionLimiter, async (req, res, next) => {
   try {
     const session = getAccountSession(req);
-    if (!session) return res.status(401).json({ error: 'Sign in to save packs to your library.' });
+    if (!session) return res.status(401).json({ error: 'Sign in to favorite packs.' });
     const result = await toggleAccountPack(session.accountId, 'savedPacks', req.params.id);
     if (!result) return res.status(404).json({ error: 'Account not found.' });
-    res.json({ saved: result.active });
+    // The account list is the record; the count comes back with the answer so
+    // the button can show the new total without a reload.
+    const favorites = await countPackFavorites(req.params.id).catch(() => result.values.length);
+    res.json({ saved: result.active, favorites });
   } catch (error) {
+    next(error);
+  }
+});
+
+// A signed-in account rates a pack 1 to 5 stars. A second call changes that
+// account's rating instead of adding another vote, and a value of 0 takes the
+// vote back.
+router.post('/packs/:id/rating', reactionLimiter, async (req, res, next) => {
+  try {
+    const session = getAccountSession(req);
+    if (!session) return res.status(401).json({ error: 'Sign in to rate packs.' });
+    const pack = await getPackById(req.params.id);
+    if (!pack || !isPackVisibleTo(pack, req)) return res.status(404).json({ error: 'Pack not found.' });
+    // An owner could push their own pack up the list, so their vote is refused.
+    if (pack.uploaderId && String(pack.uploaderId) === String(session.accountId)) {
+      return res.status(403).json({ error: 'You cannot rate your own pack.' });
+    }
+    const rating = await setPackRating(req.params.id, session.accountId, req.body.value);
+    if (!rating) return res.status(404).json({ error: 'Pack not found.' });
+    // setPackRating answers with the new average, the new count and this
+    // account's value, so the stars update from one response.
+    res.json(rating);
+  } catch (error) {
+    if (/Choose a rating/.test(error.message)) return res.status(400).json({ error: error.message });
     next(error);
   }
 });

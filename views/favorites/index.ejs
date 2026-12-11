@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %></title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/favicon.ico">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#0b0b10">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/tailwind.css?v=20261210b">
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: '' }) %>
+
+  <main class="mx-auto mt-8 max-w-7xl px-4 sm:px-6 lg:px-8">
+    <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      <div>
+        <span class="section-label">Your collection</span>
+        <h1 class="page-title mt-4">Favorites</h1>
+        <p class="page-subtitle"><%= total %> saved pack<%= total === 1 ? '' : 's' %>.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <a href="/packs" class="btn-secondary">Browse the library</a>
+      </div>
+    </div>
+
+    <% if (!packs.length) { %>
+      <div class="empty-state">
+        <% if (total) { %>
+          <h2 class="text-xl font-semibold text-white">Nothing on this page</h2>
+          <p class="mt-2">This page is empty. Go back to the first page of your favorites.</p>
+          <a href="/favorites" class="btn-secondary mt-6">First page</a>
+        <% } else { %>
+          <h2 class="text-xl font-semibold text-white">No favorites yet</h2>
+          <p class="mt-2">Open a pack and tap the heart to save it here.</p>
+          <a href="/packs" class="btn-primary mt-6">Find a pack</a>
+        <% } %>
+      </div>
+    <% } else { %>
+      <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <% packs.forEach(function(pack, index) { %>
+          <%- include('../partials/pack-card', {
+            pack: pack,
+            myVote: myRatings.get(String(pack._id)),
+            position: (pagination.page - 1) * pagination.limit + index + 1
+          }) %>
+        <% }); %>
+      </div>
+
+      <% if (pagination.totalPages > 1) { %>
+        <nav class="mt-10 flex items-center justify-center gap-3" aria-label="Favorites pagination">
+          <% if (pagination.hasPrev) { %>
+            <a class="pagination-link" href="/favorites?page=<%= pagination.page - 1 %>">← Previous</a>
+          <% } %>
+          <span class="text-sm text-gray-500">Page <%= pagination.page %> of <%= pagination.totalPages %></span>
+          <% if (pagination.hasNext) { %>
+            <a class="pagination-link" href="/favorites?page=<%= pagination.page + 1 %>">Next →</a>
+          <% } %>
+        </nav>
+      <% } %>
+    <% } %>
+  </main>
+
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+</body>
+</html>

@@ -9,7 +9,7 @@
     home: {
       eyebrow: 'Sakura mobile',
       title: 'Welcome back',
-      description: 'Your Sakura space is ready. Open a page or pick up where you left off.',
+      description: 'The newest packs, ready to download.',
       cards: [
         { heading: 'Discover packs', text: 'Browse fresh Minecraft designs from the community.', href: '/discover', icon: '♧' },
         { heading: 'Banner maker', text: 'Design a banner with real Minecraft patterns.', href: '/banner-maker', icon: '✎' },
@@ -48,12 +48,26 @@
     profile: {
       eyebrow: 'Your account',
       title: 'Profile',
-      description: 'Your locker shows every item you own.',
-      load: 'locker',
+      description: 'Your favorites and the items you own.',
+      load: 'profile',
     },
   };
 
   const tabViews = ['home', 'discover', 'create', 'shop', 'profile'];
+
+  // The server renders the newest packs into the page as data, so the home tab
+  // shows real covers without a second request. A broken block just means an
+  // empty list, never an error.
+  function readRecentPacks() {
+    const block = document.getElementById('mobile-packs');
+    if (!block) return [];
+    try {
+      const list = JSON.parse(block.textContent);
+      return Array.isArray(list) ? list.filter((pack) => pack && pack.id) : [];
+    } catch (error) {
+      return [];
+    }
+  }
 
   const slotLabels = {
     avatarCosmetic: 'Avatar cosmetic',
@@ -105,6 +119,106 @@
     return line;
   }
 
+  function makeSection(title, href) {
+    const row = document.createElement('div');
+    row.className = 'flex items-baseline justify-between gap-3';
+
+    const heading = document.createElement('h2');
+    heading.className = 'text-sm font-semibold text-white';
+    heading.textContent = title;
+    row.append(heading);
+
+    if (href) {
+      const link = document.createElement('a');
+      link.className = 'text-xs font-medium text-pink-300';
+      link.href = href;
+      link.textContent = 'View all';
+      row.append(link);
+    }
+    return row;
+  }
+
+  function makePackTile(pack) {
+    const link = document.createElement('a');
+    link.className = 'block overflow-hidden rounded-2xl border border-white/10 bg-white/5';
+    link.href = `/packs/${pack.id}`;
+
+    if (pack.image) {
+      const image = document.createElement('img');
+      image.className = 'h-40 w-full object-cover';
+      image.src = pack.image;
+      image.alt = '';
+      image.width = 400;
+      image.height = 225;
+      image.loading = 'lazy';
+      image.addEventListener('error', () => {
+        image.src = '/images/default-thumbnail.svg';
+      }, { once: true });
+      link.append(image);
+    }
+
+    const body = document.createElement('div');
+    body.className = 'p-3';
+
+    const name = document.createElement('strong');
+    name.className = 'block truncate text-sm font-semibold text-white';
+    name.textContent = pack.name || 'Untitled pack';
+
+    const meta = document.createElement('small');
+    meta.className = 'mt-0.5 block truncate text-xs text-gray-400';
+    meta.textContent = `by ${pack.uploader || 'Anonymous'}${pack.resolution ? ` · ${pack.resolution}` : ''}`;
+
+    body.append(name, meta);
+
+    // The average and the count come with the page data, so a card shows them
+    // before any tap and asks for no second request.
+    const ratingCount = Number(pack.ratingCount) || 0;
+    if (ratingCount) {
+      const rating = document.createElement('small');
+      rating.className = 'mt-0.5 block truncate text-xs text-amber-300';
+      rating.textContent = `★ ${Number(pack.ratingAverage || 0).toFixed(1)} · ${ratingCount} rating${ratingCount === 1 ? '' : 's'}`;
+      body.append(rating);
+    }
+
+    link.append(body);
+    return link;
+  }
+
+  // One column on a phone, two where the content is wide (the iPad app, a wide
+  // window), so a cover never stretches across the whole screen.
+  function makePackList(packs) {
+    const list = document.createElement('div');
+    list.className = 'pack-list';
+    packs.forEach((pack) => list.append(makePackTile(pack)));
+    return list;
+  }
+
+  // The four tab shortcuts sit in one small grid, so the pack list stays the
+  // first thing on the screen.
+  function makeShortcuts(cards) {
+    const grid = document.createElement('div');
+    grid.className = 'grid grid-cols-2 gap-2';
+
+    cards.forEach((card) => {
+      const link = document.createElement('a');
+      link.className = 'flex h-14 items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 text-sm text-gray-200';
+      link.href = card.href;
+
+      const icon = document.createElement('span');
+      icon.className = 'text-base leading-none text-pink-300';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = card.icon || '›';
+
+      const label = document.createElement('span');
+      label.className = 'min-w-0 truncate font-medium';
+      label.textContent = card.heading;
+
+      link.append(icon, label);
+      grid.append(link);
+    });
+    return grid;
+  }
+
   async function loadShopCards() {
     const response = await fetch('/api/shop/catalog', { cache: 'no-store' });
     if (!response.ok) throw new Error('Unable to load the shop.');
@@ -123,9 +237,7 @@
     return cards;
   }
 
-  async function loadLockerCards() {
-    const meResponse = await fetch('/api/account/me', { cache: 'no-store' });
-    const me = meResponse.ok ? await meResponse.json() : {};
+  async function loadLockerCards(me) {
 
     if (!me.authenticated) {
       return [
@@ -155,6 +267,69 @@
     }
     cards.push({ heading: 'Your keys', text: 'Redeem a rank key you own.', href: '/redeem', icon: '⌘' });
     return cards;
+  }
+
+  // A favorite is a saved pack, so the list comes from the same endpoint the
+  // pack page writes to. The profile tab shows it above the locker.
+  async function loadFavoriteNodes(me) {
+    if (!me.authenticated) {
+      return [note('Sign in to keep a list of your favorite packs.')];
+    }
+
+    const response = await fetch('/api/account/library', { cache: 'no-store' });
+    if (!response.ok) throw new Error('Unable to load your favorites.');
+    const data = await response.json();
+    const packs = (Array.isArray(data.packs) ? data.packs : []).filter((pack) => pack && pack.id);
+
+    if (!packs.length) {
+      return [note('No favorites yet. Tap Favorite on a pack to add it here.')];
+    }
+
+    const list = document.createElement('div');
+    list.className = 'pack-list';
+    packs.forEach((pack) => list.append(makeFavoriteTile(pack)));
+    return [list];
+  }
+
+  // A tile in the favorites list carries its own remove button, so a pack can
+  // leave the list without a visit to the pack page.
+  function makeFavoriteTile(pack) {
+    const wrap = document.createElement('div');
+    wrap.className = 'relative';
+    wrap.append(makePackTile(pack));
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'absolute right-2 top-2 z-10 h-9 rounded-full border border-white/20 bg-black bg-opacity-60 px-3 text-xs font-medium text-white';
+    remove.textContent = '♥ Remove';
+    remove.setAttribute('aria-label', `Remove ${pack.name || 'this pack'} from favorites`);
+    remove.addEventListener('click', async () => {
+      remove.disabled = true;
+      remove.textContent = 'Removing…';
+      try {
+        const response = await fetch(`/api/packs/${pack.id}/library`, { method: 'POST' });
+        if (!response.ok) throw new Error('Unable to remove that favorite.');
+        // The tab reloads the list, so the count and the empty line stay right.
+        render('profile');
+      } catch (error) {
+        remove.disabled = false;
+        remove.textContent = 'Try again';
+      }
+    });
+
+    wrap.append(remove);
+    return wrap;
+  }
+
+  async function loadProfileNodes() {
+    const meResponse = await fetch('/api/account/me', { cache: 'no-store' });
+    const me = meResponse.ok ? await meResponse.json() : {};
+
+    const nodes = [makeSection('Favorites')];
+    nodes.push(...(await loadFavoriteNodes(me)));
+    nodes.push(makeSection('Locker'));
+    nodes.push(...(await loadLockerCards(me)).map(makeCard));
+    return nodes;
   }
 
   let renderToken = 0;
@@ -196,6 +371,24 @@
       if (active) content.setAttribute('aria-labelledby', item.id);
     });
 
+    if (viewName === 'home') {
+      const packs = readRecentPacks();
+      const nodes = [];
+
+      if (packs.length) {
+        nodes.push(makeSection('Recent packs', '/packs'));
+        nodes.push(makePackList(packs));
+      } else {
+        nodes.push(note('No packs yet. Open Discover to see what is new.'));
+      }
+
+      nodes.push(makeSection('Shortcuts'));
+      nodes.push(makeShortcuts(view.cards));
+      paint(view, viewName, nodes);
+      restoreScroll(viewName);
+      return;
+    }
+
     if (!view.load) {
       paint(view, viewName, view.cards.map(makeCard));
       restoreScroll(viewName);
@@ -204,11 +397,15 @@
 
     paint(view, viewName, [note('Loading…')]);
 
-    const loader = view.load === 'shop' ? loadShopCards : loadLockerCards;
-    loader()
-      .then((cards) => {
+    // The shop and the profile tab each build their own list of sections.
+    const loadNodes = view.load === 'shop'
+      ? () => loadShopCards().then((cards) => cards.map(makeCard))
+      : loadProfileNodes;
+
+    loadNodes()
+      .then((nodes) => {
         if (token !== renderToken) return;
-        paint(view, viewName, cards.map(makeCard));
+        paint(view, viewName, nodes);
         restoreScroll(viewName);
       })
       .catch(() => {

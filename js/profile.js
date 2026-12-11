@@ -238,7 +238,7 @@
 			const response = await fetch('/api/account/summary', { cache: 'no-store' });
 			if (!response.ok) throw new Error('Unable to load profile activity.');
 			const summary = await response.json();
-			renderPackGrid(document.querySelector('#savedPacks'), summary.savedPacks || [], 'No saved packs yet.');
+			renderPackGrid(document.querySelector('#savedPacks'), summary.savedPacks || [], 'No favorites yet.');
 			renderPackGrid(document.querySelector('#profilePacks'), summary.packs || [], 'You have not published any packs yet.');
 			renderPackGrid(document.querySelector('#profileLiked'), summary.likedPacks || [], 'You have not liked any packs yet.');
 			const stats = summary.stats || {};

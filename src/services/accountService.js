@@ -203,18 +203,48 @@ async function updateAccount(id, updates) {
   return getAccountById(id);
 }
 
+// One update reads the list and writes it, so two clicks at once cannot both
+// act on the same list and lose one of the two changes.
 async function toggleAccountPack(id, field, packId) {
   const { ObjectId } = require('mongoose').Types;
   if (!ObjectId.isValid(id) || !['savedPacks', 'likedPacks'].includes(field)) return null;
   const collection = await getAccountCollection();
-  const account = await collection.findOne({ _id: new ObjectId(id) });
+  const value = String(packId);
+  const result = await collection.findOneAndUpdate(
+    { _id: new ObjectId(id) },
+    [{
+      $set: {
+        [field]: {
+          $cond: [
+            { $in: [value, { $ifNull: [`$${field}`, []] }] },
+            {
+              $filter: {
+                input: { $ifNull: [`$${field}`, []] },
+                as: 'pack',
+                cond: { $ne: ['$$pack', value] },
+              },
+            },
+            { $concatArrays: [{ $ifNull: [`$${field}`, []] }, [value]] },
+          ],
+        },
+        updatedAt: new Date(),
+      },
+    }],
+    { returnDocument: 'after' }
+  );
+  // The driver returns the document itself; older versions wrapped it in `value`.
+  const account = result && (result.value || result);
   if (!account) return null;
   const values = Array.isArray(account[field]) ? account[field].map(String) : [];
-  const value = String(packId);
-  const included = values.includes(value);
-  const next = included ? values.filter((item) => item !== value) : [...values, value];
-  await collection.updateOne({ _id: new ObjectId(id) }, { $set: { [field]: next, updatedAt: new Date() } });
-  return { active: !included, values: next };
+  return { active: values.includes(value), values };
+}
+
+// A favorite is a saved pack, so the count is the number of accounts that hold
+// this pack in their list. No copy of the number is stored on the pack.
+async function countPackFavorites(packId) {
+  const value = String(packId || '');
+  if (!value) return 0;
+  return (await getAccountCollection()).countDocuments({ savedPacks: value });
 }
 
 async function searchAccounts(query, limit = 20) {
@@ -261,4 +291,4 @@ async function getPublicProfile(username) {
   };
 }
 
-module.exports = { AVATAR_COSMETICS, authenticateAccount, claimRankUpgrade, getAccountById, getPublicProfile, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank };
+module.exports = { AVATAR_COSMETICS, authenticateAccount, claimRankUpgrade, countPackFavorites, getAccountById, getPublicProfile, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank };

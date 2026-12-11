@@ -1,5 +1,6 @@
 const express = require('express');
-const { getPacks, searchPacks, getSearchSuggestions, PUBLIC_PACK_FILTER } = require('../src/services/packService');
+const { searchPacks, countSearchResults, getSearchSuggestions, getMyRatings } = require('../src/services/packService');
+const { getAccountSession } = require('../src/services/accountAuth');
 const router = express.Router();
 
 function escapeRegex(value) {
@@ -24,29 +25,23 @@ router.get('/', async (req, res, next) => {
             // Use database-level search with pagination
             results = await searchPacks(query, { limit, skip, sort: { createdAt: -1 } });
 
-            // Get total count for pagination (separate query)
-            const searchTerm = query.trim();
-            const escapedTerm = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            const regex = new RegExp(escapedTerm, 'i');
-            const Pack = require('../models/Pack');
-            totalResults = await Pack.countDocuments({
-                ...PUBLIC_PACK_FILTER,
-                $or: [
-                    { name: regex },
-                    { description: regex },
-                    { category: regex },
-                    { resolution: regex },
-                    { uploader: regex },
-                    { tags: regex },
-                ],
-            });
+            // The count asks the same text index the results came from, so the
+            // page numbers match the rows and no visit reads every pack.
+            totalResults = await countSearchResults(query);
         }
+
+        // The viewer's own vote for this page, so a card can show what they gave.
+        const session = getAccountSession(req);
+        const myRatings = session && results.length
+            ? await getMyRatings(results.map((pack) => pack._id), session.accountId).catch(() => new Map())
+            : new Map();
 
         res.render('search/results', {
             title: query ? `Search Results for "${query}"` : 'Search',
             query,
             results,
             searchTerms,
+            myRatings,
             pagination: query ? {
                 page,
                 limit,

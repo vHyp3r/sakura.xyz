@@ -86,6 +86,8 @@ body {
 
 .phone-shell {
   position: relative;
+  display: flex;
+  flex-direction: column;
   width: min(100%, 390px);
   height: min(100svh, 844px);
   min-height: 520px;
@@ -183,7 +185,7 @@ body {
 .mobile-content {
   position: relative;
   z-index: 2;
-  height: calc(100% - 112px);
+  flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
   padding: clamp(16px, 3vh, 28px) clamp(22px, 8vw, 34px) 160px;
@@ -517,6 +519,50 @@ body {
 
 .nav-item.active span {
   transform: translateY(-2px) scale(1.05);
+}
+
+/* Tag chips under the header, as in the mockup. The row scrolls sideways and
+   keeps the same side padding as the content, so the first chip lines up with
+   the cards below it. */
+.mobile-chips {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+  padding: 0 clamp(22px, 8vw, 34px) 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobile-chips::-webkit-scrollbar { display: none; }
+
+.mobile-chips .chip {
+  flex: 0 0 auto;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+html[data-shell='app'] .mobile-chips {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.pack-list {
+  display: grid;
+  gap: 14px;
+}
+
+/* A wide content area (the iPad app, a wide window) shows two pack cards in a
+   row. A phone keeps one, because a second column would squash the covers. */
+html[data-shell='app'] .pack-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 700px) {
+  .pack-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* Below 768 px the top site bar only repeated the brand in the phone header,

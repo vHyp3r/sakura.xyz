@@ -1,0 +1,16 @@
+<%# The average and the count a card shows before any script runs. Both come
+    from the stored summary, so the card never asks for the votes themselves. %>
+<% const ratingCount = Number(pack.ratingCount) || 0; %>
+<% const myRating = typeof myVote !== 'undefined' ? Number(myVote) || 0 : 0; %>
+<span class="inline-flex flex-wrap items-center gap-1 text-xs <%= ratingCount ? 'text-amber-300' : 'text-gray-500' %>">
+  <span aria-hidden="true">★</span>
+  <% if (ratingCount) { %>
+    <span class="font-semibold"><%= Number(pack.ratingAverage || 0).toFixed(1) %></span>
+    <span class="text-gray-500">· <%= ratingCount %> rating<%= ratingCount === 1 ? '' : 's' %></span>
+  <% } else { %>
+    <span>No ratings yet</span>
+  <% } %>
+  <% if (myRating) { %>
+    <span class="ml-1 text-pink-300">· your vote <%= myRating %></span>
+  <% } %>
+</span>
