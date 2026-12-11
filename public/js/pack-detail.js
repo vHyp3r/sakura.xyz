@@ -113,22 +113,55 @@
   };
 
   saveButton.onclick = () => requireAction(() => request(`/api/packs/${packId}/library`, { method: 'POST' }));
+
+  // The server render puts this viewer's vote on the page, so a second tap on
+  // the same star can send 0 and take the vote back.
+  let myRatingValue = Number(window.packRatingValue) || 0;
+
+  const sendRating = async (value) => {
+    try {
+      const result = await request(`/api/packs/${packId}/rating`, {
+        method: 'POST',
+        body: JSON.stringify({ value }),
+      });
+      myRatingValue = Number(result.value) || 0;
+      paintRating(result);
+      setStatus(myRatingValue
+        ? `You rated this pack ${myRatingValue} star${myRatingValue === 1 ? '' : 's'}.`
+        : 'Your vote was taken back.');
+    } catch (error) {
+      setStatus(error.message);
+    }
+  };
+
   starButtons.forEach((button) => {
-    button.addEventListener('click', async () => {
+    button.addEventListener('click', () => {
       const value = Number(button.dataset.ratingValue);
       if (!value) return;
-      try {
-        const result = await request(`/api/packs/${packId}/rating`, {
-          method: 'POST',
-          body: JSON.stringify({ value }),
-        });
-        paintRating(result);
-        setStatus(`You rated this pack ${value} star${value === 1 ? '' : 's'}.`);
-      } catch (error) {
-        setStatus(error.message);
-      }
+      sendRating(value === myRatingValue ? 0 : value);
     });
   });
+
+  // The stars are buttons, so Enter and Space already work. The arrow keys move
+  // between them, as a group of buttons should.
+  const starGroup = document.querySelector('[aria-label="Rate this pack"]');
+  if (starGroup) {
+    starGroup.addEventListener('keydown', (event) => {
+      const buttons = [...starButtons];
+      const index = buttons.indexOf(document.activeElement);
+      if (index === -1) return;
+
+      let next = null;
+      if (event.key === 'ArrowRight' || event.key === 'ArrowUp') next = Math.min(buttons.length - 1, index + 1);
+      else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') next = Math.max(0, index - 1);
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = buttons.length - 1;
+      if (next === null) return;
+
+      event.preventDefault();
+      buttons[next].focus();
+    });
+  }
   likeButton.onclick = () => requireAction(() => request(`/api/packs/${packId}/like`, { method: 'POST' }));
   superReactButton.onclick = () => requireAction(() => request(`/api/packs/${packId}/super-react`, { method: 'POST' }));
   authorButton.onclick = () => {

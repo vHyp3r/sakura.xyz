@@ -80,6 +80,17 @@ async function requirePackOwner(req, res, next) {
   }
 }
 
+// A vote or a favorite is a small write, but a script can send many of them.
+// Successful writes count here, unlike the auth limit, because a flood of good
+// requests is the problem this limit answers.
+const reactionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  message: { error: 'Too many votes or favorites. Try again in a few minutes.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // Stricter rate limiting for auth endpoints
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -393,7 +404,7 @@ router.post('/packs/:id/view', async (req, res, next) => {
   }
 });
 
-router.post('/packs/:id/library', async (req, res, next) => {
+router.post('/packs/:id/library', reactionLimiter, async (req, res, next) => {
   try {
     const session = getAccountSession(req);
     if (!session) return res.status(401).json({ error: 'Sign in to favorite packs.' });
@@ -409,13 +420,18 @@ router.post('/packs/:id/library', async (req, res, next) => {
 });
 
 // A signed-in account rates a pack 1 to 5 stars. A second call changes that
-// account's rating instead of adding another vote.
-router.post('/packs/:id/rating', async (req, res, next) => {
+// account's rating instead of adding another vote, and a value of 0 takes the
+// vote back.
+router.post('/packs/:id/rating', reactionLimiter, async (req, res, next) => {
   try {
     const session = getAccountSession(req);
     if (!session) return res.status(401).json({ error: 'Sign in to rate packs.' });
     const pack = await getPackById(req.params.id);
     if (!pack || !isPackVisibleTo(pack, req)) return res.status(404).json({ error: 'Pack not found.' });
+    // An owner could push their own pack up the list, so their vote is refused.
+    if (pack.uploaderId && String(pack.uploaderId) === String(session.accountId)) {
+      return res.status(403).json({ error: 'You cannot rate your own pack.' });
+    }
     const rating = await setPackRating(req.params.id, session.accountId, req.body.value);
     if (!rating) return res.status(404).json({ error: 'Pack not found.' });
     // setPackRating answers with the new average, the new count and this

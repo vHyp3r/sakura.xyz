@@ -3,16 +3,21 @@ const path = require('path');
 const fs = require('fs');
 const {
     getPacks,
+    getTopRatedPacks,
     countPacks,
+    countTopRatedPacks,
     getPackById,
     getPackFileStream,
     getThumbnailStream,
+    getMyRatings,
     hasStoredThumbnail,
     thumbnailFallback,
     incrementDownloads,
     isPackApproved,
+    setPackRating,
     summarizeRatings,
 } = require('../src/services/packService');
+const csrfProtection = require('../src/lib/csrfProtection');
 const { getAccountSession } = require('../src/services/accountAuth');
 const { getAdminSession } = require('../src/services/adminAuth');
 const { countPackFavorites, getAccountById } = require('../src/services/accountService');
@@ -37,16 +42,30 @@ function renderNotFound(res) {
 
 router.get('/', async (req, res, next) => {
     try {
+        // One page can be the newest packs or the best rated ones. The rated list
+        // only holds packs with a few votes, so one vote cannot lead it.
+        const byRating = req.query.sort === 'rated';
         // Count first so ?page= can be clamped to the last page that exists.
-        const total = await countPacks();
+        const total = byRating ? await countTopRatedPacks() : await countPacks();
         const pagination = buildPagination({ page: readPage(req.query.page), total, pageSize: PAGE_SIZE });
-        const packs = await getPacks({ limit: PAGE_SIZE, skip: (pagination.page - 1) * PAGE_SIZE });
+        const skip = (pagination.page - 1) * PAGE_SIZE;
+        const packs = byRating
+            ? await getTopRatedPacks({ limit: PAGE_SIZE, skip })
+            : await getPacks({ limit: PAGE_SIZE, skip });
+
+        // The viewer's own vote for this page, so a card can show what they gave.
+        const session = getAccountSession(req);
+        const myRatings = session
+            ? await getMyRatings(packs.map((pack) => pack._id), session.accountId).catch(() => new Map())
+            : new Map();
 
         res.render('packs/index', {
-            title: 'All Texture Packs',
+            title: byRating ? 'Top Rated Texture Packs' : 'All Texture Packs',
             packs,
             pagination,
             total,
+            byRating,
+            myRatings,
         });
     } catch (error) {
         next(error);
@@ -79,7 +98,7 @@ function buildShareMeta(pack, siteUrl) {
     };
 }
 
-router.get('/:id', async (req, res, next) => {
+router.get('/:id', csrfProtection, async (req, res, next) => {
     try {
         const pack = await getPackById(req.params.id);
         if (!pack) {
@@ -118,9 +137,37 @@ router.get('/:id', async (req, res, next) => {
         share: buildShareMeta(pack, res.locals.siteUrl),
         noindex: !isPackApproved(pack),
         fileAvailable: Boolean((filePath && fs.existsSync(filePath)) || storedFile),
+        // The stars work without a script, so the page carries a token for the
+        // form that posts the vote.
+        csrfToken: req.csrfToken(),
     });
     } catch (error) {
         next(error);
+    }
+});
+
+// The no-script path for a vote: one value in a form, then back to the page.
+// The page script uses the JSON route instead.
+router.post('/:id/rate', csrfProtection, async (req, res, next) => {
+    try {
+        const pack = await getPackById(req.params.id);
+        if (!pack) return renderNotFound(res);
+        const session = getAccountSession(req);
+        if (!session) return res.redirect(`/login?returnTo=${encodeURIComponent(`/packs/${pack._id}`)}`);
+        // The owner cannot rate their own pack, as on the JSON route.
+        if (pack.uploaderId && String(pack.uploaderId) === String(session.accountId)) {
+            return res.redirect(`/packs/${pack._id}`);
+        }
+
+        const value = Number(req.body.value);
+        if (!Number.isInteger(value) || value < 0 || value > 5) {
+            return res.redirect(`/packs/${pack._id}`);
+        }
+
+        await setPackRating(pack._id, session.accountId, value);
+        return res.redirect(`/packs/${pack._id}`);
+    } catch (error) {
+        return next(error);
     }
 });
 

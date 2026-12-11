@@ -29,7 +29,8 @@
 
     <div class="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <nav class="flex flex-wrap gap-2" aria-label="Library filters">
-        <a href="/packs" class="chip" aria-current="page">◈ Trending</a>
+        <a href="/packs" class="chip"<%= byRating ? '' : ' aria-current="page"' %>>◈ Newest</a>
+        <a href="/packs?sort=rated" class="chip"<%= byRating ? ' aria-current="page"' : '' %>>★ Top rated</a>
         <a href="/discover" class="chip">◉ Popular</a>
         <a href="/search?q=downloads" class="chip">⇩ Downloads</a>
         <a href="/search?q=liked" class="chip">♡ Liked</a>
@@ -43,9 +44,15 @@
 
     <% if (!packs.length) { %>
       <div class="empty-state">
-        <h2 class="text-xl font-semibold text-white">No packs yet</h2>
-        <p class="mt-2">Upload the first texture pack to start the library.</p>
-        <a href="/upload" class="btn-primary mt-6">Upload a pack</a>
+        <% if (byRating) { %>
+          <h2 class="text-xl font-semibold text-white">No pack has enough votes yet</h2>
+          <p class="mt-2">A pack needs three votes before it can join the top rated list.</p>
+          <a href="/packs" class="btn-secondary mt-6">Newest packs</a>
+        <% } else { %>
+          <h2 class="text-xl font-semibold text-white">No packs yet</h2>
+          <p class="mt-2">Upload the first texture pack to start the library.</p>
+          <a href="/upload" class="btn-primary mt-6">Upload a pack</a>
+        <% } %>
       </div>
     <% } else { %>
       <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -68,7 +75,7 @@
                 <% (pack.tags || []).slice(0, 3).forEach(function(tag) { %><span class="badge badge-neutral"><%= tag %></span><% }); %>
                 <% if ((pack.tags || []).length > 3) { %><span class="badge badge-neutral">+<%= pack.tags.length - 3 %></span><% } %>
               </div>
-              <div class="mt-3"><%- include('../partials/rating-line', { pack: pack }) %></div>
+              <div class="mt-3"><%- include('../partials/rating-line', { pack: pack, myVote: myRatings.get(String(pack._id)) }) %></div>
               <div class="mt-3 flex items-center justify-between text-xs text-gray-500">
                 <span>◉ <%= (pack.downloads || 0).toLocaleString() %> downloads</span>
                 <span class="truncate">↧ <%= pack.originalFileName || 'mcpack' %></span>

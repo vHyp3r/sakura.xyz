@@ -40,6 +40,12 @@ const packSchema = new mongoose.Schema(
       }],
       default: [],
     },
+    // The same numbers as the list above, kept for the pack cards and for a
+    // sort by rating. One function writes all four together, and
+    // scripts/rebuild-pack-ratings.js can rebuild them from the list.
+    ratingSum: { type: Number, default: 0 },
+    ratingCount: { type: Number, default: 0 },
+    ratingAverage: { type: Number, default: 0 },
     comments: {
       type: [{
         accountId: String,
@@ -89,5 +95,8 @@ packSchema.index({ uploaderId: 1, createdAt: -1 });
 packSchema.index({ uploader: 1, createdAt: -1 });
 // The profile's authored-comments lookup reaches into the array field.
 packSchema.index({ 'comments.accountId': 1 });
+// The "Top rated" list sorts on the stored summary, so the index answers it
+// without reading the votes of every pack.
+packSchema.index({ status: 1, ratingAverage: -1, ratingCount: -1 });
 
 module.exports = mongoose.model('Pack', packSchema);

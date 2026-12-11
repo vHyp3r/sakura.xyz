@@ -1,5 +1,6 @@
 const express = require('express');
-const { searchPacks, countSearchResults, getSearchSuggestions } = require('../src/services/packService');
+const { searchPacks, countSearchResults, getSearchSuggestions, getMyRatings } = require('../src/services/packService');
+const { getAccountSession } = require('../src/services/accountAuth');
 const router = express.Router();
 
 function escapeRegex(value) {
@@ -29,11 +30,18 @@ router.get('/', async (req, res, next) => {
             totalResults = await countSearchResults(query);
         }
 
+        // The viewer's own vote for this page, so a card can show what they gave.
+        const session = getAccountSession(req);
+        const myRatings = session && results.length
+            ? await getMyRatings(results.map((pack) => pack._id), session.accountId).catch(() => new Map())
+            : new Map();
+
         res.render('search/results', {
             title: query ? `Search Results for "${query}"` : 'Search',
             query,
             results,
             searchTerms,
+            myRatings,
             pagination: query ? {
                 page,
                 limit,

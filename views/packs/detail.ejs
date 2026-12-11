@@ -116,8 +116,22 @@
             </p>
           </div>
           <p class="mt-2 text-xs text-gray-500">
-            <% if (signedIn) { %>Tap a star to rate this pack. You can change your rating later.<% } else { %><a class="text-pink-300 hover:text-pink-200" href="/login">Sign in</a> to rate this pack.<% } %>
+            <% if (signedIn) { %>Tap a star to rate this pack. Tap the same star again to take your vote back.<% } else { %><a class="text-pink-300 hover:text-pink-200" href="/login">Sign in</a> to rate this pack.<% } %>
           </p>
+          <%# Without a script the stars cannot post, so the same vote is a form. %>
+          <noscript>
+            <form class="mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3" method="POST" action="/packs/<%= pack._id %>/rate">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <label class="text-sm text-gray-300" for="ratingValue">Rate this pack</label>
+              <select class="field-input w-28" id="ratingValue" name="value">
+                <option value="0">No vote</option>
+                <% for (let star = 1; star <= 5; star += 1) { %>
+                  <option value="<%= star %>"<%= Number(rating.value) === star ? ' selected' : '' %>><%= star %> star<%= star === 1 ? '' : 's' %></option>
+                <% } %>
+              </select>
+              <button class="btn-primary rounded-full px-4 py-2 text-sm" type="submit">Save vote</button>
+            </form>
+          </noscript>
         </div>
 
         <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -220,7 +234,7 @@
   <script src="/js/main.js"></script>
   <script src="/js/csrf-fetch.js"></script>
   <script>window.packId = '<%= pack._id %>';</script>
-  <script>window.packJavaAvailable = <%= Boolean(pack.javaFileStorageId) %>; window.packIsOwner = <%= Boolean(isOwner) %>; window.packBedrockVersion = <%- JSON.stringify(pack.bedrockVersion || '') %>; window.packJavaVersion = <%- JSON.stringify(pack.javaVersion || '') %>;</script>
+  <script>window.packJavaAvailable = <%= Boolean(pack.javaFileStorageId) %>; window.packIsOwner = <%= Boolean(isOwner) %>; window.packBedrockVersion = <%- JSON.stringify(pack.bedrockVersion || '') %>; window.packJavaVersion = <%- JSON.stringify(pack.javaVersion || '') %>; window.packRatingValue = <%= Number(rating.value) || 0 %>;</script>
   <script src="/js/pack-detail.js?v=20261212"></script>
   <script>
     // Gallery: one thumbnail per image. More images add more buttons.

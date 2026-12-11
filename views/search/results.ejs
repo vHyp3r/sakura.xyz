@@ -58,7 +58,7 @@
                 <% if (pack.category) { %><span class="badge badge-emerald"><%= pack.category %></span><% } %>
                 <% if (pack.isPort) { %><span class="badge badge-pink">Port</span><% } %>
               </div>
-              <div class="mt-3"><%- include('../partials/rating-line', { pack: pack }) %></div>
+              <div class="mt-3"><%- include('../partials/rating-line', { pack: pack, myVote: myRatings.get(String(pack._id)) }) %></div>
               <div class="mt-3 flex items-center justify-between text-xs text-gray-500">
                 <span class="flex items-center gap-2">
                   <img src="/images/default-avatar.svg" alt="" class="h-6 w-6 rounded-full">
