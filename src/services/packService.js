@@ -38,6 +38,26 @@ async function getPacks({ limit = PAGE_SIZE, skip = 0 } = {}) {
     .lean();
 }
 
+// The "Top rated" list: a pack needs a few votes before it can lead, so one
+// 5-star vote does not sit above a pack with two hundred votes.
+const TOP_RATED_MIN_VOTES = 3;
+
+async function getTopRatedPacks({ limit = PAGE_SIZE, skip = 0, minVotes = TOP_RATED_MIN_VOTES } = {}) {
+  return Pack.find({ ...PUBLIC_PACK_FILTER, ratingCount: { $gte: Math.max(1, Number(minVotes) || 1) } })
+    .select(CARD_PROJECTION)
+    .sort({ ratingAverage: -1, ratingCount: -1, createdAt: -1 })
+    .skip(Math.max(0, Number(skip) || 0))
+    .limit(Math.max(1, Number(limit) || PAGE_SIZE))
+    .lean();
+}
+
+async function countTopRatedPacks(minVotes = TOP_RATED_MIN_VOTES) {
+  return Pack.countDocuments({
+    ...PUBLIC_PACK_FILTER,
+    ratingCount: { $gte: Math.max(1, Number(minVotes) || 1) },
+  });
+}
+
 async function countPacks() {
   return Pack.countDocuments(PUBLIC_PACK_FILTER);
 }
@@ -447,6 +467,24 @@ async function setPackRating(id, accountId, value) {
   return summarizeRatings(pack, accountId);
 }
 
+// The value this viewer gave each pack on the page. One query answers the whole
+// page: the array is cut to the viewer's own row before it leaves MongoDB.
+async function getMyRatings(packIds, accountId) {
+  const ids = (Array.isArray(packIds) ? packIds : []).filter((id) => mongoose.isValidObjectId(id));
+  const mine = new Map();
+  if (!ids.length || !accountId) return mine;
+
+  const rows = await Pack.find({ _id: { $in: ids } })
+    .select({ ratings: { $elemMatch: { accountId: String(accountId) } } })
+    .lean();
+
+  rows.forEach((row) => {
+    const own = Array.isArray(row.ratings) ? row.ratings[0] : null;
+    if (own) mine.set(String(row._id), Number(own.value));
+  });
+  return mine;
+}
+
 // A one-time pass over every pack: drop a second row for one account (the old
 // write could leave one) and rebuild the summary numbers. Run without apply to
 // see the count first.
@@ -510,6 +548,9 @@ module.exports = {
   getPacks,
   countPacks,
   getPopularPacks,
+  getTopRatedPacks,
+  countTopRatedPacks,
+  TOP_RATED_MIN_VOTES,
   getRandomPack,
   getPendingPacks,
   getRecentlyReviewedPacks,
@@ -536,6 +577,7 @@ module.exports = {
   summarizeRatings,
   ratingSummary,
   collapseRatings,
+  getMyRatings,
   rebuildPackRatings,
   setPackRating,
   addPackComment,

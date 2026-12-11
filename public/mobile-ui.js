@@ -284,7 +284,41 @@
     if (!packs.length) {
       return [note('No favorites yet. Tap Favorite on a pack to add it here.')];
     }
-    return [makePackList(packs)];
+
+    const list = document.createElement('div');
+    list.className = 'pack-list';
+    packs.forEach((pack) => list.append(makeFavoriteTile(pack)));
+    return [list];
+  }
+
+  // A tile in the favorites list carries its own remove button, so a pack can
+  // leave the list without a visit to the pack page.
+  function makeFavoriteTile(pack) {
+    const wrap = document.createElement('div');
+    wrap.className = 'relative';
+    wrap.append(makePackTile(pack));
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'absolute right-2 top-2 z-10 h-9 rounded-full border border-white/20 bg-black bg-opacity-60 px-3 text-xs font-medium text-white';
+    remove.textContent = '♥ Remove';
+    remove.setAttribute('aria-label', `Remove ${pack.name || 'this pack'} from favorites`);
+    remove.addEventListener('click', async () => {
+      remove.disabled = true;
+      remove.textContent = 'Removing…';
+      try {
+        const response = await fetch(`/api/packs/${pack.id}/library`, { method: 'POST' });
+        if (!response.ok) throw new Error('Unable to remove that favorite.');
+        // The tab reloads the list, so the count and the empty line stay right.
+        render('profile');
+      } catch (error) {
+        remove.disabled = false;
+        remove.textContent = 'Try again';
+      }
+    });
+
+    wrap.append(remove);
+    return wrap;
   }
 
   async function loadProfileNodes() {

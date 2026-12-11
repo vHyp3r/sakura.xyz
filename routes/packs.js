@@ -3,10 +3,13 @@ const path = require('path');
 const fs = require('fs');
 const {
     getPacks,
+    getTopRatedPacks,
     countPacks,
+    countTopRatedPacks,
     getPackById,
     getPackFileStream,
     getThumbnailStream,
+    getMyRatings,
     hasStoredThumbnail,
     thumbnailFallback,
     incrementDownloads,
@@ -37,16 +40,30 @@ function renderNotFound(res) {
 
 router.get('/', async (req, res, next) => {
     try {
+        // One page can be the newest packs or the best rated ones. The rated list
+        // only holds packs with a few votes, so one vote cannot lead it.
+        const byRating = req.query.sort === 'rated';
         // Count first so ?page= can be clamped to the last page that exists.
-        const total = await countPacks();
+        const total = byRating ? await countTopRatedPacks() : await countPacks();
         const pagination = buildPagination({ page: readPage(req.query.page), total, pageSize: PAGE_SIZE });
-        const packs = await getPacks({ limit: PAGE_SIZE, skip: (pagination.page - 1) * PAGE_SIZE });
+        const skip = (pagination.page - 1) * PAGE_SIZE;
+        const packs = byRating
+            ? await getTopRatedPacks({ limit: PAGE_SIZE, skip })
+            : await getPacks({ limit: PAGE_SIZE, skip });
+
+        // The viewer's own vote for this page, so a card can show what they gave.
+        const session = getAccountSession(req);
+        const myRatings = session
+            ? await getMyRatings(packs.map((pack) => pack._id), session.accountId).catch(() => new Map())
+            : new Map();
 
         res.render('packs/index', {
-            title: 'All Texture Packs',
+            title: byRating ? 'Top Rated Texture Packs' : 'All Texture Packs',
             packs,
             pagination,
             total,
+            byRating,
+            myRatings,
         });
     } catch (error) {
         next(error);

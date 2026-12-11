@@ -5,6 +5,9 @@ module.exports = {
       './views/**/*.ejs',
       './html/**/*.html',
       './public/js/**/*.js',
+      // The mobile view builds its cards in this file, so its classes must be
+      // in the list or a new one is dropped from the stylesheet.
+      './public/*.js',
       './js/**/*.js',
     ],
   },
