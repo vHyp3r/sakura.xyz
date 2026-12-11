@@ -230,7 +230,10 @@
   }
 
   function tabUrl(viewName) {
-    return viewName === 'home' ? '/mobile-ui' : `/mobile-ui/${viewName}`;
+    const path = viewName === 'home' ? '/mobile-ui' : `/mobile-ui/${viewName}`;
+    // In the app the flag must stay in the URL, so a reload after Back keeps the
+    // app layout instead of showing the site bar.
+    return document.documentElement.dataset.shell === 'app' ? `${path}?app=1` : path;
   }
 
   function go(viewName, replace) {

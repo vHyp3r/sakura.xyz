@@ -124,8 +124,24 @@
         probe();
       });
 
-      startedAt = Date.now();
-      probe();
+      // If this page comes back from the history, the app's Back button undid a
+      // step. Do not jump forward to the gallery at once: wait for a tap.
+      function wasRestoredFromHistory() {
+        try {
+          var entry = performance.getEntriesByType('navigation')[0];
+          return Boolean(entry && entry.type === 'back_forward');
+        } catch (error) {
+          return false;
+        }
+      }
+
+      if (wasRestoredFromHistory()) {
+        say('Tap to open the gallery.');
+        retryEl.hidden = false;
+      } else {
+        startedAt = Date.now();
+        probe();
+      }
     })();
   </script>
 </body>
