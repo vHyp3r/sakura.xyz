@@ -1,10 +1,8 @@
 const { getAccountConnection } = require('./accountStore');
+const { normalizeUsername } = require('./shopHelpers');
+const { spendCoins, creditCoins } = require('./coinService');
 
 let purchasesIndexReady = null;
-
-function normalizeUsername(username) {
-  return String(username || '').trim().toLowerCase();
-}
 
 // Purchases written before the catalogue moved server-side stored the bare
 // ObjectId for admin items; the shop addresses those as catalog-<id> now, so
@@ -82,11 +80,52 @@ async function recordPurchase({ username, itemId, cosmeticId = null, name = '', 
   });
 }
 
+// One place for the whole purchase flow, so a spend and its entitlement stay
+// together. Returns { ok, balance, cosmeticId, itemId, itemName } on success,
+// or { ok: false, reason: 'owned' } when the account already owns the item.
+// spendCoins throws when there are not enough coins; that error propagates.
+async function purchaseItem(username, item) {
+  const normalizedUsername = normalizeUsername(username);
+  if (!normalizedUsername || !item) throw new Error('A username and an item are required.');
+
+  if (await hasPurchase(normalizedUsername, item.itemId)) {
+    return { ok: false, reason: 'owned' };
+  }
+
+  const balance = await spendCoins(normalizedUsername, item.price);
+
+  try {
+    await recordPurchase({
+      username: normalizedUsername,
+      itemId: item.itemId,
+      cosmeticId: item.cosmeticId || null,
+      name: item.name,
+      price: item.price,
+    });
+  } catch (error) {
+    // Never keep the coins when the entitlement could not be written.
+    await creditCoins(normalizedUsername, item.price).catch(() => {});
+    if (error && error.code === 11000) {
+      return { ok: false, reason: 'owned' };
+    }
+    throw error;
+  }
+
+  return {
+    ok: true,
+    balance: balance.balance,
+    cosmeticId: item.cosmeticId || null,
+    itemId: item.itemId,
+    itemName: item.name,
+  };
+}
+
 module.exports = {
   getPurchasesCollection,
   hasCosmetic,
   hasPurchase,
   listPurchases,
   normalizeItemId,
+  purchaseItem,
   recordPurchase,
 };

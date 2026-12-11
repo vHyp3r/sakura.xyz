@@ -22,7 +22,7 @@ const {
   requireAdmin,
   setAdminSession,
 } = require('../src/services/adminAuth');
-const { claimDailyCoins, clearPendingRankPurchase, creditCoins, getBalance, getPendingRankPurchase, listBalances, refundPendingRankPurchase, reserveRankPurchase, setBalance, spendCoins } = require('../src/services/coinService');
+const { claimDailyCoins, clearPendingRankPurchase, getBalance, getPendingRankPurchase, listBalances, refundPendingRankPurchase, reserveRankPurchase, setBalance } = require('../src/services/coinService');
 const { clearAccountSession, getAccountSession, setAccountSession } = require('../src/services/accountAuth');
 const { authenticateAccount, claimRankUpgrade, getAccountById, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank } = require('../src/services/accountService');
 const { addPackComment, getPackById, getPacksByIds, recordPackView, storePackBuffer, togglePackList, isPackApproved } = require('../src/services/packService');
@@ -37,7 +37,7 @@ const {
   updateShopItem,
 } = require('../src/services/shopCatalogService');
 const { getBuiltinItem, getBuiltinItems } = require('../src/services/shopCatalog');
-const { hasPurchase, listPurchases, recordPurchase } = require('../src/services/shopPurchase');
+const { listPurchases, purchaseItem } = require('../src/services/shopPurchase');
 const {
   approveDonation,
   createDonationRequest,
@@ -201,35 +201,17 @@ router.post('/shop/purchase', authLimiter, async (req, res, next) => {
       return res.status(400).json({ error: 'This item is not purchasable with coins.' });
     }
 
-    if (await hasPurchase(session.username, item.itemId)) {
+    const result = await purchaseItem(session.username, item);
+    if (!result.ok) {
       return res.status(409).json({ error: 'You already own this item.' });
-    }
-
-    const balance = await spendCoins(session.username, item.price);
-
-    try {
-      await recordPurchase({
-        username: session.username,
-        itemId: item.itemId,
-        cosmeticId: item.cosmeticId,
-        name: item.name,
-        price: item.price,
-      });
-    } catch (error) {
-      // Never keep the coins when the entitlement could not be written.
-      await creditCoins(session.username, item.price).catch(() => {});
-      if (error && error.code === 11000) {
-        return res.status(409).json({ error: 'You already own this item.' });
-      }
-      throw error;
     }
 
     res.json({
       success: true,
-      balance: balance.balance,
-      cosmeticId: item.cosmeticId,
-      itemId: item.itemId,
-      itemName: item.name,
+      balance: result.balance,
+      cosmeticId: result.cosmeticId,
+      itemId: result.itemId,
+      itemName: result.itemName,
     });
   } catch (error) {
     if (/coins|enough|required/.test(error.message)) return res.status(400).json({ error: error.message });

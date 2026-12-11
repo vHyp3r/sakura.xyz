@@ -14,9 +14,7 @@ function getCooldownMs() {
   return (Number.isFinite(seconds) && seconds >= 0 ? seconds : DEFAULT_COOLDOWN_SECONDS) * 1000;
 }
 
-function normalizeUsername(username) {
-  return String(username || '').trim().toLowerCase();
-}
+const { normalizeUsername } = require('./shopHelpers');
 
 async function getBalancesCollection() {
   const status = await getDataStoreStatus();
