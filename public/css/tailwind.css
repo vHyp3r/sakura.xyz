@@ -2120,6 +2120,10 @@ h1, h2, h3, h4, .brand-wordmark {
   padding-bottom: 0.125rem;
 }
 
+.pt-3 {
+  padding-top: 0.75rem;
+}
+
 .pt-8 {
   padding-top: 2rem;
 }

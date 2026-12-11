@@ -14,8 +14,10 @@ const {
     thumbnailFallback,
     incrementDownloads,
     isPackApproved,
+    setPackRating,
     summarizeRatings,
 } = require('../src/services/packService');
+const csrfProtection = require('../src/lib/csrfProtection');
 const { getAccountSession } = require('../src/services/accountAuth');
 const { getAdminSession } = require('../src/services/adminAuth');
 const { countPackFavorites, getAccountById } = require('../src/services/accountService');
@@ -96,7 +98,7 @@ function buildShareMeta(pack, siteUrl) {
     };
 }
 
-router.get('/:id', async (req, res, next) => {
+router.get('/:id', csrfProtection, async (req, res, next) => {
     try {
         const pack = await getPackById(req.params.id);
         if (!pack) {
@@ -135,9 +137,37 @@ router.get('/:id', async (req, res, next) => {
         share: buildShareMeta(pack, res.locals.siteUrl),
         noindex: !isPackApproved(pack),
         fileAvailable: Boolean((filePath && fs.existsSync(filePath)) || storedFile),
+        // The stars work without a script, so the page carries a token for the
+        // form that posts the vote.
+        csrfToken: req.csrfToken(),
     });
     } catch (error) {
         next(error);
+    }
+});
+
+// The no-script path for a vote: one value in a form, then back to the page.
+// The page script uses the JSON route instead.
+router.post('/:id/rate', csrfProtection, async (req, res, next) => {
+    try {
+        const pack = await getPackById(req.params.id);
+        if (!pack) return renderNotFound(res);
+        const session = getAccountSession(req);
+        if (!session) return res.redirect(`/login?returnTo=${encodeURIComponent(`/packs/${pack._id}`)}`);
+        // The owner cannot rate their own pack, as on the JSON route.
+        if (pack.uploaderId && String(pack.uploaderId) === String(session.accountId)) {
+            return res.redirect(`/packs/${pack._id}`);
+        }
+
+        const value = Number(req.body.value);
+        if (!Number.isInteger(value) || value < 0 || value > 5) {
+            return res.redirect(`/packs/${pack._id}`);
+        }
+
+        await setPackRating(pack._id, session.accountId, value);
+        return res.redirect(`/packs/${pack._id}`);
+    } catch (error) {
+        return next(error);
     }
 });
 

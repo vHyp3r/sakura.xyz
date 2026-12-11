@@ -60,6 +60,35 @@ function detailLocals(overrides = {}) {
   };
 }
 
+test('the pack page shows the average, the count, the vote and the favorite', async () => {
+  const html = await render('packs/detail.ejs', detailLocals());
+
+  assert.match(html, /4\.5/);
+  assert.match(html, /2 ratings/);
+  assert.match(html, /Your vote|4/);
+  assert.match(html, /♥ Favorited/);
+  assert.match(html, /aria-pressed="true"/);
+  assert.match(html, /3 favorites/);
+  // The no-script form carries the token and this viewer's value.
+  assert.match(html, /name="_csrf" value="test-token"/);
+  assert.match(html, /<option value="4" selected>4 stars<\/option>/);
+  assert.match(html, /Tap the same star again/);
+});
+
+test('the pack page invites a visitor to sign in and shows no vote', async () => {
+  const html = await render('packs/detail.ejs', detailLocals({
+    rating: { average: 0, count: 0, value: 0 },
+    favorited: false,
+    favoriteCount: 0,
+    signedIn: false,
+  }));
+
+  assert.match(html, /No ratings yet/);
+  assert.match(html, /Sign in<\/a> to rate this pack/);
+  assert.match(html, /♡ Favorite/);
+  assert.match(html, /0 favorites/);
+});
+
 test('a card shows the average, the count and the viewer vote', async () => {
   const html = await render('partials/rating-line.ejs', {
     pack: makePack({ ratingAverage: 4.9, ratingCount: 12 }),

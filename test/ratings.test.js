@@ -237,6 +237,18 @@ test('a vote of zero takes the rating back', async () => {
   assert.equal(stored.ratingSum, 0);
 });
 
+test('the owner cannot rate their own pack', async () => {
+  const account = await createAccount();
+  const pack = await Pack.create({ name: 'Own pack', file: 'gridfs:test', uploaderId: String(account._id) });
+
+  const { res, failure } = await rate(account, pack._id, 5);
+
+  assert.equal(failure, null);
+  assert.equal(res.statusCode, 403);
+  assert.match(res.body.error, /own pack/);
+  assert.equal((await storedRatings(pack._id)).length, 0);
+});
+
 test('the repair keeps the newest row of one account and rebuilds the summary', async () => {
   const account = await createAccount();
   const pack = await Pack.create({
