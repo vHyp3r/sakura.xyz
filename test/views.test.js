@@ -100,6 +100,38 @@ test('a card shows the average, the count and the viewer vote', async () => {
   assert.match(html, /your vote 5/);
 });
 
+test('the favorites page lists the saved packs with the card and a next link', async () => {
+  const pack = makePack({ ratingAverage: 4.5, ratingCount: 2 });
+  const html = await render('favorites/index.ejs', {
+    title: 'Your favorites',
+    packs: [pack],
+    pagination: { page: 1, limit: 24, total: 30, totalPages: 2, hasPrev: false, hasNext: true },
+    total: 30,
+    myRatings: new Map([[pack._id, 5]]),
+    thumbnailUrl: () => '/images/default-thumbnail.svg',
+  });
+
+  assert.match(html, /Your collection/);
+  assert.match(html, /Sakura Bloom 128x/);
+  assert.match(html, /4\.5/);
+  assert.match(html, /your vote 5/);
+  assert.match(html, /href="\/favorites\?page=2"/);
+});
+
+test('the favorites page invites an account with no favorites to browse', async () => {
+  const html = await render('favorites/index.ejs', {
+    title: 'Your favorites',
+    packs: [],
+    pagination: { page: 1, limit: 24, total: 0, totalPages: 0, hasPrev: false, hasNext: false },
+    total: 0,
+    myRatings: new Map(),
+    thumbnailUrl: () => '/images/default-thumbnail.svg',
+  });
+
+  assert.match(html, /No favorites yet/);
+  assert.match(html, /href="\/packs"/);
+});
+
 test('a card without votes says so and shows no viewer vote', async () => {
   const html = await render('partials/rating-line.ejs', {
     pack: makePack({ ratingAverage: 0, ratingCount: 0 }),

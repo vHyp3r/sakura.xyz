@@ -46,6 +46,7 @@ const { setAccountSession } = require('../src/services/accountAuth');
 const { getPackById, summarizeRatings, rebuildPackRatings } = require('../src/services/packService');
 const Pack = require('../models/Pack');
 const router = require('../routes/api');
+const favoritesRouter = require('../routes/favorites');
 
 // Express runs [authLimiter, handler]; the handler is the logic under test, so
 // the tests skip the rate limiter and the HTTP layer.
@@ -58,6 +59,14 @@ function routeHandler(path) {
 
 const ratingHandler = routeHandler('/packs/:id/rating');
 const favoriteHandler = routeHandler('/packs/:id/library');
+
+function pageHandler(expressRouter, path) {
+  const layer = expressRouter.stack.find((entry) => entry.route && entry.route.path === path);
+  if (!layer) throw new Error(`${path} is not registered on the favorites router.`);
+  return layer.route.stack[layer.route.stack.length - 1].handle;
+}
+
+const favoritesPage = pageHandler(favoritesRouter, '/');
 
 let accountSequence = 0;
 
@@ -123,6 +132,26 @@ async function rate(account, packId, value) {
 
 async function favorite(account, packId) {
   return callApi(favoriteHandler, account, { id: String(packId) });
+}
+
+// A page handler needs a redirect and a render instead of a JSON answer.
+async function callPage(handler, account, query = {}) {
+  const res = createResponse();
+  res.redirect = (target) => {
+    res.redirectTo = target;
+    return res;
+  };
+  res.render = (view, locals) => {
+    res.view = view;
+    res.locals = locals;
+    return res;
+  };
+  const req = { headers: account ? { cookie: sessionCookie(account) } : {}, query };
+  let failure = null;
+  await handler(req, res, (error) => {
+    failure = error;
+  });
+  return { res, failure };
 }
 
 async function storedRatings(packId) {
@@ -323,6 +352,47 @@ test('two ratings from one account at once keep one row and one vote', async () 
   assert.equal(mine.length, 1, 'one account must keep one row after two taps');
   assert.ok([2, 4].includes(Number(mine[0].value)), 'the stored value must be one of the two taps');
   assert.equal(summarizeRatings({ ratings: rows }, account._id).count, 2);
+});
+
+test('the favorites page lists saved packs newest first and needs a sign-in', async () => {
+  const account = await createAccount();
+  const older = await createPack('Saved first');
+  const newer = await createPack('Saved second');
+  await favorite(account, older._id);
+  await favorite(account, newer._id);
+
+  const { res, failure } = await callPage(favoritesPage, account);
+  assert.equal(failure, null);
+  assert.equal(res.view, 'favorites/index');
+  assert.deepEqual(res.locals.packs.map((pack) => pack.name), ['Saved second', 'Saved first']);
+  assert.equal(res.locals.total, 2);
+
+  const visitor = await callPage(favoritesPage, null);
+  assert.equal(visitor.res.redirectTo, '/login?returnTo=%2Ffavorites');
+});
+
+test('the favorites page splits a long list into pages', async () => {
+  const account = await createAccount();
+  // One more than a page, so the last save must land alone on page two.
+  const many = await Pack.insertMany(Array.from({ length: 25 }, (_, index) => ({
+    name: `Saved ${String(index + 1).padStart(2, '0')}`,
+    file: 'gridfs:test',
+    status: 'approved',
+  })));
+  for (const pack of many) {
+    await favorite(account, pack._id);
+  }
+
+  const first = await callPage(favoritesPage, account);
+  assert.equal(first.failure, null);
+  assert.equal(first.res.locals.packs.length, 24, 'the first page holds a page of packs');
+  assert.equal(first.res.locals.pagination.totalPages, 2);
+  assert.deepEqual(first.res.locals.packs[0].name, 'Saved 25', 'the newest save comes first');
+
+  const second = await callPage(favoritesPage, account, { page: '2' });
+  assert.equal(second.failure, null);
+  assert.deepEqual(second.res.locals.packs.map((pack) => pack.name), ['Saved 01']);
+  assert.equal(second.res.locals.total, 25);
 });
 
 test('a favorite toggles on and off and the count follows', async () => {
