@@ -186,6 +186,18 @@
 		.profile-list-item{border-top:1px solid var(--line);padding:10px 0;font-size:.85rem;color:var(--muted)}
 		.profile-list-item:first-child{border-top:0}
 		.profile-list-item strong{display:block;margin-bottom:2px;color:var(--ink);font-size:.85rem}
+		.rating-panel{display:grid;gap:10px;margin:10px 0 4px}
+		.rating-total{margin:0;color:var(--muted);font-size:.85rem}
+		.rating-bars{display:grid;gap:6px}
+		.rating-bar{display:flex;align-items:center;gap:8px;font-size:.78rem;color:var(--muted)}
+		.rating-star{flex:none;width:36px;color:var(--accent-text)}
+		.rating-track{flex:1;height:8px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden}
+		.rating-fill{display:block;height:100%;border-radius:999px;background-image:linear-gradient(to right,#ec4899,#db2777)}
+		.rating-count{flex:none;width:40px;text-align:right;color:var(--ink)}
+		.rating-packs{display:grid;gap:4px;margin-top:2px}
+		.rating-pack{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:.82rem;color:var(--muted)}
+		.rating-pack a{color:var(--ink);font-weight:600;text-decoration:none}
+		.rating-pack a:hover{color:var(--accent-text)}
 	</style>
 </head>
 <body>
@@ -247,12 +259,12 @@
 				<div class="card" id="notifications"><div class="privacy"><div><h3>Show email address</h3><p>Let other members contact you by email.</p></div><label class="switch"><input id="showEmail" data-setting="showEmail" type="checkbox"><span class="slider"></span></label></div></div>
 				<div class="card"><div class="privacy"><div><h3>Search listing</h3><p>Show your profile in the "Find people" search results. Turning this off does not hide your profile page: anyone with your /u/... link can still open it.</p></div><label class="switch"><input id="discoverable" data-setting="discoverable" type="checkbox" checked aria-label="Show my profile in search results"><span class="slider"></span></label></div></div>
 				<div class="card" id="appearance"><div class="card-head"><h2>Cosmetic locker</h2><p>Every item you own from the Sakura Shop. Pick one below to show it on your profile.</p></div><div class="locker-grid" id="lockerGrid"></div><div class="cosmetic-grid"><div class="cosmetic-field"><label for="avatarCosmetic">Avatar cosmetic<select id="avatarCosmetic"><option value="">Default initials</option></select></label></div><div class="cosmetic-field"><label for="profileBackground">Profile background<select id="profileBackground"><option value="">Default background</option></select></label></div><div class="cosmetic-field"><label for="profileTheme">Profile theme<select id="profileTheme"><option value="">Default theme</option></select></label></div></div><div class="cosmetic-status" id="cosmeticStatus">Visit the Shop to unlock cosmetics.</div></div>
-				<div class="card" id="activity"><div class="card-head"><h2>Your activity</h2><p>Stats, published packs, favorites, liked packs and your comments.</p></div><div class="profile-metrics" id="profileMetrics"></div><p class="hint"><span id="profilePackCount">0</span> packs · <span id="profileDownloads">0</span> downloads · <span id="profileViews">0</span> views · <span id="profileLikes">0</span> likes</p><h3>Published packs</h3><div class="profile-pack-grid" id="profilePacks"></div><h3>Favorites</h3><div class="profile-pack-grid" id="savedPacks"></div><h3>Liked packs</h3><div class="profile-pack-grid" id="profileLiked"></div><h3>Your comments</h3><div id="profileComments"></div></div>
+				<div class="card" id="activity"><div class="card-head"><h2>Your activity</h2><p>Stats, published packs, favorites, liked packs and your comments.</p></div><div class="profile-metrics" id="profileMetrics"></div><p class="hint"><span id="profilePackCount">0</span> packs · <span id="profileDownloads">0</span> downloads · <span id="profileViews">0</span> views · <span id="profileLikes">0</span> likes</p><h3>How your packs rate</h3><div class="rating-panel" id="profileRatings"></div><h3>Published packs</h3><div class="profile-pack-grid" id="profilePacks"></div><h3>Favorites</h3><div class="profile-pack-grid" id="savedPacks"></div><h3>Liked packs</h3><div class="profile-pack-grid" id="profileLiked"></div><h3>Your comments</h3><div id="profileComments"></div></div>
 				<button class="button danger" type="button">Delete profile</button>
 			</section>
 		</div>
 	</main>
 	<script src="/js/csrf-fetch.js"></script>
-	<script src="/profile-assets/profile.js?v=20261027" defer></script>
+	<script src="/profile-assets/profile.js?v=20261211" defer></script>
 </body>
 </html>

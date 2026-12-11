@@ -274,6 +274,76 @@
 			}
 		};
 
+		// How the account's own packs rate: the votes of the last 30 days for each
+		// pack, and how many votes each star got. The votes carry their date, so
+		// the server can count both from the stored list.
+		const renderRatingPanel = (panel, data) => {
+			panel.replaceChildren();
+			const days = Number(data.days || 30);
+			const total = Number(data.totalVotes || 0);
+			const recent = Number(data.recentVotes || 0);
+
+			const line = document.createElement('p');
+			line.className = 'rating-total';
+			line.textContent = total
+				? `${total.toLocaleString()} vote${total === 1 ? '' : 's'} · ${recent.toLocaleString()} in the last ${days} days`
+				: 'No votes yet. A rating on one of your packs appears here.';
+			panel.appendChild(line);
+
+			const histogram = Array.isArray(data.histogram) ? data.histogram : [];
+			const peak = Math.max(1, ...histogram.map((row) => Number(row.count || 0)));
+			const bars = document.createElement('div');
+			bars.className = 'rating-bars';
+			histogram.forEach((row) => {
+				const bar = document.createElement('div');
+				bar.className = 'rating-bar';
+				const star = document.createElement('span');
+				star.className = 'rating-star';
+				star.textContent = `${row.value} ★`;
+				const track = document.createElement('span');
+				track.className = 'rating-track';
+				const fill = document.createElement('span');
+				fill.className = 'rating-fill';
+				fill.style.width = `${Math.round((Number(row.count || 0) / peak) * 100)}%`;
+				track.appendChild(fill);
+				const count = document.createElement('span');
+				count.className = 'rating-count';
+				count.textContent = Number(row.count || 0).toLocaleString();
+				bar.append(star, track, count);
+				bars.appendChild(bar);
+			});
+			panel.appendChild(bars);
+
+			const packs = Array.isArray(data.packs) ? data.packs : [];
+			if (!packs.length) return;
+			const list = document.createElement('div');
+			list.className = 'rating-packs';
+			packs.forEach((pack) => {
+				const row = document.createElement('div');
+				row.className = 'rating-pack';
+				const link = document.createElement('a');
+				link.href = `/packs/${encodeURIComponent(pack.id)}`;
+				link.textContent = pack.name;
+				const meta = document.createElement('span');
+				meta.textContent = `${Number(pack.recentVotes || 0)} in ${days} days · ${Number(pack.votes || 0)} total`;
+				row.append(link, meta);
+				list.appendChild(row);
+			});
+			panel.appendChild(list);
+		};
+
+		const loadRatingPanel = async () => {
+			const panel = document.querySelector('#profileRatings');
+			if (!panel) return;
+			try {
+				const response = await fetch('/api/account/rating-summary', { cache: 'no-store' });
+				if (!response.ok) throw new Error('Could not load your ratings.');
+				renderRatingPanel(panel, await response.json());
+			} catch (error) {
+				panel.textContent = error.message;
+			}
+		};
+
 		const setupProfileTabs = () => {
 			const tabs = document.querySelectorAll('[data-profile-tab]');
 			const panels = document.querySelectorAll('[data-profile-panel]');
@@ -446,6 +516,7 @@
 			} catch (error) {
 				setStatus(error.message);
 			}
+			await loadRatingPanel();
 		});
 		updateAvatar();
 		applyAppearance();

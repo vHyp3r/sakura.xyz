@@ -25,7 +25,7 @@ const {
 const { claimDailyCoins, clearPendingRankPurchase, getBalance, getPendingRankPurchase, listBalances, refundPendingRankPurchase, runRankPurchase, setBalance } = require('../src/services/coinService');
 const { clearAccountSession, getAccountSession, setAccountSession } = require('../src/services/accountAuth');
 const { authenticateAccount, claimRankUpgrade, countPackFavorites, getAccountById, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank } = require('../src/services/accountService');
-const { addPackComment, getPackById, getPacksByIds, recordPackView, setPackRating, storePackBuffer, thumbnailUrl, togglePackList, isPackApproved } = require('../src/services/packService');
+const { addPackComment, getPackById, getPacksByIds, getUploaderRatingSummary, recordPackView, setPackRating, storePackBuffer, thumbnailUrl, togglePackList, isPackApproved } = require('../src/services/packService');
 const Pack = require('../models/Pack');
 const { BADGES, RANKS } = require('../src/services/ranks');
 const {
@@ -331,6 +331,25 @@ router.get('/account/library', async (req, res, next) => {
       image: thumbnailUrl(pack),
     }));
     res.json({ packs });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// The uploader's own view of how their packs rate: the votes each pack got in
+// the last 30 days, and how many votes each star got. The votes carry the day
+// they were given, so the count needs no extra record.
+router.get('/account/rating-summary', async (req, res, next) => {
+  try {
+    const session = getAccountSession(req);
+    if (!session) return res.status(401).json({ error: 'Account authentication required.' });
+    const account = await getAccountById(session.accountId);
+    if (!account) return res.status(404).json({ error: 'Account not found.' });
+    const summary = await getUploaderRatingSummary({
+      accountId: session.accountId,
+      username: account.username,
+    });
+    res.json(summary);
   } catch (error) {
     next(error);
   }

@@ -43,7 +43,7 @@ const { getDataStoreStatus } = require('../src/services/dataStore');
 const { getAccountConnection } = require('../src/services/accountStore');
 const { countPackFavorites, registerAccount } = require('../src/services/accountService');
 const { setAccountSession } = require('../src/services/accountAuth');
-const { getPackById, summarizeRatings, rebuildPackRatings } = require('../src/services/packService');
+const { getPackById, summarizeRatings, rebuildPackRatings, getUploaderRatingSummary } = require('../src/services/packService');
 const Pack = require('../models/Pack');
 const router = require('../routes/api');
 const favoritesRouter = require('../routes/favorites');
@@ -67,6 +67,7 @@ function pageHandler(expressRouter, path) {
 }
 
 const favoritesPage = pageHandler(favoritesRouter, '/');
+const ratingSummaryHandler = routeHandler('/account/rating-summary');
 
 let accountSequence = 0;
 
@@ -348,6 +349,59 @@ test('a query update of the votes writes the numbers with them', async () => {
 
   await Pack.updateOne({ _id: pack._id }, { $set: { ratings: [] } });
   assert.deepEqual(await numbers(), [0, 0, 0], 'an empty list must clear the numbers');
+});
+
+test('the uploader summary counts votes per pack and per star', async () => {
+  const account = await createAccount();
+  const recent = new Date();
+  const old = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000);
+
+  await Pack.create({
+    name: 'Rated pack',
+    file: 'gridfs:test',
+    uploaderId: String(account._id),
+    ratings: [
+      { accountId: 'vote-a', value: 5, createdAt: recent },
+      { accountId: 'vote-b', value: 3, createdAt: old },
+      { accountId: 'vote-c', value: 5, createdAt: recent },
+    ],
+  });
+  await Pack.create({
+    name: 'Old pack',
+    file: 'gridfs:test',
+    uploaderId: String(account._id),
+    ratings: [{ accountId: 'vote-d', value: 1, createdAt: old }],
+  });
+
+  const summary = await getUploaderRatingSummary({ accountId: account._id });
+
+  assert.equal(summary.days, 30);
+  assert.equal(summary.totalVotes, 4, 'every vote counts once');
+  assert.equal(summary.recentVotes, 2, 'only the votes of the last 30 days count as recent');
+  assert.deepEqual(Object.fromEntries(summary.histogram.map((row) => [row.value, row.count])), { 1: 1, 2: 0, 3: 1, 4: 0, 5: 2 });
+  assert.deepEqual(summary.packs.map((pack) => pack.name), ['Rated pack', 'Old pack'], 'the pack with recent votes comes first');
+  assert.equal(summary.packs[0].recentVotes, 2);
+  assert.equal(summary.packs[1].recentVotes, 0);
+  assert.equal(summary.packs[0].average, 4.3);
+});
+
+test('the rating summary endpoint needs a session and answers the owner', async () => {
+  const account = await createAccount();
+  await Pack.create({
+    name: 'Endpoint pack',
+    file: 'gridfs:test',
+    uploaderId: String(account._id),
+    ratings: [{ accountId: 'vote-e', value: 4, createdAt: new Date() }],
+  });
+
+  const visitor = await callApi(ratingSummaryHandler, null, {});
+  assert.equal(visitor.res.statusCode, 401, 'a visitor must not read an uploader summary');
+
+  const owner = await callApi(ratingSummaryHandler, account, {});
+  assert.equal(owner.failure, null);
+  assert.equal(owner.res.body.totalVotes, 1);
+  assert.equal(owner.res.body.packs[0].name, 'Endpoint pack');
+  assert.equal(owner.res.body.packs[0].recentVotes, 1);
 });
 
 test('a change to one row of the list writes the numbers', async () => {
