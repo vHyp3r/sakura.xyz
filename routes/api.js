@@ -25,7 +25,7 @@ const {
 const { claimDailyCoins, clearPendingRankPurchase, getBalance, getPendingRankPurchase, listBalances, refundPendingRankPurchase, runRankPurchase, setBalance } = require('../src/services/coinService');
 const { clearAccountSession, getAccountSession, setAccountSession } = require('../src/services/accountAuth');
 const { authenticateAccount, claimRankUpgrade, countPackFavorites, getAccountById, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank } = require('../src/services/accountService');
-const { addPackComment, getPackById, getPacksByIds, recordPackView, setPackRating, storePackBuffer, togglePackList, isPackApproved } = require('../src/services/packService');
+const { addPackComment, getPackById, getPacksByIds, recordPackView, setPackRating, storePackBuffer, thumbnailUrl, togglePackList, isPackApproved } = require('../src/services/packService');
 const Pack = require('../models/Pack');
 const { BADGES, RANKS } = require('../src/services/ranks');
 const {
@@ -305,12 +305,20 @@ router.patch('/account/profile', async (req, res, next) => {
   }
 });
 
+// The list of favorite packs. Each row carries the same small set of fields the
+// mobile cards need, so the page does not have to know how a cover is stored.
 router.get('/account/library', async (req, res, next) => {
   try {
     const session = getAccountSession(req);
     if (!session) return res.status(401).json({ error: 'Account authentication required.' });
     const account = await getAccountById(session.accountId);
-    const packs = await getPacksByIds(account?.savedPacks || []);
+    const packs = (await getPacksByIds(account?.savedPacks || [])).map((pack) => ({
+      id: String(pack._id),
+      name: pack.name,
+      uploader: pack.uploader,
+      resolution: pack.resolution,
+      image: thumbnailUrl(pack),
+    }));
     res.json({ packs });
   } catch (error) {
     next(error);

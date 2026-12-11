@@ -48,8 +48,8 @@
     profile: {
       eyebrow: 'Your account',
       title: 'Profile',
-      description: 'Your locker shows every item you own.',
-      load: 'locker',
+      description: 'Your favorites and the items you own.',
+      load: 'profile',
     },
   };
 
@@ -169,6 +169,7 @@
     meta.textContent = `by ${pack.uploader || 'Anonymous'}${pack.resolution ? ` · ${pack.resolution}` : ''}`;
 
     body.append(name, meta);
+
     link.append(body);
     return link;
   }
@@ -226,9 +227,7 @@
     return cards;
   }
 
-  async function loadLockerCards() {
-    const meResponse = await fetch('/api/account/me', { cache: 'no-store' });
-    const me = meResponse.ok ? await meResponse.json() : {};
+  async function loadLockerCards(me) {
 
     if (!me.authenticated) {
       return [
@@ -258,6 +257,35 @@
     }
     cards.push({ heading: 'Your keys', text: 'Redeem a rank key you own.', href: '/redeem', icon: '⌘' });
     return cards;
+  }
+
+  // A favorite is a saved pack, so the list comes from the same endpoint the
+  // pack page writes to. The profile tab shows it above the locker.
+  async function loadFavoriteNodes(me) {
+    if (!me.authenticated) {
+      return [note('Sign in to keep a list of your favorite packs.')];
+    }
+
+    const response = await fetch('/api/account/library', { cache: 'no-store' });
+    if (!response.ok) throw new Error('Unable to load your favorites.');
+    const data = await response.json();
+    const packs = (Array.isArray(data.packs) ? data.packs : []).filter((pack) => pack && pack.id);
+
+    if (!packs.length) {
+      return [note('No favorites yet. Tap Favorite on a pack to add it here.')];
+    }
+    return [makePackList(packs)];
+  }
+
+  async function loadProfileNodes() {
+    const meResponse = await fetch('/api/account/me', { cache: 'no-store' });
+    const me = meResponse.ok ? await meResponse.json() : {};
+
+    const nodes = [makeSection('Favorites')];
+    nodes.push(...(await loadFavoriteNodes(me)));
+    nodes.push(makeSection('Locker'));
+    nodes.push(...(await loadLockerCards(me)).map(makeCard));
+    return nodes;
   }
 
   let renderToken = 0;
@@ -325,11 +353,15 @@
 
     paint(view, viewName, [note('Loading…')]);
 
-    const loader = view.load === 'shop' ? loadShopCards : loadLockerCards;
-    loader()
-      .then((cards) => {
+    // The shop and the profile tab each build their own list of sections.
+    const loadNodes = view.load === 'shop'
+      ? () => loadShopCards().then((cards) => cards.map(makeCard))
+      : loadProfileNodes;
+
+    loadNodes()
+      .then((nodes) => {
         if (token !== renderToken) return;
-        paint(view, viewName, cards.map(makeCard));
+        paint(view, viewName, nodes);
         restoreScroll(viewName);
       })
       .catch(() => {
