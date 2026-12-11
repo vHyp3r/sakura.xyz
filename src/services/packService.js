@@ -370,8 +370,9 @@ function summarizeRatings(pack, accountId) {
   };
 }
 
-// An account keeps one rating per pack: the old value leaves before the new one
-// arrives, so a second vote changes the score instead of adding a vote.
+// An account keeps one rating per pack: the old row leaves as the new one
+// arrives, in one update. A pull and a push used to be two writes, so two taps
+// at once could leave the account with two rows and count it twice.
 async function setPackRating(id, accountId, value) {
   if (!mongoose.isValidObjectId(id) || !accountId) return null;
   const rating = Math.round(Number(value));
@@ -379,10 +380,25 @@ async function setPackRating(id, accountId, value) {
     throw new Error('Choose a rating from 1 to 5 stars.');
   }
 
-  await Pack.updateOne({ _id: id }, { $pull: { ratings: { accountId: String(accountId) } } });
-  const pack = await Pack.findByIdAndUpdate(
-    id,
-    { $push: { ratings: { accountId: String(accountId), value: rating, createdAt: new Date() } } },
+  const voter = String(accountId);
+  const pack = await Pack.findOneAndUpdate(
+    { _id: id },
+    [{
+      $set: {
+        ratings: {
+          $concatArrays: [
+            {
+              $filter: {
+                input: { $ifNull: ['$ratings', []] },
+                as: 'rating',
+                cond: { $ne: ['$$rating.accountId', voter] },
+              },
+            },
+            [{ accountId: voter, value: rating, createdAt: new Date() }],
+          ],
+        },
+      },
+    }],
     { new: true, projection: { ratings: 1 } }
   ).lean();
   if (!pack) return null;
