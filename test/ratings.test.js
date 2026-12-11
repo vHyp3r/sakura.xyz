@@ -40,7 +40,7 @@ process.env.ACCOUNT_SESSION_SECRET = 'rating-test-secret-0123456789abcdef';
 process.env.RANK_KEY_ENCRYPTION_SECRET = 'rating-key-test-secret-0123456789abcdefghij';
 
 const { getDataStoreStatus } = require('../src/services/dataStore');
-const { getAccountConnection } = require('../src/services/accountStore');
+const { getAccountCollection, getAccountConnection } = require('../src/services/accountStore');
 const { countPackFavorites, registerAccount } = require('../src/services/accountService');
 const { setAccountSession } = require('../src/services/accountAuth');
 const { getPackById, summarizeRatings, rebuildPackRatings, getUploaderRatingSummary } = require('../src/services/packService');
@@ -248,6 +248,43 @@ test('a rating writes the summary numbers with the vote', async () => {
   assert.equal(stored.ratingSum, 9);
   assert.equal(stored.ratingCount, 2);
   assert.equal(stored.ratingAverage, 4.5);
+});
+
+test('a new account moves the average less than an old one', async () => {
+  const pack = await createPack('Weighted average');
+  const oldAccount = await createAccount();
+  const newAccount = await createAccount();
+
+  // Put the first account 90 days back in time, so its vote has full weight.
+  await (await getAccountCollection()).updateOne(
+    { username: oldAccount.username },
+    { $set: { createdAt: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000) } }
+  );
+
+  const oldVote = await rate(oldAccount, pack._id, 5);
+  assert.equal(oldVote.failure, null);
+  assert.equal(oldVote.res.body.average, 5, 'the first vote sets the average');
+
+  const newVote = await rate(newAccount, pack._id, 1);
+  assert.equal(newVote.failure, null);
+  // 5 at full weight and 1 at a quarter: 5.25 / 1.25 = 4.2.
+  assert.equal(newVote.res.body.average, 4.2, 'the new vote must count for a quarter');
+  assert.equal(newVote.res.body.count, 2, 'the count still counts every vote');
+
+  const stored = await Pack.findById(pack._id).lean();
+  assert.equal(stored.ratingSum, 6, 'the sum still adds each value');
+  assert.equal(stored.ratingCount, 2, 'the count still counts each vote');
+  assert.equal(stored.ratingAverage, 4.2, 'the stored average must weigh the votes');
+
+  const rows = await storedRatings(pack._id);
+  const weights = rows.map((row) => Number(row.weight)).sort((a, b) => a - b);
+  assert.deepEqual(weights, [0.25, 1], 'each row must keep the weight of its vote');
+
+  // The guard works the weighted average out again when a row changes.
+  const rowIndex = rows.findIndex((row) => String(row.accountId) === String(newAccount._id));
+  await Pack.updateOne({ _id: pack._id }, { $set: { [`ratings.${rowIndex}.weight`]: 1 } });
+  const guarded = await Pack.findById(pack._id).lean();
+  assert.equal(guarded.ratingAverage, 3, 'an equal weight must give the plain average');
 });
 
 test('a vote of zero takes the rating back', async () => {

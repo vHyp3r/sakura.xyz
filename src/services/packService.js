@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const fs = require('fs');
 const Pack = require('../../models/Pack');
 const PackView = require('../../models/PackView');
+const { rowWeight, voteWeight } = require('../lib/ratingWeight');
 
 function normalizeTags(tags) {
   const values = Array.isArray(tags) ? tags : String(tags || '').split(',');
@@ -380,15 +381,19 @@ function readRatings(pack) {
 
 // What the detail page needs for the stars: the average to one decimal, how
 // many people voted, and the value this viewer gave (0 when they have not).
+// The average weighs each vote by the age of the account behind it, so a
+// brand-new account cannot move a pack as much as an old one. The count stays
+// a plain count of the votes.
 function summarizeRatings(pack, accountId) {
   const ratings = readRatings(pack);
   const count = ratings.length;
-  const sum = ratings.reduce((total, rating) => total + Number(rating.value), 0);
+  const totalWeight = ratings.reduce((total, rating) => total + rowWeight(rating), 0);
+  const weightedSum = ratings.reduce((total, rating) => total + Number(rating.value) * rowWeight(rating), 0);
   const mine = accountId
     ? ratings.find((rating) => String(rating.accountId) === String(accountId))
     : null;
   return {
-    average: count ? Math.round((sum / count) * 10) / 10 : 0,
+    average: totalWeight ? Math.round((weightedSum / totalWeight) * 10) / 10 : 0,
     count,
     value: mine ? Number(mine.value) : 0,
   };
@@ -400,7 +405,13 @@ function ratingSummary(ratings) {
   const list = Array.isArray(ratings) ? ratings : [];
   const count = list.length;
   const sum = list.reduce((total, row) => total + Number(row.value || 0), 0);
-  return { sum, count, average: count ? Math.round((sum / count) * 10) / 10 : 0 };
+  const totalWeight = list.reduce((total, row) => total + rowWeight(row), 0);
+  const weightedSum = list.reduce((total, row) => total + Number(row.value || 0) * rowWeight(row), 0);
+  return {
+    sum,
+    count,
+    average: totalWeight ? Math.round((weightedSum / totalWeight) * 10) / 10 : 0,
+  };
 }
 
 // A pack can hold one account twice: the old write made two steps. The newest
@@ -421,7 +432,10 @@ function collapseRatings(ratings) {
 // An account keeps one rating per pack: the old row leaves as the new one
 // arrives, in one update. The same update writes the summary numbers, so a
 // card never has to read the votes. A value of 0 takes the vote back.
-async function setPackRating(id, accountId, value) {
+//
+// The row keeps the weight of the vote, from the age of the account that gives
+// it, so the average and the model guard agree on the same numbers.
+async function setPackRating(id, accountId, value, { voterCreatedAt = null } = {}) {
   if (!mongoose.isValidObjectId(id) || !accountId) return null;
   const rating = Math.round(Number(value));
   if (!Number.isFinite(rating) || rating < 0 || rating > RATING_MAX) {
@@ -429,6 +443,7 @@ async function setPackRating(id, accountId, value) {
   }
 
   const voter = String(accountId);
+  const weight = voteWeight(voterCreatedAt);
   const others = {
     $filter: {
       input: { $ifNull: ['$ratings', []] },
@@ -444,7 +459,7 @@ async function setPackRating(id, accountId, value) {
         $set: {
           ratings: rating === 0
             ? others
-            : { $concatArrays: [others, [{ accountId: voter, value: rating, createdAt: new Date() }]] },
+            : { $concatArrays: [others, [{ accountId: voter, value: rating, weight, createdAt: new Date() }]] },
         },
       },
       {
@@ -455,7 +470,33 @@ async function setPackRating(id, accountId, value) {
             $cond: [
               { $eq: [{ $size: '$ratings' }, 0] },
               0,
-              { $round: [{ $divide: [{ $sum: '$ratings.value' }, { $size: '$ratings' }] }, 1] },
+              {
+                $round: [
+                  {
+                    $divide: [
+                      {
+                        $sum: {
+                          $map: {
+                            input: '$ratings',
+                            as: 'row',
+                            in: { $multiply: ['$$row.value', { $ifNull: ['$$row.weight', 1] }] },
+                          },
+                        },
+                      },
+                      {
+                        $sum: {
+                          $map: {
+                            input: '$ratings',
+                            as: 'row',
+                            in: { $ifNull: ['$$row.weight', 1] },
+                          },
+                        },
+                      },
+                    ],
+                  },
+                  1,
+                ],
+              },
             ],
           },
         },
@@ -509,11 +550,14 @@ async function getUploaderRatingSummary({ accountId, username, days = RATING_SUM
   const rows = packs.map((pack) => {
     const ratings = readRatings(pack);
     let packRecent = 0;
-    let sum = 0;
+    let weightedSum = 0;
+    let totalWeight = 0;
 
     ratings.forEach((rating) => {
       const value = Number(rating.value);
-      sum += value;
+      const weight = rowWeight(rating);
+      weightedSum += value * weight;
+      totalWeight += weight;
       totalVotes += 1;
       const bucket = histogram[value - 1];
       if (bucket) bucket.count += 1;
@@ -529,7 +573,7 @@ async function getUploaderRatingSummary({ accountId, username, days = RATING_SUM
       name: pack.name,
       votes: ratings.length,
       recentVotes: packRecent,
-      average: ratings.length ? Math.round((sum / ratings.length) * 10) / 10 : 0,
+      average: totalWeight ? Math.round((weightedSum / totalWeight) * 10) / 10 : 0,
     };
   }).sort((a, b) => b.recentVotes - a.recentVotes || b.votes - a.votes || String(a.name).localeCompare(String(b.name)));
 

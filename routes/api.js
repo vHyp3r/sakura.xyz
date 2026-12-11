@@ -451,7 +451,15 @@ router.post('/packs/:id/rating', reactionLimiter, async (req, res, next) => {
     if (pack.uploaderId && String(pack.uploaderId) === String(session.accountId)) {
       return res.status(403).json({ error: 'You cannot rate your own pack.' });
     }
-    const rating = await setPackRating(req.params.id, session.accountId, req.body.value);
+    // The age of the voter sets how much the vote counts, so a new account
+    // cannot move the average as much as an old one.
+    const voter = await getAccountById(session.accountId);
+    const rating = await setPackRating(
+      req.params.id,
+      session.accountId,
+      req.body.value,
+      { voterCreatedAt: voter && voter.createdAt }
+    );
     if (!rating) return res.status(404).json({ error: 'Pack not found.' });
     // setPackRating answers with the new average, the new count and this
     // account's value, so the stars update from one response.
