@@ -275,6 +275,26 @@ test('the repair keeps the newest row of one account and rebuilds the summary', 
   assert.equal(stored.ratingAverage, 3);
 });
 
+test('the repair reads packs in batches and fixes every one', async () => {
+  const voters = [await createAccount(), await createAccount()];
+  const packs = await Pack.insertMany([
+    { name: 'Batch five', file: 'gridfs:test', ratings: [{ accountId: String(voters[0]._id), value: 5 }] },
+    { name: 'Batch none', file: 'gridfs:test', ratings: [] },
+    { name: 'Batch four', file: 'gridfs:test', ratings: [{ accountId: String(voters[1]._id), value: 4 }] },
+  ]);
+
+  const report = await rebuildPackRatings({ apply: true, batchSize: 1 });
+
+  assert.equal(report.packs, await Pack.countDocuments({}), 'every pack must be read');
+  assert.ok(report.changed >= 2, 'a batch of one must still fix the packs with votes');
+
+  const fixed = await Pack.find({ _id: { $in: packs.map((pack) => pack._id) } }).lean();
+  const numbers = new Map(fixed.map((pack) => [pack.name, [pack.ratingCount, pack.ratingAverage]]));
+  assert.deepEqual(numbers.get('Batch five'), [1, 5]);
+  assert.deepEqual(numbers.get('Batch none'), [0, 0]);
+  assert.deepEqual(numbers.get('Batch four'), [1, 4]);
+});
+
 test('a rating needs a signed-in account', async () => {
   const pack = await createPack('Rating sign-in');
   const { res, failure } = await rate(null, pack._id, 5);

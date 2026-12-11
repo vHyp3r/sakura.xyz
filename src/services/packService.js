@@ -488,40 +488,64 @@ async function getMyRatings(packIds, accountId) {
 // A one-time pass over every pack: drop a second row for one account (the old
 // write could leave one) and rebuild the summary numbers. Run without apply to
 // see the count first.
-async function rebuildPackRatings({ apply = false } = {}) {
-  const packs = await Pack.find({}).select('ratings ratingSum ratingCount ratingAverage').lean();
-  const report = { packs: packs.length, duplicates: 0, changed: 0 };
-  const changes = [];
+//
+// The pass reads a small batch of packs, writes that batch, then reads the
+// next one. A large library never sits in memory at once, which matters on
+// boot, where the pass runs in the same process that serves traffic.
+const REBUILD_BATCH_SIZE = 200;
 
-  packs.forEach((pack) => {
-    const original = Array.isArray(pack.ratings) ? pack.ratings : [];
-    const kept = collapseRatings(original);
-    const summary = ratingSummary(kept);
-    const sameNumbers = Number(pack.ratingSum) === summary.sum
-      && Number(pack.ratingCount) === summary.count
-      && Number(pack.ratingAverage) === summary.average;
+async function rebuildPackRatings({ apply = false, batchSize = REBUILD_BATCH_SIZE } = {}) {
+  const limit = Math.max(1, Number(batchSize) || REBUILD_BATCH_SIZE);
+  const report = { packs: 0, duplicates: 0, changed: 0 };
+  let lastId = null;
 
-    if (kept.length !== original.length) report.duplicates += 1;
-    if (kept.length !== original.length || !sameNumbers) {
-      report.changed += 1;
-      changes.push({ id: pack._id, ratings: kept, ...summary });
+  for (;;) {
+    // Each batch starts after the last _id of the batch before it. The index
+    // answers this order, and the pass never changes an _id, so no pack is
+    // skipped and none is read twice. A skip offset would slow down as it
+    // walked a large collection.
+    const batch = await Pack.find(lastId ? { _id: { $gt: lastId } } : {})
+      .select('ratings ratingSum ratingCount ratingAverage')
+      .sort({ _id: 1 })
+      .limit(limit)
+      .lean();
+    if (!batch.length) break;
+
+    const changes = [];
+    batch.forEach((pack) => {
+      report.packs += 1;
+      const original = Array.isArray(pack.ratings) ? pack.ratings : [];
+      const kept = collapseRatings(original);
+      const summary = ratingSummary(kept);
+      const sameNumbers = Number(pack.ratingSum) === summary.sum
+        && Number(pack.ratingCount) === summary.count
+        && Number(pack.ratingAverage) === summary.average;
+
+      if (kept.length !== original.length) report.duplicates += 1;
+      if (kept.length !== original.length || !sameNumbers) {
+        report.changed += 1;
+        changes.push({ id: pack._id, ratings: kept, ...summary });
+      }
+    });
+
+    if (apply) {
+      for (const change of changes) {
+        await Pack.updateOne(
+          { _id: change.id },
+          {
+            $set: {
+              ratings: change.ratings,
+              ratingSum: change.sum,
+              ratingCount: change.count,
+              ratingAverage: change.average,
+            },
+          }
+        );
+      }
     }
-  });
 
-  if (apply) {
-    for (const change of changes) {
-      await Pack.updateOne(
-        { _id: change.id },
-        {
-          $set: {
-            ratings: change.ratings,
-            ratingSum: change.sum,
-            ratingCount: change.count,
-            ratingAverage: change.average,
-          },
-        }
-      );
-    }
+    lastId = batch[batch.length - 1]._id;
+    if (batch.length < limit) break;
   }
 
   return report;
