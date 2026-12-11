@@ -70,7 +70,7 @@
   const requireAction = async (action) => {
     try {
       const result = await action();
-      if (result.saved !== undefined) saveButton.textContent = result.saved ? '✓ SAVED TO LIBRARY' : '＋ ADD TO LIBRARY';
+      if (result.saved !== undefined) saveButton.textContent = result.saved ? '✓ In library' : '♡ Add to library';
       if (result.liked !== undefined) {
         likeButton.textContent = result.liked ? '♥' : '♡';
         document.querySelector('#packLikes').textContent = result.likes;
@@ -145,7 +145,7 @@
 
   loadAccount().then((account) => {
     if (!account) return;
-    saveButton.textContent = account.savedPacks?.includes(packId) ? '✓ SAVED TO LIBRARY' : '＋ ADD TO LIBRARY';
+    saveButton.textContent = account.savedPacks?.includes(packId) ? '✓ In library' : '♡ Add to library';
     likeButton.textContent = account.likedPacks?.includes(packId) ? '♥' : '♡';
   }).catch(() => {});
 })();

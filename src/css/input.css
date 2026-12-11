@@ -350,6 +350,37 @@
     color: #f9a8d4;
   }
 
+  .chip.active,
+  .chip[aria-pressed='true'] {
+    border-color: rgba(244, 114, 182, 0.6);
+    background-color: rgba(236, 72, 153, 0.18);
+    color: #f9a8d4;
+  }
+
+  .pack-comment {
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 1rem;
+    background-color: rgba(255, 255, 255, 0.04);
+    padding: 1rem;
+  }
+
+  .pack-comment strong {
+    @apply text-sm font-semibold text-white;
+  }
+
+  .pack-comment time {
+    @apply ml-2 text-xs text-gray-500;
+  }
+
+  .pack-comment p {
+    @apply mt-2 text-sm leading-relaxed text-gray-300;
+  }
+
+  .pack-comments-empty {
+    @apply rounded-2xl border border-dashed px-4 py-6 text-center text-sm text-gray-500;
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+
   .pagination-link {
     @apply inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium transition-colors duration-200;
     border: 1px solid rgba(255, 255, 255, 0.1);
