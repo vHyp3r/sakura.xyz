@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { rowWeight } = require('../src/lib/ratingWeight');
 
 const packSchema = new mongoose.Schema(
   {
@@ -34,6 +35,9 @@ const packSchema = new mongoose.Schema(
       type: [{
         accountId: String,
         value: Number,
+        // How much this vote counts, from the age of the voting account at the
+        // time of the vote. Votes written before this field existed count as 1.
+        weight: { type: Number, default: 1 },
         createdAt: { type: Date, default: Date.now },
       }],
       default: [],
@@ -114,6 +118,9 @@ const RATING_MAX = 5;
 
 // A value outside 1 to 5 is ignored, as the read side ignores it, so bad data in
 // the list cannot skew a card.
+//
+// The sum and the count stay plain, so a card can say "3 ratings". The average
+// uses the weight on each row, so a new account moves it less than an old one.
 function summarizeRatings(ratings) {
   const list = (Array.isArray(ratings) ? ratings : []).filter((rating) => {
     const value = Number(rating && rating.value);
@@ -121,10 +128,12 @@ function summarizeRatings(ratings) {
   });
   const count = list.length;
   const sum = list.reduce((total, rating) => total + Number(rating.value), 0);
+  const totalWeight = list.reduce((total, rating) => total + rowWeight(rating), 0);
+  const weightedSum = list.reduce((total, rating) => total + Number(rating.value) * rowWeight(rating), 0);
   return {
     ratingSum: sum,
     ratingCount: count,
-    ratingAverage: count ? Math.round((sum / count) * 10) / 10 : 0,
+    ratingAverage: totalWeight ? Math.round((weightedSum / totalWeight) * 10) / 10 : 0,
   };
 }
 

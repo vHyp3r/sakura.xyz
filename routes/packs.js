@@ -164,7 +164,8 @@ router.post('/:id/rate', csrfProtection, async (req, res, next) => {
             return res.redirect(`/packs/${pack._id}`);
         }
 
-        await setPackRating(pack._id, session.accountId, value);
+        const voter = await getAccountById(session.accountId);
+        await setPackRating(pack._id, session.accountId, value, { voterCreatedAt: voter && voter.createdAt });
         return res.redirect(`/packs/${pack._id}`);
     } catch (error) {
         return next(error);
