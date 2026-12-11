@@ -96,6 +96,32 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
           if (location.pathname.indexOf('/mobile-ui') === 0) { return; }
           if (document.querySelector('.app-tabbar')) { return; }
 
+          // Remember this page so the app reopens here, and keep its scroll
+          // position.
+          try { localStorage.setItem('sakura-last-url', location.pathname + location.search); } catch (e) {}
+
+          (function () {
+            function restore() {
+              try {
+                var saved = localStorage.getItem('sakura-scroll-' + location.pathname + location.search);
+                if (saved) { window.scrollTo(0, Number(saved)); }
+              } catch (e) {}
+            }
+            if (document.readyState === 'loading') {
+              document.addEventListener('DOMContentLoaded', function () { setTimeout(restore, 200); });
+            } else {
+              setTimeout(restore, 200);
+            }
+          })();
+
+          var saveScrollTimer = null;
+          window.addEventListener('scroll', function () {
+            if (saveScrollTimer) { clearTimeout(saveScrollTimer); }
+            saveScrollTimer = setTimeout(function () {
+              try { localStorage.setItem('sakura-scroll-' + location.pathname + location.search, String(window.scrollY)); } catch (e) {}
+            }, 250);
+          }, { passive: true });
+
           var icons = {
             home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
             discover: '<circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>',

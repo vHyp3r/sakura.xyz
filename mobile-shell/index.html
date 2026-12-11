@@ -70,11 +70,21 @@
         statusEl.textContent = text;
       }
 
+      function targetUrl() {
+        // Reopen the page the app was on last, so a restart does not put it back
+        // on Home.
+        try {
+          var saved = localStorage.getItem('sakura-last-url');
+          if (saved && /^\/[^\s]*$/.test(saved)) { return saved; }
+        } catch (error) {}
+        return PAGE;
+      }
+
       function openGallery() {
         if (done) { return; }
         done = true;
         say('Opening the gallery.');
-        window.location.replace(PAGE);
+        window.location.replace(targetUrl());
       }
 
       function wait() {

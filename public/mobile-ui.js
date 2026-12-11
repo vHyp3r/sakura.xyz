@@ -198,6 +198,7 @@
 
     if (!view.load) {
       paint(view, viewName, view.cards.map(makeCard));
+      restoreScroll(viewName);
       return;
     }
 
@@ -208,6 +209,7 @@
       .then((cards) => {
         if (token !== renderToken) return;
         paint(view, viewName, cards.map(makeCard));
+        restoreScroll(viewName);
       })
       .catch(() => {
         if (token !== renderToken) return;
@@ -218,7 +220,14 @@
             href: view.load === 'shop' ? '/shop' : '/profile',
           }),
         ]);
+        restoreScroll(viewName);
       });
+  }
+
+  function restoreScroll(viewName) {
+    var saved = 0;
+    try { saved = Number(localStorage.getItem('sakura-scroll-' + viewName)) || 0; } catch (e) {}
+    requestAnimationFrame(function () { content.scrollTop = saved; });
   }
 
   // Each tab has its own URL, so Back returns to the tab you were on instead
@@ -243,6 +252,8 @@
       if (replace) history.replaceState({ view: viewName }, '', url);
       else history.pushState({ view: viewName }, '', url);
     }
+    try { localStorage.setItem('sakura-tab', viewName); } catch (e) {}
+    try { localStorage.setItem('sakura-last-url', url); } catch (e) {}
     render(viewName);
   }
 
@@ -278,12 +289,22 @@
 
   profileBtn.addEventListener('click', () => go('profile'));
 
+  content.addEventListener('scroll', function () {
+    try { localStorage.setItem('sakura-scroll-' + viewFromPath(), String(content.scrollTop)); } catch (e) {}
+  }, { passive: true });
+
   window.addEventListener('popstate', () => render(viewFromPath()));
   window.addEventListener('resize', updateDeviceMode, { passive: true });
   window.addEventListener('orientationchange', updateDeviceMode, { passive: true });
 
   updateDeviceMode();
-  // Keep the URL you arrived on. A shared link such as /mobile-ui/shop opens
-  // on the Shop tab.
-  go(viewFromPath(), true);
+  // Reopen the tab and the scroll position from the last visit, so a restart
+  // does not put you back on Home. A shared link still opens on its tab.
+  var startView = viewFromPath();
+  try {
+    var savedTab = localStorage.getItem('sakura-tab');
+    if (savedTab && views[savedTab]) startView = savedTab;
+  } catch (e) {}
+  go(startView, true);
+  restoreScroll(startView);
 })();
