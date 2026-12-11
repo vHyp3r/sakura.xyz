@@ -485,6 +485,57 @@ async function getMyRatings(packIds, accountId) {
   return mine;
 }
 
+// How the uploader's own packs rate. Each vote carries the day it was given, so
+// one read of the owner's packs answers both questions: how many votes each
+// pack got in the last days, and how many votes each star got.
+const RATING_SUMMARY_DAYS = 30;
+
+async function getUploaderRatingSummary({ accountId, username, days = RATING_SUMMARY_DAYS, now = new Date() } = {}) {
+  const owner = String(accountId || '');
+  const histogramFor = () => [1, 2, 3, 4, 5].map((value) => ({ value, count: 0 }));
+  if (!owner) {
+    return { days, totalVotes: 0, recentVotes: 0, histogram: histogramFor(), packs: [] };
+  }
+
+  const since = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+  const match = { $or: [{ uploaderId: owner }] };
+  if (username) match.$or.push({ uploader: String(username) });
+
+  const packs = await Pack.find(match).select('name ratings').lean();
+  const histogram = histogramFor();
+  let totalVotes = 0;
+  let recentVotes = 0;
+
+  const rows = packs.map((pack) => {
+    const ratings = readRatings(pack);
+    let packRecent = 0;
+    let sum = 0;
+
+    ratings.forEach((rating) => {
+      const value = Number(rating.value);
+      sum += value;
+      totalVotes += 1;
+      const bucket = histogram[value - 1];
+      if (bucket) bucket.count += 1;
+      // A vote with no date counts as old, so it never shows up as recent.
+      if (new Date(rating.createdAt || 0) >= since) {
+        packRecent += 1;
+        recentVotes += 1;
+      }
+    });
+
+    return {
+      id: String(pack._id),
+      name: pack.name,
+      votes: ratings.length,
+      recentVotes: packRecent,
+      average: ratings.length ? Math.round((sum / ratings.length) * 10) / 10 : 0,
+    };
+  }).sort((a, b) => b.recentVotes - a.recentVotes || b.votes - a.votes || String(a.name).localeCompare(String(b.name)));
+
+  return { days, totalVotes, recentVotes, histogram, packs: rows };
+}
+
 // A one-time pass over every pack: drop a second row for one account (the old
 // write could leave one) and rebuild the summary numbers. Run without apply to
 // see the count first.
@@ -602,6 +653,7 @@ module.exports = {
   ratingSummary,
   collapseRatings,
   getMyRatings,
+  getUploaderRatingSummary,
   rebuildPackRatings,
   setPackRating,
   addPackComment,
