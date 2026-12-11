@@ -703,7 +703,7 @@ h1, h2, h3, h4, .brand-wordmark {
 }
 
 .btn-primary {
-  transition-property: all;
+  transition-property: background-color, border-color, color, fill, stroke;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 150ms;
   transition-duration: 300ms;
@@ -743,7 +743,7 @@ h1, h2, h3, h4, .brand-wordmark {
 }
 
 .btn-secondary {
-  transition-property: all;
+  transition-property: background-color, border-color, color, fill, stroke;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 150ms;
   transition-duration: 300ms;
@@ -921,25 +921,8 @@ h1, h2, h3, h4, .brand-wordmark {
   box-shadow: 0 10px 25px rgba(236, 72, 153, 0.2);
 }
 
-.gradient-sakura-purple {
-  background-image: linear-gradient(to right, rgba(236, 72, 153, 0.2), rgba(168, 85, 247, 0.1));
-}
-
 .gradient-cta {
   background-image: linear-gradient(to right, rgba(219, 39, 119, 0.3), rgba(236, 72, 153, 0.2), rgba(147, 51, 234, 0.2));
-}
-
-.gradient-security-panel {
-  background-image: linear-gradient(to bottom right, rgba(236, 72, 153, 0.1), rgba(147, 51, 234, 0.05));
-}
-
-.progress-bar {
-  background-image: linear-gradient(to right, #f472b6, #34d399);
-}
-
-.icon-ring {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
-  background-color: rgba(9, 9, 13, 0.5);
 }
 
 /* Shared page + form primitives so every page uses one visual language. */
@@ -1498,13 +1481,6 @@ h1, h2, h3, h4, .brand-wordmark {
   left: 0px;
 }
 
-.-inset-4 {
-  top: -1rem;
-  right: -1rem;
-  bottom: -1rem;
-  left: -1rem;
-}
-
 .inset-x-0 {
   left: 0px;
   right: 0px;
@@ -1604,10 +1580,6 @@ h1, h2, h3, h4, .brand-wordmark {
   margin-top: 3rem;
 }
 
-.mt-16 {
-  margin-top: 4rem;
-}
-
 .mt-0\.5 {
   margin-top: 0.125rem;
 }
@@ -1630,10 +1602,6 @@ h1, h2, h3, h4, .brand-wordmark {
 
 .ml-2 {
   margin-left: 0.5rem;
-}
-
-.ml-8 {
-  margin-left: 2rem;
 }
 
 .ml-auto {
@@ -1672,10 +1640,6 @@ h1, h2, h3, h4, .brand-wordmark {
   height: 0.5rem;
 }
 
-.h-3 {
-  height: 0.75rem;
-}
-
 .h-4 {
   height: 1rem;
 }
@@ -1700,16 +1664,8 @@ h1, h2, h3, h4, .brand-wordmark {
   height: 2.5rem;
 }
 
-.h-12 {
-  height: 3rem;
-}
-
 .h-14 {
   height: 3.5rem;
-}
-
-.h-24 {
-  height: 6rem;
 }
 
 .h-28 {
@@ -1736,10 +1692,6 @@ h1, h2, h3, h4, .brand-wordmark {
   height: 0.375rem;
 }
 
-.h-3\.5 {
-  height: 0.875rem;
-}
-
 .h-full {
   height: 100%;
 }
@@ -1754,10 +1706,6 @@ h1, h2, h3, h4, .brand-wordmark {
 
 .w-2 {
   width: 0.5rem;
-}
-
-.w-3 {
-  width: 0.75rem;
 }
 
 .w-4 {
@@ -1784,16 +1732,8 @@ h1, h2, h3, h4, .brand-wordmark {
   width: 2.5rem;
 }
 
-.w-12 {
-  width: 3rem;
-}
-
 .w-14 {
   width: 3.5rem;
-}
-
-.w-24 {
-  width: 6rem;
 }
 
 .w-28 {
@@ -1802,10 +1742,6 @@ h1, h2, h3, h4, .brand-wordmark {
 
 .w-1\.5 {
   width: 0.375rem;
-}
-
-.w-3\.5 {
-  width: 0.875rem;
 }
 
 .w-full {
@@ -1979,10 +1915,6 @@ h1, h2, h3, h4, .brand-wordmark {
   gap: 3rem;
 }
 
-.gap-16 {
-  gap: 4rem;
-}
-
 .gap-x-8 {
   -moz-column-gap: 2rem;
        column-gap: 2rem;
@@ -1996,12 +1928,6 @@ h1, h2, h3, h4, .brand-wordmark {
   --tw-space-y-reverse: 0;
   margin-top: calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));
   margin-bottom: calc(0.75rem * var(--tw-space-y-reverse));
-}
-
-.space-y-4 > :not([hidden]) ~ :not([hidden]) {
-  --tw-space-y-reverse: 0;
-  margin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));
-  margin-bottom: calc(1rem * var(--tw-space-y-reverse));
 }
 
 .space-y-6 > :not([hidden]) ~ :not([hidden]) {
@@ -2139,18 +2065,9 @@ h1, h2, h3, h4, .brand-wordmark {
   background-image: linear-gradient(to bottom right, var(--tw-gradient-stops));
 }
 
-.from-green-400 {
-  --tw-gradient-from: #34d399;
-  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to, rgba(52, 211, 153, 0));
-}
-
 .from-pink-400 {
   --tw-gradient-from: #f472b6;
   --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to, rgba(244, 114, 182, 0));
-}
-
-.to-blue-600 {
-  --tw-gradient-to: #2563eb;
 }
 
 .to-pink-600 {
@@ -2541,10 +2458,6 @@ h1, h2, h3, h4, .brand-wordmark {
   filter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow);
 }
 
-.blur-2xl {
-  --tw-blur: blur(40px);
-}
-
 .backdrop-blur-sm {
   --tw-backdrop-blur: blur(4px);
 }
@@ -2573,14 +2486,6 @@ h1, h2, h3, h4, .brand-wordmark {
 
 .duration-300 {
   transition-duration: 300ms;
-}
-
-.animate-float {
-  animation: float 6s ease-in-out infinite;
-}
-
-.animate-float-delayed {
-  animation: float 6s ease-in-out 2s infinite;
 }
 
 .animate-fade-up {
@@ -2806,6 +2711,15 @@ select option:checked {
   color: #9ca3af;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 @media (min-width: 640px) {
   .sm\:mt-10 {
     margin-top: 2.5rem;
@@ -2869,10 +2783,6 @@ select option:checked {
 
   .sm\:p-8 {
     padding: 2rem;
-  }
-
-  .sm\:p-12 {
-    padding: 3rem;
   }
 
   .sm\:px-5 {
