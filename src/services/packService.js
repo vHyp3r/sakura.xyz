@@ -25,12 +25,27 @@ function isPackApproved(pack) {
 // thousands of documents to show six.
 const PAGE_SIZE = 24;
 
+// A card shows the average and the count but never the votes. MongoDB works
+// both out for the returned page and drops the array, so a page of cards is
+// still one query and the voter list never travels to the view.
+const CARD_RATING_STAGES = [
+  {
+    $addFields: {
+      ratingAverage: { $avg: '$ratings.value' },
+      ratingCount: { $size: { $ifNull: ['$ratings', []] } },
+    },
+  },
+  { $project: { ratings: 0 } },
+];
+
 async function getPacks({ limit = PAGE_SIZE, skip = 0 } = {}) {
-  return Pack.find(PUBLIC_PACK_FILTER)
-    .sort({ createdAt: -1 })
-    .skip(Math.max(0, Number(skip) || 0))
-    .limit(Math.max(1, Number(limit) || PAGE_SIZE))
-    .lean();
+  return Pack.aggregate([
+    { $match: PUBLIC_PACK_FILTER },
+    { $sort: { createdAt: -1 } },
+    { $skip: Math.max(0, Number(skip) || 0) },
+    { $limit: Math.max(1, Number(limit) || PAGE_SIZE) },
+    ...CARD_RATING_STAGES,
+  ]);
 }
 
 async function countPacks() {
@@ -191,11 +206,13 @@ async function getThumbnailStream(thumbnailStorageId) {
 }
 
 async function getPopularPacks({ limit = PAGE_SIZE, skip = 0 } = {}) {
-  return Pack.find(PUBLIC_PACK_FILTER)
-    .sort({ downloads: -1, createdAt: -1 })
-    .skip(Math.max(0, Number(skip) || 0))
-    .limit(Math.max(1, Number(limit) || PAGE_SIZE))
-    .lean();
+  return Pack.aggregate([
+    { $match: PUBLIC_PACK_FILTER },
+    { $sort: { downloads: -1, createdAt: -1 } },
+    { $skip: Math.max(0, Number(skip) || 0) },
+    { $limit: Math.max(1, Number(limit) || PAGE_SIZE) },
+    ...CARD_RATING_STAGES,
+  ]);
 }
 
 // Random discovery used to load every pack just to pick one. $sample only
@@ -244,19 +261,20 @@ async function setPackStatus(id, status, reviewedBy) {
 }
 
 async function searchPacks(query, options = {}) {
-  const { limit = 50, skip = 0, sort = { score: { $meta: 'textScore' } } } = options;
+  const { limit = 50, skip = 0, sort = { createdAt: -1 } } = options;
   if (!query || !query.trim()) return [];
 
   const searchTerm = String(query).trim();
 
-  return Pack.find(
-    { ...PUBLIC_PACK_FILTER, $text: { $search: searchTerm } },
-    { score: { $meta: 'textScore' } }
-  )
-    .sort(sort)
-    .skip(skip)
-    .limit(limit)
-    .lean();
+  // The text index answers the match and the sort, so only the returned page
+  // is extended with the rating summary.
+  return Pack.aggregate([
+    { $match: { ...PUBLIC_PACK_FILTER, $text: { $search: searchTerm } } },
+    { $sort: sort },
+    { $skip: Math.max(0, Number(skip) || 0) },
+    { $limit: Math.max(1, Number(limit) || 50) },
+    ...CARD_RATING_STAGES,
+  ]);
 }
 
 // Same query as searchPacks, so the page count matches the rows it lists. The

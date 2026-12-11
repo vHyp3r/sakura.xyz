@@ -156,6 +156,8 @@ function renderMobileUi(req, res, next) {
         uploader: pack.uploader,
         resolution: pack.resolution,
         image: thumbnailUrl(pack),
+        ratingAverage: pack.ratingAverage || 0,
+        ratingCount: pack.ratingCount || 0,
       }));
       const tags = [];
       packs.forEach((pack) => (pack.tags || []).forEach((tag) => {

@@ -170,6 +170,16 @@
 
     body.append(name, meta);
 
+    // The average and the count come with the page data, so a card shows them
+    // before any tap and asks for no second request.
+    const ratingCount = Number(pack.ratingCount) || 0;
+    if (ratingCount) {
+      const rating = document.createElement('small');
+      rating.className = 'mt-0.5 block truncate text-xs text-amber-300';
+      rating.textContent = `★ ${Number(pack.ratingAverage || 0).toFixed(1)} · ${ratingCount} rating${ratingCount === 1 ? '' : 's'}`;
+      body.append(rating);
+    }
+
     link.append(body);
     return link;
   }
