@@ -220,11 +220,25 @@ const mongoConfigured = isMongoConfigured();
 const firebaseConfigured = isFirebaseConfigured();
 
 if (mongoConfigured) {
-  getDataStoreStatus().then((status) => {
+  getDataStoreStatus().then(async (status) => {
     if (status.connected) {
       console.log('MongoDB connected');
     } else {
       console.warn(`MongoDB setup issue: ${status.message}`);
+      return;
+    }
+
+    // A pack that got its votes before the summary fields existed shows "No
+    // ratings yet" on its card. This pass writes the numbers, so a deploy
+    // repairs the old packs without a separate step. It only writes the packs
+    // whose numbers are missing or wrong, so a later start does no work.
+    if (String(process.env.RATING_BACKFILL || '').toLowerCase() === 'off') return;
+    try {
+      const { rebuildPackRatings } = require('./src/services/packService');
+      const report = await rebuildPackRatings({ apply: true });
+      console.log(`Rating summary: checked ${report.packs} packs, fixed ${report.changed}.`);
+    } catch (error) {
+      console.error(`Rating summary repair failed: ${error.message}`);
     }
   });
 }
