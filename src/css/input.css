@@ -47,7 +47,7 @@
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center rounded-lg px-6 py-3 text-sm font-semibold text-white transition-all duration-300 focus:outline-none;
+    @apply inline-flex items-center justify-center rounded-lg px-6 py-3 text-sm font-semibold text-white transition-colors duration-300 focus:outline-none;
     background-image: linear-gradient(to right, #ec4899, #db2777);
     box-shadow: 0 10px 25px rgba(236, 72, 153, 0.25);
   }
@@ -63,7 +63,7 @@
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center rounded-lg px-6 py-3 text-sm font-semibold text-gray-200 transition-all duration-300 focus:outline-none;
+    @apply inline-flex items-center justify-center rounded-lg px-6 py-3 text-sm font-semibold text-gray-200 transition-colors duration-300 focus:outline-none;
     border: 1px solid rgba(255, 255, 255, 0.1);
     background-color: rgba(255, 255, 255, 0.05);
   }
@@ -893,4 +893,12 @@ select option:checked { color: #ffffff; background-color: #ec4899; }
   font-size: 0.75rem;
   line-height: 1.1rem;
   color: #9ca3af;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
