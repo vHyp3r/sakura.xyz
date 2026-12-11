@@ -29,9 +29,7 @@ const packSchema = new mongoose.Schema(
     views: { type: Number, default: 0 },
     likedBy: { type: [String], default: [] },
     superReactedBy: { type: [String], default: [] },
-    // One rating per account, 1 to 5. The average and the count are worked out
-    // from this list each time they are shown, so no stored number can drift
-    // away from the votes.
+    // One rating per account, 1 to 5. This list is the record of the votes.
     ratings: {
       type: [{
         accountId: String,
@@ -40,9 +38,9 @@ const packSchema = new mongoose.Schema(
       }],
       default: [],
     },
-    // The same numbers as the list above, kept for the pack cards and for a
-    // sort by rating. One function writes all four together, and
-    // scripts/rebuild-pack-ratings.js can rebuild them from the list.
+    // A copy of the list for the pack cards and the sort by rating. The guards
+    // at the end of this file write the three numbers whenever a write changes
+    // the list, so they cannot drift away from the votes.
     ratingSum: { type: Number, default: 0 },
     ratingCount: { type: Number, default: 0 },
     ratingAverage: { type: Number, default: 0 },
@@ -98,5 +96,190 @@ packSchema.index({ 'comments.accountId': 1 });
 // The "Top rated" list sorts on the stored summary, so the index answers it
 // without reading the votes of every pack.
 packSchema.index({ status: 1, ratingAverage: -1, ratingCount: -1 });
+
+// ---- Rating summary guards ----
+//
+// The votes are the record and the three numbers are a copy. A write that
+// changes the votes must write the numbers in the same write, or a card shows
+// an old average. These guards cover:
+//   - a document write (create, insertMany, save);
+//   - a query update with $set, $push, $addToSet or $pull on the list;
+//   - a query update with $set, $unset or $inc on "ratings.<index>".<field>.
+// A list change outside that set is refused with an error, and an aggregation
+// pipeline writes its own numbers, so nothing reaches MongoDB with an old
+// average next to a new list.
+
+const RATING_MIN = 1;
+const RATING_MAX = 5;
+
+// A value outside 1 to 5 is ignored, as the read side ignores it, so bad data in
+// the list cannot skew a card.
+function summarizeRatings(ratings) {
+  const list = (Array.isArray(ratings) ? ratings : []).filter((rating) => {
+    const value = Number(rating && rating.value);
+    return Number.isFinite(value) && value >= RATING_MIN && value <= RATING_MAX;
+  });
+  const count = list.length;
+  const sum = list.reduce((total, rating) => total + Number(rating.value), 0);
+  return {
+    ratingSum: sum,
+    ratingCount: count,
+    ratingAverage: count ? Math.round((sum / count) * 10) / 10 : 0,
+  };
+}
+
+function writeRatingSummary(doc) {
+  const summary = summarizeRatings(doc.ratings);
+  doc.ratingSum = summary.ratingSum;
+  doc.ratingCount = summary.ratingCount;
+  doc.ratingAverage = summary.ratingAverage;
+}
+
+// Pack.create, insertMany and doc.save() all pass through validation, so a new
+// document or a changed list always carries numbers that match the list.
+packSchema.pre('validate', function () {
+  if (this.isNew || this.isModified('ratings')) writeRatingSummary(this);
+});
+
+// The operators this guard can work out from the stored list:
+//   - a change to the whole list: $set, $push, $addToSet, $pull
+//   - a change to one row: $set, $unset, $inc on "ratings.<index>".<field>
+// Any other change to the list is refused, so an old number cannot be written
+// by a path nobody thought about.
+const LIST_OPERATORS = ['$set', '$push', '$addToSet', '$pull'];
+const ROW_OPERATORS = ['$set', '$unset', '$inc'];
+
+function touchedRatingFields(update) {
+  const fields = [];
+  Object.keys(update).forEach((operator) => {
+    const group = update[operator];
+    if (!group || typeof group !== 'object' || Array.isArray(group)) return;
+    Object.keys(group).forEach((field) => {
+      if (field === 'ratings' || field.startsWith('ratings.')) fields.push({ operator, field });
+    });
+  });
+  return fields;
+}
+
+function canWorkOut({ operator, field }) {
+  if (field === 'ratings') return LIST_OPERATORS.includes(operator);
+  return ROW_OPERATORS.includes(operator);
+}
+
+// One row of the list, such as "0.value", changed by $set, $unset or $inc. An
+// index outside the list changes nothing, as MongoDB would change nothing.
+function changeRatingRow(ratings, path, operator, value) {
+  const [indexText, field] = path.split('.');
+  const index = Number(indexText);
+  if (!Number.isInteger(index) || index < 0 || index >= ratings.length) return ratings;
+
+  const next = ratings.slice();
+  if (!field) {
+    if (operator === '$set') next[index] = value;
+    else next.splice(index, 1);
+    return next;
+  }
+
+  const row = { ...(next[index] || {}) };
+  if (operator === '$set') row[field] = value;
+  else if (operator === '$unset') delete row[field];
+  else row[field] = Number(row[field] || 0) + Number(value);
+  next[index] = row;
+  return next;
+}
+
+// What the list becomes after an update. Only the list operators are read; any
+// other field in the same update goes to MongoDB as it is.
+function listAfterUpdate(current, update) {
+  let list = Array.isArray(current) ? current.slice() : [];
+
+  if (Array.isArray(update.$set && update.$set.ratings)) {
+    list = update.$set.ratings.slice();
+  }
+
+  if (update.$pull && update.$pull.ratings !== undefined) {
+    const match = update.$pull.ratings;
+    list = list.filter((rating) => {
+      if (match && typeof match === 'object' && !Array.isArray(match)) {
+        // $pull with fields removes each row that matches all of them.
+        return !Object.entries(match).every(([key, value]) => String(rating && rating[key]) === String(value));
+      }
+      // $pull with a plain value removes a row by account id or by value.
+      return String(rating && rating.accountId) !== String(match)
+        && String(rating && rating.value) !== String(match);
+    });
+  }
+
+  if (update.$push && update.$push.ratings !== undefined) {
+    const pushed = update.$push.ratings;
+    if (pushed && Array.isArray(pushed.$each)) list = list.concat(pushed.$each);
+    else if (pushed !== null && pushed !== undefined) list = list.concat([pushed]);
+  }
+
+  if (update.$addToSet && update.$addToSet.ratings !== undefined) {
+    const added = update.$addToSet.ratings;
+    const rows = added && Array.isArray(added.$each) ? added.$each : [added];
+    rows.forEach((row) => {
+      const key = String(row && row.accountId);
+      if (!list.some((rating) => String(rating && rating.accountId) === key)) list.push(row);
+    });
+  }
+
+  return list;
+}
+
+// A query update cannot work out the new list on its own, so this guard reads
+// the stored list, computes the new one, and turns the change into a $set of
+// the list and the numbers. That covers the whole-list operators and a row by
+// index, as listed above. An aggregation pipeline (the vote route) writes its
+// own numbers and is left alone; a list change this guard cannot work out is
+// refused rather than written with an old number next to it.
+packSchema.pre(['findOneAndUpdate', 'updateOne', 'updateMany'], async function () {
+  let update = this.getUpdate();
+  if (!update || Array.isArray(update)) return;
+
+  // A plain object replaces the whole document in MongoDB terms; keep the
+  // intent explicit so the numbers are written next to the list.
+  if (Array.isArray(update.ratings) && !update.$set) {
+    const { ratings, ...rest } = update;
+    update = { ...rest, $set: { ratings } };
+  }
+
+  const fields = touchedRatingFields(update);
+  if (!fields.length) return;
+  if (fields.some((entry) => !canWorkOut(entry))) {
+    throw new Error('Pack: this update changes ratings in a way the summary guard does not handle. Change the whole ratings list together with ratingSum, ratingCount and ratingAverage.');
+  }
+
+  const pack = await this.model.findOne(this.getQuery()).select('ratings').lean();
+  if (!pack) return;
+
+  let ratings = listAfterUpdate(pack.ratings, update);
+  fields.forEach(({ operator, field }) => {
+    if (field === 'ratings') return;
+    ratings = changeRatingRow(ratings, field.slice('ratings.'.length), operator, update[operator][field]);
+  });
+
+  // Every ratings change now travels in $set, so drop the ratings keys from
+  // the operators that carried them and write the list and the numbers there.
+  const nextUpdate = {};
+  Object.keys(update).forEach((operator) => {
+    if (!operator.startsWith('$')) return;
+    const group = update[operator];
+    if (!group || typeof group !== 'object' || Array.isArray(group)) {
+      nextUpdate[operator] = group;
+      return;
+    }
+    const rest = {};
+    Object.keys(group).forEach((field) => {
+      if (field === 'ratings' || field.startsWith('ratings.')) return;
+      rest[field] = group[field];
+    });
+    if (Object.keys(rest).length) nextUpdate[operator] = rest;
+  });
+  nextUpdate.$set = { ...(nextUpdate.$set || {}), ratings, ...summarizeRatings(ratings) };
+
+  this.setUpdate(nextUpdate);
+});
 
 module.exports = mongoose.model('Pack', packSchema);

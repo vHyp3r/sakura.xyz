@@ -304,20 +304,101 @@ test('the repair keeps the newest row of one account and rebuilds the summary', 
   assert.equal(stored.ratingAverage, 3);
 });
 
+test('a document write of the votes writes the numbers with them', async () => {
+  const pack = await Pack.create({
+    name: 'Guard document',
+    file: 'gridfs:test',
+    ratings: [
+      { accountId: 'acc-a', value: 5 },
+      { accountId: 'acc-b', value: 4 },
+    ],
+  });
+
+  assert.equal(pack.ratingSum, 9, 'create must write the sum');
+  assert.equal(pack.ratingCount, 2, 'create must write the count');
+  assert.equal(pack.ratingAverage, 4.5, 'create must write the average');
+
+  pack.ratings.push({ accountId: 'acc-c', value: 3 });
+  await pack.save();
+
+  const stored = await Pack.findById(pack._id).lean();
+  assert.equal(stored.ratingSum, 12, 'save must write the new sum');
+  assert.equal(stored.ratingCount, 3, 'save must write the new count');
+  assert.equal(stored.ratingAverage, 4, 'save must write the new average');
+});
+
+test('a query update of the votes writes the numbers with them', async () => {
+  const pack = await createPack('Guard query');
+  const numbers = async () => {
+    const stored = await Pack.findById(pack._id).lean();
+    return [stored.ratingSum, stored.ratingCount, stored.ratingAverage];
+  };
+
+  await Pack.updateOne({ _id: pack._id }, { $push: { ratings: { accountId: 'acc-a', value: 5 } } });
+  assert.deepEqual(await numbers(), [5, 1, 5], '$push must write the numbers');
+
+  await Pack.updateOne({ _id: pack._id }, { $push: { ratings: { accountId: 'acc-b', value: 2 } } });
+  assert.deepEqual(await numbers(), [7, 2, 3.5]);
+
+  await Pack.updateOne({ _id: pack._id }, { $pull: { ratings: { accountId: 'acc-a' } } });
+  assert.deepEqual(await numbers(), [2, 1, 2], '$pull must write the numbers');
+
+  await Pack.updateOne({ _id: pack._id }, { $set: { ratings: [{ accountId: 'acc-c', value: 3 }] } });
+  assert.deepEqual(await numbers(), [3, 1, 3], '$set must write the numbers');
+
+  await Pack.updateOne({ _id: pack._id }, { $set: { ratings: [] } });
+  assert.deepEqual(await numbers(), [0, 0, 0], 'an empty list must clear the numbers');
+});
+
+test('a change to one row of the list writes the numbers', async () => {
+  const pack = await createPack('Guard row');
+  const numbers = async () => {
+    const stored = await Pack.findById(pack._id).lean();
+    return [stored.ratingSum, stored.ratingCount, stored.ratingAverage];
+  };
+
+  await Pack.updateOne({ _id: pack._id }, {
+    $push: { ratings: { $each: [{ accountId: 'acc-a', value: 5 }, { accountId: 'acc-b', value: 2 }] } },
+  });
+  assert.deepEqual(await numbers(), [7, 2, 3.5]);
+
+  await Pack.updateOne({ _id: pack._id }, { $set: { 'ratings.0.value': 2 } });
+  assert.deepEqual(await numbers(), [4, 2, 2], 'a $set of one value must move the numbers');
+
+  await Pack.updateOne({ _id: pack._id }, { $inc: { 'ratings.1.value': 1 } });
+  assert.deepEqual(await numbers(), [5, 2, 2.5], 'an $inc of one value must move the numbers');
+
+  await Pack.updateOne({ _id: pack._id }, { $unset: { 'ratings.0.value': '' } });
+  assert.deepEqual(await numbers(), [3, 1, 3], 'a removed value must leave the numbers of the rest');
+});
+
+test('a list change the guard cannot work out is refused', async () => {
+  const pack = await createPack('Guard refuse');
+
+  await assert.rejects(
+    () => Pack.updateOne({ _id: pack._id }, { $pop: { ratings: 1 } }),
+    /summary guard does not handle/,
+    'a list change outside the guard must fail, not write an old average'
+  );
+});
+
 test('the repair reads packs in batches and fixes every one', async () => {
   const voters = [await createAccount(), await createAccount()];
-  const packs = await Pack.insertMany([
-    { name: 'Batch five', file: 'gridfs:test', ratings: [{ accountId: String(voters[0]._id), value: 5 }] },
-    { name: 'Batch none', file: 'gridfs:test', ratings: [] },
-    { name: 'Batch four', file: 'gridfs:test', ratings: [{ accountId: String(voters[1]._id), value: 4 }] },
+  // Raw inserts, so the packs keep the state the old code left behind: votes
+  // and no numbers. The model guard would fill them in on a normal create.
+  const { insertedIds } = await Pack.collection.insertMany([
+    { name: 'Batch five', file: 'gridfs:test', status: 'approved', ratings: [{ accountId: String(voters[0]._id), value: 5, createdAt: new Date() }] },
+    { name: 'Batch none', file: 'gridfs:test', status: 'approved', ratings: [] },
+    { name: 'Batch four', file: 'gridfs:test', status: 'approved', ratings: [{ accountId: String(voters[1]._id), value: 4, createdAt: new Date() }] },
   ]);
+  const ids = Object.values(insertedIds);
 
   const report = await rebuildPackRatings({ apply: true, batchSize: 1 });
 
   assert.equal(report.packs, await Pack.countDocuments({}), 'every pack must be read');
-  assert.ok(report.changed >= 2, 'a batch of one must still fix the packs with votes');
+  assert.ok(report.changed >= 3, 'a batch of one must still reach every pack');
 
-  const fixed = await Pack.find({ _id: { $in: packs.map((pack) => pack._id) } }).lean();
+  const fixed = await Pack.find({ _id: { $in: ids } }).lean();
   const numbers = new Map(fixed.map((pack) => [pack.name, [pack.ratingCount, pack.ratingAverage]]));
   assert.deepEqual(numbers.get('Batch five'), [1, 5]);
   assert.deepEqual(numbers.get('Batch none'), [0, 0]);
