@@ -1,6 +1,8 @@
 package xyz.sakura.hook;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -47,10 +49,47 @@ public final class Updates {
       Instant time = pack == null ? null : pack.updatedAt;
       return time == null ? "-" : SHOWN.format(time);
     }
+
+    /** The catalog holds a file for this pack at all, newer or not. */
+    public boolean hasFile() {
+      return pack != null;
+    }
   }
 
   /** The catalog's answer for one pack id, or the reason there is none. */
   private record Answer(Pack pack, String problem) {
+  }
+
+  /**
+   * The file an update put in place, and any old file that kept its name, so the
+   * caller can tell the user it is still on disk.
+   */
+  public record Applied(Path file, Path leftover) {
+  }
+
+  /**
+   * Downloads the catalog's file for one install into the folder that install
+   * lives in and points the history line at the new file. A pack the catalog did
+   * not answer for, or a folder that is gone, fails before anything is written,
+   * so the client never reports a failed download as an update.
+   */
+  public static Applied apply(Row row, SakuraApi api, Config config)
+      throws IOException, InterruptedException {
+    if (row.pack == null) {
+      throw new IOException(row.problem != null ? row.problem
+          : "The catalog has no record of " + row.install.packName + ", so there is no file to install.");
+    }
+    Path folder = row.install.folder();
+    if (folder == null) throw new IOException("This install record has no folder.");
+    if (!Files.isDirectory(folder)) throw new IOException("The install folder is gone: " + folder);
+    Pack pack = row.pack;
+    Path installed = api.download(pack, row.install.target, folder, true);
+    // A renamed pack gets a new file name, and the old file stays where it was.
+    Path leftover = installed.equals(row.install.file) || !Files.exists(row.install.file)
+        ? null : row.install.file;
+    config.recordUpdate(row.install, pack, installed, api.baseUrl());
+    Plugins.load(config.pluginsDir()).packInstalled(pack, installed);
+    return new Applied(installed, leftover);
   }
 
   /** What the client can say about one install. */

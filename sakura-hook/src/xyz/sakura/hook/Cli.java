@@ -22,6 +22,8 @@ public final class Cli {
           java -jar SakuraHook.jar --install <pack id>  install one pack
           java -jar SakuraHook.jar --installed          list the packs already installed
           java -jar SakuraHook.jar --updates            show which installs have a newer file
+          java -jar SakuraHook.jar --update 2           download the newer file for install 2
+          java -jar SakuraHook.jar --update all         update every install with a newer file
           java -jar SakuraHook.jar --open 1             open the folder of install 1
           java -jar SakuraHook.jar --paths              show the install folders
 
@@ -32,6 +34,10 @@ public final class Cli {
           --api <url>      catalog base URL (default: %s)
           --installed      list recorded installs, newest first
           --updates        compare each install with the catalog, newest first
+          --update <n|all|id>
+                           download the newer file for one install, and record it
+                           (n is the number in the --updates list; all means every
+                           install that has a newer file)
           --open <n|latest|id>
                            open the folder of an install (n is the list number)
           --force          replace a file that is already installed
@@ -56,6 +62,7 @@ public final class Cli {
     boolean changed = false;
     boolean listInstalled = false;
     boolean checkUpdates = false;
+    String updateTarget = null;
     String openTarget = null;
 
     for (int i = 0; i < args.length; i++) {
@@ -97,6 +104,10 @@ public final class Cli {
         }
         case "--installed" -> listInstalled = true;
         case "--updates" -> checkUpdates = true;
+        case "--update" -> {
+          if (i + 1 >= args.length) return usage("--update needs a number, \"all\" or a pack id.");
+          updateTarget = args[++i];
+        }
         case "--open" -> {
           if (i + 1 >= args.length) return usage("--open needs a number, \"latest\" or a pack id.");
           openTarget = args[++i];
@@ -128,6 +139,7 @@ public final class Cli {
     }
     if (listInstalled) return listInstalled(config);
     if (checkUpdates) return checkUpdates(config, apiBase);
+    if (updateTarget != null) return updateInstalled(config, apiBase, updateTarget);
     if (openTarget != null) return openInstalled(config, openTarget);
     if (list) return listPacks(apiBase, query);
     if (installId != null) return install(config, apiBase, installId, target, dir != null ? dir : config.resolveDir(target), force);
@@ -268,7 +280,8 @@ public final class Cli {
     }
     System.out.println();
     if (behind > 0) {
-      System.out.println(behind + " of " + rows.size() + " install(s) have a newer file. Update one with: --install <id> --force");
+      System.out.println(behind + " of " + rows.size() + " install(s) have a newer file.");
+      System.out.println("Update one with: --update <n>   update all of them with: --update all");
     } else if (unchecked.isEmpty()) {
       System.out.println("All " + rows.size() + " install(s) match the catalog.");
     } else {
@@ -282,6 +295,123 @@ public final class Cli {
       }
     }
     return 0;
+  }
+
+  /**
+   * Downloads the newer file for the installs the check picked. A row the client
+   * could not check is never skipped in silence: it is named with its reason.
+   */
+  private static int updateInstalled(Config config, String apiBase, String key) {
+    List<Installs.Entry> entries = Installs.read(config.directory());
+    if (entries.isEmpty()) {
+      System.err.println("No installs recorded yet. Install a pack with --install <id>.");
+      return 1;
+    }
+
+    SakuraApi api = new SakuraApi(apiBase);
+    List<Updates.Row> rows;
+    try {
+      rows = Updates.rows(entries, api);
+    } catch (IOException error) {
+      System.err.println("Catalog error: " + error.getMessage());
+      return 1;
+    } catch (InterruptedException error) {
+      Thread.currentThread().interrupt();
+      System.err.println("Interrupted.");
+      return 1;
+    }
+
+    List<Updates.Row> chosen = new ArrayList<>();
+    String value = key.trim();
+    boolean every = value.equalsIgnoreCase("all");
+    if (every) {
+      for (Updates.Row row : rows) {
+        if (row.isNewer()) chosen.add(row);
+      }
+      if (chosen.isEmpty()) {
+        System.out.println("All " + rows.size() + " install(s) that the catalog could answer for are up to date.");
+        reportUnchecked(rows);
+        return 0;
+      }
+    } else {
+      Updates.Row row = pick(rows, value);
+      if (row == null) {
+        System.err.println("No install matches \"" + key + "\". Run --updates to see the list.");
+        return 1;
+      }
+      if (!row.isNewer()) {
+        if (row.problem != null) {
+          System.err.println("Cannot update " + row.install.packName + ": " + row.problem);
+          return 1;
+        }
+        if (row.pack == null) {
+          System.err.println("The catalog has no record of " + row.install.packName
+              + ", so there is no newer file to download.");
+          return 1;
+        }
+        if (row.pack.updatedAt != null) {
+          System.out.println("Nothing to update: " + row.install.packName + " already matches the catalog.");
+          System.out.println("To install it again, use: --install " + row.install.packId + " --force");
+          return 0;
+        }
+      }
+      chosen.add(row);
+    }
+
+    int failed = 0;
+    for (Updates.Row row : chosen) {
+      String name = row.install.packName;
+      System.out.println("Updating " + name + " ...");
+      try {
+        Updates.Applied applied = Updates.apply(row, api, config);
+        System.out.println("Updated " + name + " -> " + applied.file());
+        if (applied.leftover() != null) {
+          System.out.println("The old file is still in the folder: " + applied.leftover());
+        }
+      } catch (IOException error) {
+        failed++;
+        System.err.println("Update failed for " + name + ": " + error.getMessage());
+      } catch (InterruptedException error) {
+        Thread.currentThread().interrupt();
+        System.err.println("Interrupted while updating " + name + ".");
+        return 1;
+      }
+    }
+
+    int done = chosen.size() - failed;
+    System.out.println(done + " of " + chosen.size() + " install(s) updated.");
+    // Only a run that covered the whole list has another row to explain.
+    if (every) reportUnchecked(rows);
+    return failed == 0 ? 0 : 1;
+  }
+
+  /** A pack the catalog could not answer for is unknown, so say so plainly. */
+  private static void reportUnchecked(List<Updates.Row> rows) {
+    List<Updates.Row> unchecked = new ArrayList<>();
+    for (Updates.Row row : rows) {
+      if (row.problem != null) unchecked.add(row);
+    }
+    if (unchecked.isEmpty()) return;
+    System.out.println("These installs were left alone because the catalog did not answer for them:");
+    for (Updates.Row row : unchecked) {
+      System.out.println("  " + shorten(row.install.packName, 31) + "  " + row.problem);
+    }
+  }
+
+  /** The row for a number in the --updates list, a pack id prefix or a pack name. */
+  private static Updates.Row pick(List<Updates.Row> rows, String key) {
+    String value = key.trim();
+    if (value.matches("\\d+")) {
+      int index = Integer.parseInt(value) - 1;
+      return index >= 0 && index < rows.size() ? rows.get(index) : null;
+    }
+    for (Updates.Row row : rows) {
+      if (row.install.packName.equalsIgnoreCase(value)
+          || (!row.install.packId.isBlank() && row.install.packId.startsWith(value))) {
+        return row;
+      }
+    }
+    return null;
   }
 
   private static int openInstalled(Config config, String key) {

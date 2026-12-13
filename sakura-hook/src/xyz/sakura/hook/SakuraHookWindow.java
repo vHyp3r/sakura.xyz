@@ -70,6 +70,7 @@ public final class SakuraHookWindow extends JFrame {
   private final JLabel installedHint = new JLabel(" ");
   private final JLabel catalogCount = new JLabel(" ");
   private final JButton installButton = new JButton("Install");
+  private final JButton updateInstalledButton = new JButton("Update pack");
   private final JButton openInstalledButton = new JButton("Open folder");
   private final JToggleButton catalogTab = new JToggleButton("Catalog");
   private final JToggleButton installedTab = new JToggleButton("Installed");
@@ -332,6 +333,15 @@ public final class SakuraHookWindow extends JFrame {
     actions.setOpaque(false);
     JButton reload = secondaryButton("Refresh");
     reload.addActionListener((event) -> refreshInstalled());
+    updateInstalledButton.setFocusPainted(false);
+    updateInstalledButton.setOpaque(true);
+    updateInstalledButton.setBackground(PINK);
+    updateInstalledButton.setForeground(new Color(0x1a0712));
+    updateInstalledButton.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
+    updateInstalledButton.setBorder(BorderFactory.createEmptyBorder(7, 12, 7, 12));
+    updateInstalledButton.setToolTipText("Download the newer file for the selected pack");
+    updateInstalledButton.setEnabled(false);
+    updateInstalledButton.addActionListener((event) -> updateSelectedInstall());
     openInstalledButton.setFocusPainted(false);
     openInstalledButton.setOpaque(true);
     openInstalledButton.setBackground(FIELD);
@@ -342,6 +352,7 @@ public final class SakuraHookWindow extends JFrame {
     openInstalledButton.setEnabled(false);
     openInstalledButton.addActionListener((event) -> openSelectedInstall());
     actions.add(reload);
+    actions.add(updateInstalledButton);
     actions.add(openInstalledButton);
 
     head.add(titles, BorderLayout.WEST);
@@ -355,9 +366,7 @@ public final class SakuraHookWindow extends JFrame {
     installedTable.getColumnModel().getColumn(4).setPreferredWidth(360);
     installedTable.getSelectionModel().setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
     installedTable.getSelectionModel().addListSelectionListener((event) -> {
-      if (!event.getValueIsAdjusting()) {
-        openInstalledButton.setEnabled(installedTable.getSelectedRow() >= 0);
-      }
+      if (!event.getValueIsAdjusting()) paintInstalledButtons();
     });
     installedTable.addMouseListener(new MouseAdapter() {
       @Override
@@ -375,7 +384,7 @@ public final class SakuraHookWindow extends JFrame {
     List<Installs.Entry> entries = Installs.read(config.directory());
     installedModel.setEntries(entries);
     installedTable.clearSelection();
-    openInstalledButton.setEnabled(false);
+    paintInstalledButtons();
     installedTab.setText("Installed (" + entries.size() + ")");
     installedHint.setText(entries.isEmpty()
         ? "No installs yet. Install a pack from the Catalog view."
@@ -402,7 +411,9 @@ public final class SakuraHookWindow extends JFrame {
           installedHint.setText(entries.size() + " install(s) from " + Installs.file(config.directory())
               + (behind == 0 ? "" : " · " + behind + " with a newer file")
               + (unchecked == 0 ? "" : " · " + unchecked + " not checked"));
-          if (behind > 0) write(behind + " install(s) have a newer file. Install the pack again to update it.");
+          if (behind > 0) {
+            write(behind + " install(s) have a newer file. Select one and press Update pack, or run --update <n>.");
+          }
           // A pack the catalog could not answer for is unknown, not missing.
           for (Updates.Row row : rows) {
             if (row.problem != null) write("Cannot check " + row.install.packName + ": " + row.problem);
@@ -410,6 +421,74 @@ public final class SakuraHookWindow extends JFrame {
         } catch (Exception error) {
           Throwable cause = error.getCause() instanceof Exception ? error.getCause() : error;
           write("Cannot compare the installs with the catalog: " + cause.getMessage());
+        }
+      }
+    }.execute();
+  }
+
+  /** The buttons follow the selection and what the catalog said about that row. */
+  private void paintInstalledButtons() {
+    int row = installedTable.getSelectedRow();
+    openInstalledButton.setEnabled(row >= 0);
+    updateInstalledButton.setEnabled(row >= 0 && installedModel.canUpdate(row));
+    if (row >= 0 && !installedModel.canUpdate(row)) {
+      Updates.Row chosen = installedModel.updateAt(row);
+      if (chosen == null) {
+        updateInstalledButton.setToolTipText("The update check is still running.");
+      } else if (chosen.problem != null) {
+        updateInstalledButton.setToolTipText("The catalog did not answer for this pack: " + chosen.problem);
+      } else if (chosen != null && chosen.pack == null) {
+        updateInstalledButton.setToolTipText("The catalog has no record of this pack, so there is no file to fetch.");
+      } else {
+        updateInstalledButton.setToolTipText("This install already matches the catalog.");
+      }
+    } else {
+      updateInstalledButton.setToolTipText("Download the newer file for the selected pack");
+    }
+  }
+
+  /** Downloads the newer file for the selected install, off the event thread. */
+  private void updateSelectedInstall() {
+    int row = installedTable.getSelectedRow();
+    if (row < 0) {
+      status.setText("Select an install first.");
+      return;
+    }
+    Updates.Row chosen = installedModel.updateAt(row);
+    if (chosen == null) {
+      status.setText("The update check has not finished yet.");
+      return;
+    }
+    if (!chosen.isNewer()) {
+      status.setText("This install has no newer file.");
+      return;
+    }
+    String name = chosen.install.packName;
+    updateInstalledButton.setEnabled(false);
+    status.setText("Updating " + name + " ...");
+    write("Updating " + name + " from " + config.apiBase() + " ...");
+    new SwingWorker<Updates.Applied, Void>() {
+      @Override
+      protected Updates.Applied doInBackground() throws Exception {
+        return Updates.apply(chosen, new SakuraApi(config.apiBase()), config);
+      }
+
+      @Override
+      protected void done() {
+        try {
+          Updates.Applied applied = get();
+          status.setText("Updated " + name + ".");
+          write("Done: " + applied.file());
+          if (applied.leftover() != null) {
+            write("The old file is still in the folder: " + applied.leftover());
+          }
+          refreshInstalled();
+        } catch (Exception error) {
+          Throwable cause = error.getCause() instanceof Exception ? error.getCause() : error;
+          // Nothing was written, so the row keeps its state and the button comes back.
+          status.setText("Update failed.");
+          write("Cannot update " + name + ": " + cause.getMessage());
+          paintInstalledButtons();
         }
       }
     }.execute();
@@ -686,6 +765,16 @@ public final class SakuraHookWindow extends JFrame {
 
     Installs.Entry at(int row) {
       return entries.get(row);
+    }
+
+    /** The catalog answer for the row, or null while the check is running. */
+    Updates.Row updateAt(int row) {
+      return row < updates.size() ? updates.get(row) : null;
+    }
+
+    boolean canUpdate(int row) {
+      Updates.Row chosen = updateAt(row);
+      return chosen != null && chosen.isNewer();
     }
 
     @Override
