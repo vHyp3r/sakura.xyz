@@ -1,5 +1,6 @@
 package xyz.sakura.hook;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -19,6 +20,8 @@ public final class Pack {
   public final double ratingAverage;
   public final int ratingCount;
   public final boolean hasJavaFile;
+  /** Null when the catalog does not say when the pack last changed. */
+  public final Instant updatedAt;
 
   private Pack(Map<String, Object> row) {
     id = text(row, "id");
@@ -34,6 +37,7 @@ public final class Pack {
     ratingAverage = number(row, "ratingAverage");
     ratingCount = (int) Math.round(number(row, "ratingCount"));
     hasJavaFile = Boolean.TRUE.equals(row.get("hasJavaFile"));
+    updatedAt = instant(row, "updatedAt");
   }
 
   static Pack from(Map<String, Object> row) {
@@ -64,6 +68,17 @@ public final class Pack {
   private static String text(Map<String, Object> row, String key) {
     Object value = row.get(key);
     return value == null ? "" : String.valueOf(value);
+  }
+
+  /** An ISO 8601 time from the catalog, or null when it is missing or bad. */
+  private static Instant instant(Map<String, Object> row, String key) {
+    String value = text(row, key);
+    if (value.isBlank()) return null;
+    try {
+      return Instant.parse(value);
+    } catch (RuntimeException error) {
+      return null;
+    }
   }
 
   private static double number(Map<String, Object> row, String key) {

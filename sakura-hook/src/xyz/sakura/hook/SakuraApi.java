@@ -40,6 +40,15 @@ public final class SakuraApi {
     return baseUrl;
   }
 
+  /** The catalog has no record at this address, which is not a failure. */
+  public static final class NotFound extends IOException {
+    private static final long serialVersionUID = 1L;
+
+    NotFound(String message) {
+      super(message);
+    }
+  }
+
   public List<Pack> listPacks(String query, int limit) throws IOException, InterruptedException {
     int safeLimit = Math.max(1, Math.min(100, limit));
     StringBuilder url = new StringBuilder(baseUrl).append("/api/packs?limit=").append(safeLimit);
@@ -141,6 +150,9 @@ public final class SakuraApi {
         .GET()
         .build();
     HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() == 404) {
+      throw new NotFound("sakura.xyz has no record at " + url + ".");
+    }
     if (response.statusCode() != 200) {
       throw new IOException("sakura.xyz answered HTTP " + response.statusCode() + " for " + url + ".");
     }

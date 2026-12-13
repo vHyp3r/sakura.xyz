@@ -32,14 +32,18 @@ public final class Installs {
     public final String packName;
     public final String packId;
     public final String source;
+    /** The line this entry came from, so an update can replace it in place. */
+    public final String raw;
 
-    Entry(Instant time, Targets target, Path file, String packName, String packId, String source) {
+    Entry(Instant time, Targets target, Path file, String packName, String packId, String source,
+        String raw) {
       this.time = time;
       this.target = target;
       this.file = file;
       this.packName = packName;
       this.packId = packId;
       this.source = source;
+      this.raw = raw;
     }
 
     public Path folder() {
@@ -118,7 +122,7 @@ public final class Installs {
       if (name.length() > 0) name.append("  ");
       name.append(parts[i]);
     }
-    return new Entry(time, target, file, name.toString().trim(), packId, source);
+    return new Entry(time, target, file, name.toString().trim(), packId, source, line);
   }
 
   /** Opens a folder in the file manager. Returns null on success, or a message. */
