@@ -348,10 +348,11 @@ public final class SakuraHookWindow extends JFrame {
     head.add(actions, BorderLayout.EAST);
 
     styleTable(installedTable, 30);
-    installedTable.getColumnModel().getColumn(0).setPreferredWidth(240);
-    installedTable.getColumnModel().getColumn(1).setPreferredWidth(150);
-    installedTable.getColumnModel().getColumn(2).setPreferredWidth(120);
-    installedTable.getColumnModel().getColumn(3).setPreferredWidth(430);
+    installedTable.getColumnModel().getColumn(0).setPreferredWidth(210);
+    installedTable.getColumnModel().getColumn(1).setPreferredWidth(110);
+    installedTable.getColumnModel().getColumn(2).setPreferredWidth(130);
+    installedTable.getColumnModel().getColumn(3).setPreferredWidth(120);
+    installedTable.getColumnModel().getColumn(4).setPreferredWidth(360);
     installedTable.getSelectionModel().setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
     installedTable.getSelectionModel().addListSelectionListener((event) -> {
       if (!event.getValueIsAdjusting()) {
@@ -380,6 +381,38 @@ public final class SakuraHookWindow extends JFrame {
         ? "No installs yet. Install a pack from the Catalog view."
         : entries.size() + " install(s) from " + Installs.file(config.directory()));
     paintTabs();
+    if (!entries.isEmpty()) loadUpdates(entries);
+  }
+
+  /** Asks the catalog which installs have a newer file, off the event thread. */
+  private void loadUpdates(List<Installs.Entry> entries) {
+    new SwingWorker<List<Updates.Row>, Void>() {
+      @Override
+      protected List<Updates.Row> doInBackground() throws Exception {
+        return Updates.rows(entries, new SakuraApi(config.apiBase()));
+      }
+
+      @Override
+      protected void done() {
+        try {
+          List<Updates.Row> rows = get();
+          installedModel.setUpdateRows(rows);
+          long behind = rows.stream().filter(Updates.Row::isNewer).count();
+          long unchecked = rows.stream().filter((row) -> row.problem != null).count();
+          installedHint.setText(entries.size() + " install(s) from " + Installs.file(config.directory())
+              + (behind == 0 ? "" : " · " + behind + " with a newer file")
+              + (unchecked == 0 ? "" : " · " + unchecked + " not checked"));
+          if (behind > 0) write(behind + " install(s) have a newer file. Install the pack again to update it.");
+          // A pack the catalog could not answer for is unknown, not missing.
+          for (Updates.Row row : rows) {
+            if (row.problem != null) write("Cannot check " + row.install.packName + ": " + row.problem);
+          }
+        } catch (Exception error) {
+          Throwable cause = error.getCause() instanceof Exception ? error.getCause() : error;
+          write("Cannot compare the installs with the catalog: " + cause.getMessage());
+        }
+      }
+    }.execute();
   }
 
   private void openSelectedInstall() {
@@ -631,15 +664,23 @@ public final class SakuraHookWindow extends JFrame {
     }
   }
 
-  /** One row per line in installed.txt: pack, target, date, folder. */
+  /** One row per line in installed.txt: pack, update state, target, date, folder. */
   private static final class InstalledModel extends AbstractTableModel {
     private static final long serialVersionUID = 1L;
-    private static final String[] COLUMNS = {"Pack", "Target", "Date", "Folder"};
+    private static final String[] COLUMNS = {"Pack", "Update", "Target", "Date", "Folder"};
     private final List<Installs.Entry> entries = new ArrayList<>();
+    private List<Updates.Row> updates = List.of();
 
     void setEntries(List<Installs.Entry> next) {
       entries.clear();
       entries.addAll(next);
+      updates = List.of();
+      fireTableDataChanged();
+    }
+
+    /** The catalog answer for the same rows, once the check is done. */
+    void setUpdateRows(List<Updates.Row> next) {
+      updates = next;
       fireTableDataChanged();
     }
 
@@ -668,9 +709,10 @@ public final class SakuraHookWindow extends JFrame {
       Path target = entry.folder();
       return switch (column) {
         case 0 -> entry.packName;
-        case 1 -> entry.target.label;
-        case 2 -> entry.when();
-        case 3 -> (target == null ? "-" : target.toString()) + (entry.folderExists() ? "" : "  (missing)");
+        case 1 -> row < updates.size() ? updates.get(row).state() : "-";
+        case 2 -> entry.target.label;
+        case 3 -> entry.when();
+        case 4 -> (target == null ? "-" : target.toString()) + (entry.folderExists() ? "" : "  (missing)");
         default -> "";
       };
     }

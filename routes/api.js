@@ -110,7 +110,7 @@ router.get('/csrf-token', (req, res) => {
 // The client reads JSON instead of parsing the gallery HTML. Only approved
 // packs are listed, with the fields a list row and an install need.
 const CATALOG_LIMIT = 100;
-const CATALOG_FIELDS = 'name description resolution category tags uploader thumbnail thumbnailStorageId downloads fileSize ratingAverage ratingCount javaFileStorageId createdAt';
+const CATALOG_FIELDS = 'name description resolution category tags uploader thumbnail thumbnailStorageId downloads fileSize ratingAverage ratingCount javaFileStorageId createdAt updatedAt';
 
 // The client draws coloured initials when a pack has no image, so a pack without
 // a usable image gets null here instead of a generic placeholder.
@@ -136,6 +136,9 @@ function catalogRow(pack) {
     ratingCount: pack.ratingCount || 0,
     hasJavaFile: Boolean(pack.javaFileStorageId),
     createdAt: pack.createdAt || null,
+    // The client compares this with the time it installed a pack, so a pack
+    // that was replaced on the site shows as an update instead of a guess.
+    updatedAt: pack.updatedAt || null,
   };
 }
 
