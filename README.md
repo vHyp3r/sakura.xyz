@@ -326,6 +326,15 @@ a stored thumbnail use the branded `public/images/social-default.jpg`. Set
 `PUBLIC_BASE_URL` to the public origin (for example `https://sakura-xyz.onrender.com`)
 so those absolute URLs never depend on the request's `Host` header.
 
+## Sakura.hook client
+
+`sakura-hook/` holds the desktop client: a single `.jar` built with JDK 17 and no
+other dependency. It reads the public catalog with `GET /api/packs`, downloads a
+pack and writes it to the folder the game reads, for Java Edition (`.zip`) or
+Bedrock on Windows (`.mcpack`). `sakura-hook/README.md` lists the targets, the
+plugin hook and the limits. The client is a pack manager: it does not touch a
+running game, has no injection, and has no console proxy.
+
 ## License
 
 This project is licensed under the ISC License.

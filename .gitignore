@@ -10,3 +10,6 @@ python/__pycache__/
 routes/Pasted Image
 # Local review screenshots; keep them on disk only.
 artifacts/
+# Sakura.hook build output (rebuild with sakura-hook/build.sh)
+sakura-hook/build/
+sakura-hook/dist/
