@@ -13,7 +13,7 @@ public final class Pack {
   public final String category;
   public final List<String> tags;
   public final String uploader;
-  public final String thumbnail;
+  public final String thumbnailUrl;
   public final long downloads;
   public final long fileSize;
   public final double ratingAverage;
@@ -28,7 +28,7 @@ public final class Pack {
     category = text(row, "category");
     tags = row.get("tags") instanceof List ? castList(row.get("tags")) : List.of();
     uploader = text(row, "uploader");
-    thumbnail = text(row, "thumbnail");
+    thumbnailUrl = text(row, "thumbnailUrl");
     downloads = Math.round(number(row, "downloads"));
     fileSize = Math.round(number(row, "fileSize"));
     ratingAverage = number(row, "ratingAverage");

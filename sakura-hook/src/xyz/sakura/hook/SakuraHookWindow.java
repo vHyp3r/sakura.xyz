@@ -57,6 +57,7 @@ public final class SakuraHookWindow extends JFrame {
   private static final Color PINK_DARK = new Color(0x3d1730);
 
   private final Config config;
+  private final Thumbnails thumbs;
   private final CatalogModel model = new CatalogModel();
   private final InstalledModel installedModel = new InstalledModel();
   private final JTable table = new JTable(model);
@@ -78,6 +79,7 @@ public final class SakuraHookWindow extends JFrame {
   private SakuraHookWindow(Config config) {
     super("Sakura.hook " + Main.VERSION);
     this.config = config;
+    this.thumbs = new Thumbnails(config.apiBase(), () -> SwingUtilities.invokeLater(table::repaint));
     buildUi();
     refresh();
     refreshInstalled();
@@ -225,10 +227,15 @@ public final class SakuraHookWindow extends JFrame {
     top.add(kicker);
     top.add(searchRow);
 
-    styleTable(table, 30);
-    table.getColumnModel().getColumn(0).setPreferredWidth(240);
-    table.getColumnModel().getColumn(1).setPreferredWidth(60);
-    table.getColumnModel().getColumn(2).setPreferredWidth(120);
+    styleTable(table, 40);
+    table.getColumnModel().getColumn(0).setMinWidth(54);
+    table.getColumnModel().getColumn(0).setMaxWidth(54);
+    table.getColumnModel().getColumn(0).setPreferredWidth(54);
+    table.getColumnModel().getColumn(0).setResizable(false);
+    table.getColumnModel().getColumn(0).setCellRenderer(new ThumbCell(thumbs, LINE));
+    table.getColumnModel().getColumn(1).setPreferredWidth(240);
+    table.getColumnModel().getColumn(2).setPreferredWidth(60);
+    table.getColumnModel().getColumn(3).setPreferredWidth(120);
     JScrollPane tableScroll = styledScroll(table);
     tableScroll.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, LINE));
 
@@ -411,6 +418,7 @@ public final class SakuraHookWindow extends JFrame {
       protected void done() {
         try {
           List<Pack> packs = get();
+          thumbs.reset();
           model.setPacks(packs);
           status.setText(packs.size() + " pack(s).");
           catalogCount.setText(packs.size() + " in the catalog");
@@ -580,7 +588,7 @@ public final class SakuraHookWindow extends JFrame {
   /** The catalog table shows the fields a person checks before an install. */
   private static final class CatalogModel extends AbstractTableModel {
     private static final long serialVersionUID = 1L;
-    private static final String[] COLUMNS = {"Name", "Res", "Uploader", "Downloads", "Rating"};
+    private static final String[] COLUMNS = {"", "Name", "Res", "Uploader", "Downloads", "Rating"};
     private final List<Pack> packs = new ArrayList<>();
 
     void setPacks(List<Pack> next) {
@@ -612,11 +620,12 @@ public final class SakuraHookWindow extends JFrame {
     public Object getValueAt(int row, int column) {
       Pack pack = packs.get(row);
       return switch (column) {
-        case 0 -> pack.name;
-        case 1 -> pack.resolution.isBlank() ? "-" : pack.resolution;
-        case 2 -> pack.uploader;
-        case 3 -> pack.downloads;
-        case 4 -> pack.ratingCount == 0 ? "-" : String.format("%.1f (%d)", pack.ratingAverage, pack.ratingCount);
+        case 0 -> pack;
+        case 1 -> pack.name;
+        case 2 -> pack.resolution.isBlank() ? "-" : pack.resolution;
+        case 3 -> pack.uploader;
+        case 4 -> pack.downloads;
+        case 5 -> pack.ratingCount == 0 ? "-" : String.format("%.1f (%d)", pack.ratingAverage, pack.ratingCount);
         default -> "";
       };
     }

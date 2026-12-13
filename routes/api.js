@@ -110,7 +110,15 @@ router.get('/csrf-token', (req, res) => {
 // The client reads JSON instead of parsing the gallery HTML. Only approved
 // packs are listed, with the fields a list row and an install need.
 const CATALOG_LIMIT = 100;
-const CATALOG_FIELDS = 'name description resolution category tags uploader thumbnail downloads fileSize ratingAverage ratingCount javaFileStorageId createdAt';
+const CATALOG_FIELDS = 'name description resolution category tags uploader thumbnail thumbnailStorageId downloads fileSize ratingAverage ratingCount javaFileStorageId createdAt';
+
+// The client draws coloured initials when a pack has no image, so a pack without
+// a usable image gets null here instead of a generic placeholder.
+function catalogThumbnail(pack) {
+  if (pack.thumbnailStorageId) return `/packs/${pack._id}/thumbnail`;
+  const image = typeof pack.thumbnail === 'string' ? pack.thumbnail.trim() : '';
+  return /^(?:\/|https?:\/\/)/i.test(image) ? image : null;
+}
 
 function catalogRow(pack) {
   return {
@@ -121,7 +129,7 @@ function catalogRow(pack) {
     category: pack.category || '',
     tags: pack.tags || [],
     uploader: pack.uploader || 'Anonymous',
-    thumbnail: pack.thumbnail || null,
+    thumbnailUrl: catalogThumbnail(pack),
     downloads: pack.downloads || 0,
     fileSize: pack.fileSize || 0,
     ratingAverage: pack.ratingAverage || 0,
