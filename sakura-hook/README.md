@@ -7,15 +7,22 @@ downloads a pack, and puts the file in the folder the game reads from.
 sakura-hook/
 ├── build.sh                       build with the JDK only
 ├── prototype/                     clickable design prototype
-│   ├── index.html
+│   ├── index.html                 window: catalog and installed views
+│   ├── ideas.html                 detail, updates and filters ideas
+│   ├── theme.css                  shared look for both pages
+│   ├── catalog.css                styles for the window page
+│   ├── ideas.css                  styles for the ideas page
 │   └── screenshots/
 ├── src/xyz/sakura/hook/
 │   ├── Main.java                  entry point
 │   ├── Cli.java                   --list, --install, --paths
 │   ├── SakuraHookWindow.java      desktop window
+│   ├── ThumbCell.java             pack thumbnail or coloured initials
+│   ├── Thumbnails.java            thumbnail cache for the catalog
 │   ├── SakuraApi.java             catalog and download
 │   ├── Targets.java               Java and Bedrock folders
 │   ├── Config.java                settings and install history
+│   ├── Installs.java              reads installed.txt
 │   ├── HookPlugin.java            extension interface
 │   ├── Plugins.java               loads jars from ~/.sakura-hook/plugins
 │   ├── Pack.java                  one catalog row
@@ -38,6 +45,15 @@ java -jar dist/SakuraHook.jar --open 1        # open the folder of install 1
 The build uses `javac` and `jar` from JDK 17 or newer. The client has no
 third-party dependencies.
 
+## Catalog view
+
+The Catalog view has a thumbnail column. The client downloads each pack image
+in the background and keeps a small copy. A pack with no image, or an image
+that does not load, shows two coloured initials instead, as in the prototype.
+The colour comes from the pack id, so a pack keeps its colour between runs.
+The catalog endpoint gives a site path such as `/packs/<id>/thumbnail` or a full
+URL in `thumbnailUrl`, and gives null when a pack has no image.
+
 ## Targets
 
 | Key | Game | File | Folder |
@@ -58,7 +74,11 @@ tool.
 ## Prototype
 
 `prototype/index.html` is a clickable prototype of the window. It uses sample
-rows, not the live catalog, so it works without a server or a database. It shows
+rows, not the live catalog, so it works without a server or a database.
+
+Both pages link `theme.css` first and then their own file (`catalog.css` or
+`ideas.css`). The colours, frame, title bar, tabs, chips, tags and buttons live
+in `theme.css` only, so the two pages cannot drift apart. It shows
 the same parts as the Java window: the Catalog and Installed views, search, sort,
 the pack row, the target picker, the folder, the install button and the activity
 log.
@@ -71,6 +91,16 @@ python3 -m http.server 3001   # from the project root, then open
 Screenshots of the prototype are in `prototype/screenshots/`. They record the
 state that the Swing window should match. The prototype is a design target, not
 a second client.
+
+`prototype/ideas.html` holds three newer ideas, taken from the site pages:
+
+- **Pack detail** like the site's pack page: a large preview, description, tags,
+  editions, rating and the install button.
+- **Updates**: compares each line of `installed.txt` with the catalog and offers
+  the newer file.
+- **Filters**: edition, resolution and tag chips, plus saved views.
+
+Open it the same way and use the tabs at the top of the window.
 
 ## Installed view
 
