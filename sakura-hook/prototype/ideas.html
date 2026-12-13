@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sakura.hook — new ideas prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="ideas.css">
+</head>
+<body>
+<main class="frame">
+  <header class="titlebar">
+    <div class="dots" aria-hidden="true"><span class="dot red"></span><span class="dot amber"></span><span class="dot green"></span></div>
+    <div class="brand"><span class="brand-mark" aria-hidden="true">✿</span><span class="brand-text">Sakura.hook</span> <span class="version">0.2 idea</span></div>
+    <div class="tabs" role="tablist" aria-label="New ideas">
+      <button class="tab" data-screen="detail" aria-pressed="true"><span class="num">1</span> Pack detail</button>
+      <button class="tab" data-screen="updates" aria-pressed="false"><span class="num">2</span> Updates</button>
+      <button class="tab" data-screen="filters" aria-pressed="false"><span class="num">3</span> Filters</button>
+    </div>
+    <div class="catalog-chip"><span class="live"></span>sakura.xyz</div>
+    <span class="proto">Prototype</span>
+  </header>
+
+  <!-- 1. Pack detail: the site's pack page, inside the client. -->
+  <section class="screen" data-screen="detail" data-active>
+    <div class="note">Idea: read the site's pack page inside the client, so a person can judge a pack before a download.</div>
+    <div class="detail" style="margin-top:14px">
+      <div>
+        <div class="preview">
+          <img id="big" src="/public/images/pinkupdate-thumbnail.png" alt="Pink Update preview">
+        </div>
+        <div class="strip" role="group" aria-label="Pack images">
+          <button type="button" aria-current="true" data-img="/public/images/pinkupdate-thumbnail.png"><img src="/public/images/pinkupdate-thumbnail.png" alt="Image 1"></button>
+          <button type="button" aria-current="false" data-img="/public/images/faithful-32x-thumbnail.png"><img src="/public/images/faithful-32x-thumbnail.png" alt="Image 2"></button>
+          <button type="button" aria-current="false" data-img="/public/images/ashen-thumbnail.png"><img src="/public/images/ashen-thumbnail.png" alt="Image 3"></button>
+        </div>
+        <p class="note">3 images · 32x · 6.2 MB</p>
+      </div>
+
+      <div>
+        <div class="chips" style="gap:6px">
+          <span class="tag new">Bedrock</span>
+          <span class="tag">Vanilla+</span>
+        </div>
+        <h1 class="detail-title">Pink Update</h1>
+        <p class="byline">by <b>Sakura Team</b> · updated 12 Dec 2026 · 32x</p>
+
+        <div class="stats">
+          <div class="stat"><span>Downloads</span><b>12,480</b></div>
+          <div class="stat"><span>Rating</span><b>4.8 <small style="font-size:10px;color:var(--dim)">(214)</small></b></div>
+          <div class="stat"><span>Views</span><b>3,102</b></div>
+        </div>
+
+        <p class="desc">A soft pink refresh of the default look: clearer ore colours, calmer
+          particles and a light UI. Keeps every vanilla texture readable, so it works
+          for building and for playing.</p>
+
+        <div class="tag-row">
+          <span class="tag">#pink</span><span class="tag">#vanilla</span><span class="tag">#ui</span>
+        </div>
+
+        <div class="editions">
+          <div class="segments" role="group" aria-label="Edition">
+            <button class="chip" data-edition="bedrock" aria-pressed="true">Bedrock</button>
+            <button class="chip" data-edition="java" aria-pressed="false">Java Edition</button>
+          </div>
+          <div class="version-line">
+            <span id="edition-line">✓ Minecraft Bedrock</span>
+            <span id="edition-version">1.21</span>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn-primary" type="button" id="detail-install">↓ Install to resource_packs</button>
+          <button class="btn-secondary" type="button" id="detail-page">Open page on sakura.xyz</button>
+        </div>
+        <p class="toast" id="detail-toast"></p>
+      </div>
+    </div>
+
+    <div class="shelf">
+      <div class="shelf-head">
+        <span class="kicker">More like this</span>
+        <span class="note" style="margin:0">Tagged Vanilla</span>
+      </div>
+      <div class="shelf-cards" id="shelf"></div>
+    </div>
+  </section>
+
+  <!-- 2. Updates: which installed packs have a newer upload. -->
+  <section class="screen" data-screen="updates">
+    <div class="screen-head">
+      <div>
+        <div class="kicker">Installed</div>
+        <h1>Updates</h1>
+        <p class="note">Idea: compare each install with the catalog, and offer the newer file.</p>
+      </div>
+      <button class="btn-secondary" type="button" id="check">Check for updates</button>
+    </div>
+
+    <div class="summary">
+      <div class="pink"><b id="sum-updates">2</b> updates ready</div>
+      <div class="green"><b id="sum-ok">2</b> up to date</div>
+      <div><b>4</b> installs in <span style="font-family:ui-monospace,Menlo,monospace">~/.sakura-hook/installed.txt</span></div>
+      <div><b>12 Dec</b> last check</div>
+    </div>
+
+    <div class="update-rows" id="update-rows"></div>
+  </section>
+
+  <!-- 3. Filters: the library's chips, over the client list. -->
+  <section class="screen" data-screen="filters">
+    <div class="kicker">Catalog</div>
+    <h1 style="margin:6px 0 0;font-size:19px">Find a pack faster</h1>
+    <p class="note">Idea: the site's chips, on the client list. Edition, resolution and category, all at once.</p>
+
+    <div class="filter-bar">
+      <div class="group" role="group" aria-label="Edition">
+        <span>Edition</span>
+        <button class="chip" data-filter="edition" data-value="all" aria-pressed="true">All</button>
+        <button class="chip" data-filter="edition" data-value="java" aria-pressed="false">Java</button>
+        <button class="chip" data-filter="edition" data-value="bedrock" aria-pressed="false">Bedrock</button>
+      </div>
+      <div class="divider" aria-hidden="true"></div>
+      <div class="group" role="group" aria-label="Resolution">
+        <span>Res</span>
+        <button class="chip" data-filter="res" data-value="any" aria-pressed="true">Any</button>
+        <button class="chip" data-filter="res" data-value="16x" aria-pressed="false">16x</button>
+        <button class="chip" data-filter="res" data-value="32x" aria-pressed="false">32x</button>
+        <button class="chip" data-filter="res" data-value="64x" aria-pressed="false">64x</button>
+      </div>
+      <div class="divider" aria-hidden="true"></div>
+      <div class="group" role="group" aria-label="Category">
+        <span>Tag</span>
+        <button class="chip" data-filter="tag" data-value="any" aria-pressed="true">Any</button>
+        <button class="chip" data-filter="tag" data-value="Vanilla" aria-pressed="false">Vanilla</button>
+        <button class="chip" data-filter="tag" data-value="PvP" aria-pressed="false">PvP</button>
+        <button class="chip" data-filter="tag" data-value="UI" aria-pressed="false">UI</button>
+      </div>
+      <button class="chip clear" type="button" id="clear">Clear</button>
+    </div>
+
+    <div class="result-line"><span><b id="shown">12</b> of 12 packs</span><span>Click a chip to filter</span></div>
+
+    <div class="rows">
+      <div class="row-head" aria-hidden="true"><span></span><span>Pack</span><span>Res</span><span class="hide-sm">Downloads</span><span class="hide-sm" style="text-align:right">Rating</span></div>
+      <div id="rows"></div>
+    </div>
+
+    <div class="saved">
+      <span class="kicker">Saved views</span>
+      <div class="chips" id="saved-views" style="margin-top:10px">
+        <button class="chip" type="button" data-view-edition="java" data-view-res="32x" data-view-tag="any">Java · 32x</button>
+        <button class="chip" type="button" data-view-edition="bedrock" data-view-res="any" data-view-tag="UI">Bedrock · UI</button>
+        <button class="chip" type="button" data-view-edition="all" data-view-res="any" data-view-tag="Vanilla">Vanilla only</button>
+        <button class="chip" type="button" id="save-view">＋ Save this view</button>
+      </div>
+    </div>
+  </section>
+
+  <footer class="statusbar">
+    <span class="state" id="state"><span class="live"></span>Ready</span>
+    <span class="hide-sm" id="status-count">12 packs</span>
+    <span class="grow"></span>
+    <span class="hide-sm">Settings in ~/.sakura-hook</span>
+    <span><kbd>Esc</kbd> back</span>
+  </footer>
+</main>
+
+<script>
+  const PACKS = [
+    { name: "Pink Update", res: "32x", uploader: "Sakura Team", downloads: 12480, rating: 4.8, votes: 214, java: true, tag: "Vanilla", tint: "#ec4899" },
+    { name: "Faithful 32x", res: "32x", uploader: "Vattic", downloads: 8432, rating: 4.6, votes: 388, java: true, tag: "Vanilla", tint: "#38bdf8" },
+    { name: "Ashen", res: "16x", uploader: "ashen", downloads: 3170, rating: 4.2, votes: 97, java: true, tag: "Vanilla", tint: "#94a3b8" },
+    { name: "Mizuki 64x", res: "64x", uploader: "mizuki", downloads: 2905, rating: 4.4, votes: 61, java: true, tag: "UI", tint: "#c084fc" },
+    { name: "Sakura UI Overlay", res: "32x", uploader: "Sakura Team", downloads: 1888, rating: 4.9, votes: 44, java: false, tag: "UI", tint: "#f472b6" },
+    { name: "Void PvP 16x", res: "16x", uploader: "voidpvp", downloads: 5120, rating: 4.1, votes: 132, java: true, tag: "PvP", tint: "#334155" },
+    { name: "Koi Pond", res: "32x", uploader: "koi", downloads: 762, rating: 4.5, votes: 19, java: true, tag: "Vanilla", tint: "#fb7185" },
+    { name: "Moss & Stone", res: "16x", uploader: "bryophyta", downloads: 640, rating: 4.0, votes: 12, java: true, tag: "Vanilla", tint: "#4ade80" },
+    { name: "Clear Water", res: "32x", uploader: "aqua", downloads: 2140, rating: 4.3, votes: 76, java: true, tag: "Vanilla", tint: "#22d3ee" },
+    { name: "Sakura Night Sky", res: "32x", uploader: "yozora", downloads: 990, rating: 4.7, votes: 28, java: false, tag: "UI", tint: "#818cf8" },
+    { name: "Copper Tools", res: "16x", uploader: "forge", downloads: 455, rating: 3.8, votes: 9, java: true, tag: "PvP", tint: "#f59e0b" },
+    { name: "Paper Cut", res: "64x", uploader: "kami", downloads: 1330, rating: 4.2, votes: 35, java: true, tag: "UI", tint: "#e5e7eb" }
+  ];
+
+  const INSTALLS = [
+    { name: "Pink Update", target: "java", when: "12 Dec 21:04", newer: "12 Dec", tint: "#ec4899", stale: true },
+    { name: "Sakura UI Overlay", target: "bedrock", when: "12 Dec 20:51", newer: "11 Dec", tint: "#f472b6", stale: true },
+    { name: "Faithful 32x", target: "bedrock", when: "11 Dec 18:22", tint: "#38bdf8", stale: false },
+    { name: "Koi Pond", target: "java", when: "10 Dec 09:15", tint: "#fb7185", stale: false, missing: true }
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const initials = (name) => name.split(/\s+/).filter((w) => /^[a-z]/i.test(w))
+    .map((w) => w[0].toUpperCase()).join("").slice(0, 2);
+  const num = (value) => value >= 1000 ? (value / 1000).toFixed(1).replace(".0", "") + "k" : String(value);
+  const thumb = (item) => `<div class="thumb" style="background:${item.tint}22;color:${item.tint}">${initials(item.name)}</div>`;
+
+  // ---- screens ----
+  function show(screen) {
+    document.querySelectorAll(".tab").forEach((tab) => tab.setAttribute("aria-pressed", String(tab.dataset.screen === screen)));
+    document.querySelectorAll(".screen").forEach((section) => {
+      if (section.dataset.screen === screen) section.setAttribute("data-active", "");
+      else section.removeAttribute("data-active");
+    });
+    const shown = screen === "updates" ? INSTALLS.length + " installs"
+      : screen === "filters" ? filtered().length + " of " + PACKS.length + " packs"
+      : "1 pack";
+    $("status-count").textContent = shown;
+  }
+  document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => show(tab.dataset.screen)));
+
+  // ---- 1. detail ----
+  document.querySelectorAll(".strip button").forEach((button) => {
+    button.addEventListener("click", () => {
+      $("big").src = button.dataset.img;
+      document.querySelectorAll(".strip button").forEach((other) => other.setAttribute("aria-current", String(other === button)));
+    });
+  });
+
+  const EDITIONS = {
+    bedrock: ["✓ Minecraft Bedrock", "1.21"],
+    java: ["✓ Minecraft Java Edition", "1.21.4"]
+  };
+  document.querySelectorAll("[data-edition]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const pick = chip.dataset.edition;
+      document.querySelectorAll("[data-edition]").forEach((other) => other.setAttribute("aria-pressed", String(other === chip)));
+      $("edition-line").textContent = EDITIONS[pick][0];
+      $("edition-version").textContent = EDITIONS[pick][1];
+      $("detail-install").textContent = "↓ Install to " + (pick === "java" ? "resourcepacks" : "resource_packs");
+    });
+  });
+  $("detail-install").addEventListener("click", () => {
+    $("detail-toast").textContent = "Wrote sakuraui-pink-update-5f1011.zip to resourcepacks";
+    $("state").innerHTML = '<span class="live"></span>Installed';
+    setTimeout(() => { $("state").innerHTML = '<span class="live"></span>Ready'; }, 1600);
+  });
+  $("detail-page").addEventListener("click", () => { $("detail-toast").textContent = "sakura.xyz/packs/6a1f0c2e9b3d4a7c8e5f1011"; });
+  $("big").addEventListener("error", (event) => { event.target.style.display = "none"; });
+
+  // Related packs: the same tag, without the open pack.
+  function renderShelf() {
+    const shelf = $("shelf");
+    for (const pack of PACKS.filter((item) => item.tag === "Vanilla" && item.name !== "Pink Update").slice(0, 4)) {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "shelf-card";
+      card.innerHTML = `${thumb(pack)}<div style="min-width:0"><div class="name">${pack.name}</div><div class="meta">${pack.res} · ${num(pack.downloads)} downloads</div></div>`;
+      shelf.append(card);
+    }
+  }
+
+  // ---- 2. updates ----
+  function renderUpdates() {
+    const rows = $("update-rows");
+    rows.innerHTML = "";
+    for (const item of INSTALLS) {
+      const row = document.createElement("div");
+      row.className = "update-row" + (item.stale ? " stale" : "");
+      row.innerHTML = `
+        ${thumb(item)}
+        <div style="min-width:0">
+          <div class="name">${item.name}</div>
+          <div class="sub">~/.sakura-hook/installed.txt · ${item.target === "java" ? ".minecraft/resourcepacks" : "com.mojang/resource_packs"}</div>
+        </div>
+        <div class="target">${item.target === "java" ? '<span class="tag java">Java</span>' : '<span class="tag">Bedrock</span>'}</div>
+        <div class="when">installed ${item.when}</div>
+        <div class="act">${item.stale
+          ? `<button class="btn-primary" type="button">Update · ${item.newer}</button>`
+          : item.missing ? '<span class="tag warn">Folder missing</span>' : '<span class="tag ok">Up to date</span>'}</div>`;
+      const button = row.querySelector("button");
+      if (button) {
+        button.addEventListener("click", () => {
+          item.stale = false;
+          row.classList.remove("stale");
+          row.classList.add("done");
+          row.querySelector(".act").innerHTML = '<span class="tag ok">Updated ✓</span>';
+          $("state").innerHTML = '<span class="live"></span>Updated ' + item.name;
+          paintSummary();
+          setTimeout(() => { $("state").innerHTML = '<span class="live"></span>Ready'; }, 1600);
+        });
+      }
+      rows.append(row);
+    }
+    paintSummary();
+  }
+
+  function paintSummary() {
+    const stale = INSTALLS.filter((item) => item.stale).length;
+    $("sum-updates").textContent = stale;
+    $("sum-ok").textContent = INSTALLS.length - stale;
+    $("check").textContent = stale ? "Check for updates (" + stale + ")" : "All up to date ✓";
+  }
+
+  $("check").addEventListener("click", () => {
+    $("state").innerHTML = '<span class="live"></span>Checking sakura.xyz';
+    setTimeout(() => {
+      $("state").innerHTML = '<span class="live"></span>Ready';
+      renderUpdates();
+    }, 700);
+  });
+
+  // ---- 3. filters ----
+  const filters = { edition: "all", res: "any", tag: "any" };
+
+  function filtered() {
+    return PACKS.filter((pack) => {
+      if (filters.edition === "java" && !pack.java) return false;
+      if (filters.edition === "bedrock" && pack.java) return false;
+      if (filters.res !== "any" && pack.res !== filters.res) return false;
+      if (filters.tag !== "any" && pack.tag !== filters.tag) return false;
+      return true;
+    });
+  }
+
+  function renderRows() {
+    const rows = filtered();
+    const body = $("rows");
+    body.innerHTML = "";
+    if (!rows.length) {
+      body.innerHTML = '<div class="empty">No pack matches these chips.</div>';
+    }
+    for (const pack of rows) {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.innerHTML = `
+        ${thumb(pack)}
+        <div style="min-width:0">
+          <div class="name">${pack.name} ${pack.java ? '<span class="tag java">Java</span>' : '<span class="tag warn">Bedrock only</span>'}</div>
+          <div class="sub">by ${pack.uploader}</div>
+        </div>
+        <div class="cell">${pack.res}</div>
+        <div class="cell hide-sm">${num(pack.downloads)}</div>
+        <div class="rating hide-sm">★ ${pack.rating.toFixed(1)} <small>(${pack.votes})</small></div>`;
+      body.append(row);
+    }
+    $("shown").textContent = rows.length;
+    $("status-count").textContent = rows.length + " of " + PACKS.length + " packs";
+  }
+
+  document.querySelectorAll("[data-filter]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      filters[chip.dataset.filter] = chip.dataset.value;
+      document.querySelectorAll(`[data-filter="${chip.dataset.filter}"]`).forEach((other) => other.setAttribute("aria-pressed", String(other === chip)));
+      renderRows();
+    });
+  });
+
+  function applyView(edition, res, tag) {
+    filters.edition = edition;
+    filters.res = res;
+    filters.tag = tag;
+    document.querySelectorAll("[data-filter]").forEach((chip) => {
+      chip.setAttribute("aria-pressed", String(chip.dataset.value === filters[chip.dataset.filter]));
+    });
+    renderRows();
+  }
+
+  $("clear").addEventListener("click", () => applyView("all", "any", "any"));
+
+  document.querySelectorAll("[data-view-edition]").forEach((chip) => {
+    chip.addEventListener("click", () => applyView(chip.dataset.viewEdition, chip.dataset.viewRes, chip.dataset.viewTag));
+  });
+
+  $("save-view").addEventListener("click", () => {
+    const saved = { edition: filters.edition, res: filters.res, tag: filters.tag };
+    const label = (saved.edition === "all" ? "Any edition" : saved.edition)
+      + " · " + (saved.res === "any" ? "any res" : saved.res)
+      + (saved.tag === "any" ? "" : " · " + saved.tag);
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip";
+    chip.textContent = "★ " + label;
+    chip.addEventListener("click", () => applyView(saved.edition, saved.res, saved.tag));
+    $("saved-views").insertBefore(chip, $("save-view"));
+    $("state").innerHTML = '<span class="live"></span>Saved view: ' + label;
+  });
+
+  renderUpdates();
+  renderRows();
+  renderShelf();
+</script>
+</body>
+</html>

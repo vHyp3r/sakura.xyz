@@ -1,0 +1,153 @@
+# Sakura.hook
+
+A pack hub for Minecraft that connects to sakura.xyz. It lists the gallery,
+downloads a pack, and puts the file in the folder the game reads from.
+
+```
+sakura-hook/
+├── build.sh                       build with the JDK only
+├── prototype/                     clickable design prototype
+│   ├── index.html                 window: catalog and installed views
+│   ├── ideas.html                 detail, updates and filters ideas
+│   ├── theme.css                  shared look for both pages
+│   ├── catalog.css                styles for the window page
+│   ├── ideas.css                  styles for the ideas page
+│   └── screenshots/
+├── src/xyz/sakura/hook/
+│   ├── Main.java                  entry point
+│   ├── Cli.java                   --list, --install, --paths
+│   ├── SakuraHookWindow.java      desktop window
+│   ├── ThumbCell.java             pack thumbnail or coloured initials
+│   ├── Thumbnails.java            thumbnail cache for the catalog
+│   ├── SakuraApi.java             catalog and download
+│   ├── Targets.java               Java and Bedrock folders
+│   ├── Config.java                settings and install history
+│   ├── Installs.java              reads installed.txt
+│   ├── HookPlugin.java            extension interface
+│   ├── Plugins.java               loads jars from ~/.sakura-hook/plugins
+│   ├── Pack.java                  one catalog row
+│   └── Json.java                  small JSON reader
+└── dist/SakuraHook.jar            built file
+```
+
+## Build and run
+
+```bash
+./build.sh
+java -jar dist/SakuraHook.jar                 # window
+java -jar dist/SakuraHook.jar --list sakura   # search the catalog
+java -jar dist/SakuraHook.jar --paths         # show every install folder
+java -jar dist/SakuraHook.jar --install <pack id> --target bedrock
+java -jar dist/SakuraHook.jar --installed     # the install history
+java -jar dist/SakuraHook.jar --open 1        # open the folder of install 1
+```
+
+The build uses `javac` and `jar` from JDK 17 or newer. The client has no
+third-party dependencies.
+
+## Catalog view
+
+The Catalog view has a thumbnail column. The client downloads each pack image
+in the background and keeps a small copy. A pack with no image, or an image
+that does not load, shows two coloured initials instead, as in the prototype.
+The colour comes from the pack id, so a pack keeps its colour between runs.
+The catalog endpoint gives a site path such as `/packs/<id>/thumbnail` or a full
+URL in `thumbnailUrl`, and gives null when a pack has no image.
+
+## Targets
+
+| Key | Game | File | Folder |
+| --- | --- | --- | --- |
+| `java` | Java Edition | `.zip` | `.minecraft/resourcepacks` |
+| `bedrock` | Bedrock, Windows | `.mcpack` | `com.mojang/resource_packs` |
+| `android` | Bedrock, Android | `.mcpack` | phone storage, copy by hand |
+| `ios` | Bedrock, iOS | `.mcpack` | app sandbox, share from Files |
+
+The Java target uses the pack's Java file. If a pack has no Java file, the
+client says so and stops; it does not rename a Bedrock pack and hope.
+
+A desktop machine cannot write into an Android or iOS app folder. For those two
+targets the client prints the path to use, and `--dir` accepts a folder you can
+reach, such as a phone mounted over USB. This is the honest limit of a desktop
+tool.
+
+## Prototype
+
+`prototype/index.html` is a clickable prototype of the window. It uses sample
+rows, not the live catalog, so it works without a server or a database.
+
+Both pages link `theme.css` first and then their own file (`catalog.css` or
+`ideas.css`). The colours, frame, title bar, tabs, chips, tags and buttons live
+in `theme.css` only, so the two pages cannot drift apart. It shows
+the same parts as the Java window: the Catalog and Installed views, search, sort,
+the pack row, the target picker, the folder, the install button and the activity
+log.
+
+```bash
+python3 -m http.server 3001   # from the project root, then open
+                              # http://localhost:3001/sakura-hook/prototype/
+```
+
+Screenshots of the prototype are in `prototype/screenshots/`. They record the
+state that the Swing window should match. The prototype is a design target, not
+a second client.
+
+`prototype/ideas.html` holds three newer ideas, taken from the site pages:
+
+- **Pack detail** like the site's pack page: a large preview, description, tags,
+  editions, rating and the install button.
+- **Updates**: compares each line of `installed.txt` with the catalog and offers
+  the newer file.
+- **Filters**: edition, resolution and tag chips, plus saved views.
+
+Open it the same way and use the tabs at the top of the window.
+
+## Installed view
+
+The window has two views: **Catalog** and **Installed**. The Installed view reads
+`~/.sakura-hook/installed.txt` and shows one row per install, newest first: the
+pack, the target, the date and the folder. Select a row and press **Open folder**
+(or double-click the row) to open that folder in the file manager. A folder that
+no longer exists is marked `(missing)` and the button stays off.
+
+The same list is on the command line:
+
+```bash
+java -jar dist/SakuraHook.jar --installed        # list, newest first
+java -jar dist/SakuraHook.jar --open 2           # open row 2
+java -jar dist/SakuraHook.jar --open latest      # open the newest row
+java -jar dist/SakuraHook.jar --open <pack id>   # open by pack id
+```
+
+`--open` prints the pack, the target and the folder first, so you still see the
+path when no file manager is available.
+
+## Settings and history
+
+`~/.sakura-hook/config.properties` holds the catalog URL, the last target and
+the chosen folders. `~/.sakura-hook/installed.txt` gets one line per install.
+`SAKURA_HOOK_HOME` moves both.
+
+## Plugins
+
+A jar in `~/.sakura-hook/plugins` that lists an implementation of
+`xyz.sakura.hook.HookPlugin` in `META-INF/services/xyz.sakura.hook.HookPlugin`
+loads at start. `onPackInstalled(Pack, Path)` runs after each install. A plugin
+that throws is reported and skipped; it never stops an install.
+
+## What this is not
+
+Sakura.hook is a pack manager. It does not touch a running game, and it has no
+injection, no memory hooks, and no cheats. It also has no console proxy, and it
+does not repackage Minecraft for Android or iOS: those files are Minecraft
+itself, and copying them is piracy.
+
+The site already has the mobile shell (`mobile-shell/`, `capacitor.config.json`)
+and a Java-to-Bedrock converter. Those are the supported paths for phones.
+
+For consoles, the supported path is a server operator running Geyser
+(https://geysermc.org) next to a Java server, which lets Bedrock players join a
+Java world. That is a server-side bridge, not a client modification.
+
+Java client features (HUD, keybinds, cosmetics) belong in a Fabric or NeoForge
+mod. That is the supported way to load code into Java Edition.
