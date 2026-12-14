@@ -6,6 +6,9 @@ downloads a pack, and puts the file in the folder the game reads from.
 ```
 sakura-hook/
 ├── build.sh                       build with the JDK only
+├── test.sh                        checks against a stub catalog
+├── test/
+│   └── StubCatalog.java           the stub catalog test.sh starts
 ├── prototype/                     clickable design prototype
 │   ├── index.html                 window: catalog and installed views
 │   ├── ideas.html                 detail, updates and filters ideas
@@ -49,6 +52,34 @@ java -jar dist/SakuraHook.jar --open 1        # open the folder of install 1
 
 The build uses `javac` and `jar` from JDK 17 or newer. The client has no
 third-party dependencies.
+
+## Test
+
+```bash
+./test.sh
+```
+
+`test.sh` builds the client, starts `test/StubCatalog.java` on a free port and runs
+the jar against it. The stub builds its own small pack files, so the checks need no
+network, no site and no database. It covers:
+
+- a good Java pack installs, and one file lands in the folder;
+- a good Bedrock pack, with `manifest.json`, installs for the `bedrock` target as
+  a `.mcpack` file;
+- an archive without `pack.mcmeta` is refused for a Java target, and an archive
+  without `manifest.json` is refused for the `bedrock` target, each with no file
+  and no history line;
+- a download whose size does not match the catalog `fileSize` is refused;
+- a download that stops before the length the server promised is refused;
+- an update moves the history line to the new file, removes the old file, and
+  leaves one line and one pack file;
+- a failed update leaves `installed.txt` byte-identical, keeps the pack file,
+  leaves no `.part` file in the pack folder and no `.tmp` file beside
+  `installed.txt`, and prints the reason. That is the guarantee the temp-file
+  rewrite is for.
+
+Each check prints `ok` or `FAIL` with the output that failed. The script exits
+with 1 when a check fails, so it can run before a commit.
 
 ## Catalog view
 
