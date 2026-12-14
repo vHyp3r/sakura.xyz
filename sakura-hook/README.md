@@ -26,6 +26,7 @@ sakura-hook/
 │   ├── HookPlugin.java            extension interface
 │   ├── Plugins.java               loads jars from ~/.sakura-hook/plugins
 │   ├── Pack.java                  one catalog row
+│   ├── PackArchive.java           checks a download before it is installed
 │   ├── Updates.java               compares an install with the catalog
 │   └── Json.java                  small JSON reader
 └── dist/SakuraHook.jar            built file
@@ -78,6 +79,25 @@ and the client prints the reason: it does not call the pack missing.
 
 The Java target uses the pack's Java file. If a pack has no Java file, the
 client says so and stops; it does not rename a Bedrock pack and hope.
+
+## Download checks
+
+The client checks a download before it moves it into place, because an update
+replaces the old file and removes it:
+
+- the archive must start like a ZIP and open as one;
+- a Java target needs `pack.mcmeta` at the top level, and a Bedrock target needs
+  `manifest.json` there;
+- the number of bytes must match the length the server sent, and the size the
+  catalog gives for the pack.
+
+A file that fails a check is deleted, and the client prints the reason, for
+example `The download is not a Java Edition pack: it has no pack.mcmeta at the
+top level. The file was not installed.` The pack you had stays as it was.
+
+The catalog's `fileSize` is the size of the main pack file. When a pack has its
+own Java file, the site does not give that file's size, so a Java download is
+compared with the length the server sends instead.
 
 A desktop machine cannot write into an Android or iOS app folder. For those two
 targets the client prints the path to use, and `--dir` accepts a folder you can

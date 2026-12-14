@@ -16,6 +16,7 @@ import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /** Talks to the sakura.xyz catalog and downloads pack files. */
@@ -104,13 +105,19 @@ public final class SakuraApi {
 
     Path temp = Files.createTempFile(directory, ".sakura-hook-", ".part");
     try {
-      long total = copyChecked(response.body(), temp);
+      long sent = response.headers().firstValueAsLong("content-length").orElse(-1L);
+      long total = copyChecked(response.body(), temp, sent);
+      if (total <= 0) throw new IOException("The download was empty.");
+      // A short transfer or an archive for the other game would take the place of a
+      // working pack, so both are checked before the file is moved into place.
+      checkSize(total, sent, pack, target);
+      String problem = PackArchive.problem(temp, target);
+      if (problem != null) throw new IOException(problem);
       Path destination = directory.resolve(pack.fileName(target.extension));
       if (Files.exists(destination) && !force) {
         throw new IOException("Already installed: " + destination + " (use --force to replace it)");
       }
       Files.move(temp, destination, StandardCopyOption.REPLACE_EXISTING);
-      if (total <= 0) throw new IOException("The download was empty.");
       // The temp file is private to the user. The game must be able to read the
       // pack after the move, so set the usual file mode when the system allows it.
       makeReadable(destination);
@@ -120,12 +127,50 @@ public final class SakuraApi {
     }
   }
 
-  private long copyChecked(InputStream body, Path temp) throws IOException {
+  /**
+   * Compares the bytes on disk with the length the server sent, and with the size
+   * the catalog gives for the pack. The catalog size is the size of the main pack
+   * file, which is the file a Bedrock target gets. A Java target gets the pack's
+   * own Java file, whose size the site does not publish, so that number cannot be
+   * used there; the length the server sent covers both.
+   */
+  private static void checkSize(long total, long sent, Pack pack, Targets target) throws IOException {
+    if (sent >= 0 && total != sent) {
+      throw new IOException("The download stopped early: got " + size(total) + " of " + size(sent)
+          + ". The file was not installed.");
+    }
+    if (!target.isJava() && pack.fileSize > 0 && total != pack.fileSize) {
+      throw new IOException("The catalog says " + pack.name + " is " + size(pack.fileSize)
+          + ", but the download is " + size(total) + ". The file was not installed.");
+    }
+  }
+
+  /** A connection that closes in the middle of the file gets a plain sentence. */
+  private static IOException stoppedEarly(long got, long sent) {
+    String counts = sent >= 0
+        ? "got " + size(got) + " of " + size(sent)
+        : "got " + size(got) + " and the connection closed";
+    return new IOException("The download stopped early: " + counts + ". The file was not installed.");
+  }
+
+  private static String size(long bytes) {
+    if (bytes < 1024) return bytes + " B";
+    double kb = bytes / 1024.0;
+    if (kb < 1024) return String.format(Locale.ROOT, "%.1f KB", kb);
+    return String.format(Locale.ROOT, "%.1f MB", kb / 1024);
+  }
+
+  private long copyChecked(InputStream body, Path temp, long sent) throws IOException {
     long total = 0;
     byte[] head = new byte[4];
     try (InputStream in = new BufferedInputStream(body);
          OutputStream out = Files.newOutputStream(temp)) {
-      int read = in.readNBytes(head, 0, head.length);
+      int read;
+      try {
+        read = in.readNBytes(head, 0, head.length);
+      } catch (IOException error) {
+        throw stoppedEarly(total, sent);
+      }
       if (read < head.length || !ZIP_MAGIC.equals(new String(head, StandardCharsets.ISO_8859_1))) {
         throw new IOException("The download is not a pack archive (ZIP).");
       }
@@ -133,7 +178,13 @@ public final class SakuraApi {
       total += read;
       byte[] buffer = new byte[64 * 1024];
       int count;
-      while ((count = in.read(buffer)) != -1) {
+      while (true) {
+        try {
+          count = in.read(buffer);
+        } catch (IOException error) {
+          throw stoppedEarly(total, sent);
+        }
+        if (count == -1) break;
         total += count;
         if (total > MAX_BYTES) throw new IOException("The download is larger than 250 MB.");
         out.write(buffer, 0, count);
