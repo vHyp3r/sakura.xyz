@@ -479,9 +479,7 @@ public final class SakuraHookWindow extends JFrame {
           Updates.Applied applied = get();
           status.setText("Updated " + name + ".");
           write("Done: " + applied.file());
-          if (applied.leftover() != null) {
-            write("The old file is still in the folder: " + applied.leftover());
-          }
+          if (applied.oldFileNote() != null) write(applied.oldFileNote());
           refreshInstalled();
         } catch (Exception error) {
           Throwable cause = error.getCause() instanceof Exception ? error.getCause() : error;

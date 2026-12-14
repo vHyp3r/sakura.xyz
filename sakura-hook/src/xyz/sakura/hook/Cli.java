@@ -365,9 +365,7 @@ public final class Cli {
       try {
         Updates.Applied applied = Updates.apply(row, api, config);
         System.out.println("Updated " + name + " -> " + applied.file());
-        if (applied.leftover() != null) {
-          System.out.println("The old file is still in the folder: " + applied.leftover());
-        }
+        if (applied.oldFileNote() != null) System.out.println(applied.oldFileNote());
       } catch (IOException error) {
         failed++;
         System.err.println("Update failed for " + name + ": " + error.getMessage());

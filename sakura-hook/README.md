@@ -26,6 +26,7 @@ sakura-hook/
 │   ├── HookPlugin.java            extension interface
 │   ├── Plugins.java               loads jars from ~/.sakura-hook/plugins
 │   ├── Pack.java                  one catalog row
+│   ├── PackArchive.java           checks a download before it is installed
 │   ├── Updates.java               compares an install with the catalog
 │   └── Json.java                  small JSON reader
 └── dist/SakuraHook.jar            built file
@@ -79,6 +80,25 @@ and the client prints the reason: it does not call the pack missing.
 The Java target uses the pack's Java file. If a pack has no Java file, the
 client says so and stops; it does not rename a Bedrock pack and hope.
 
+## Download checks
+
+The client checks a download before it moves it into place, because an update
+replaces the old file and removes it:
+
+- the archive must start like a ZIP and open as one;
+- a Java target needs `pack.mcmeta` at the top level, and a Bedrock target needs
+  `manifest.json` there;
+- the number of bytes must match the length the server sent, and the size the
+  catalog gives for the pack.
+
+A file that fails a check is deleted, and the client prints the reason, for
+example `The download is not a Java Edition pack: it has no pack.mcmeta at the
+top level. The file was not installed.` The pack you had stays as it was.
+
+The catalog's `fileSize` is the size of the main pack file. When a pack has its
+own Java file, the site does not give that file's size, so a Java download is
+compared with the length the server sends instead.
+
 A desktop machine cannot write into an Android or iOS app folder. For those two
 targets the client prints the path to use, and `--dir` accepts a folder you can
 reach, such as a phone mounted over USB. This is the honest limit of a desktop
@@ -127,10 +147,12 @@ compares the install time with the catalog's `updatedAt`, and says `current`,
 no longer exists is marked `(missing)` and the button stays off.
 
 Select a row that says `newer file` and press **Update pack**. The client downloads
-the catalog file into the same folder, replaces the old file and moves that
-history line to the new file, so the row reads `current` afterwards. The button
-stays off for a row that is `current`, `not listed` or `check failed`, and its
-tooltip says why.
+the catalog file into the same folder, removes the file it replaced and moves that
+history line to the new file, so the row reads `current` afterwards. A pack that
+changed its file name keeps no second copy, so the game cannot load it twice. The
+log says `Removed the old file: <path>`, or why the file stayed. The button stays
+off for a row that is `current`, `not listed` or `check failed`, and its tooltip
+says why.
 
 An update fails without touching your files when the catalog has no record of the
 pack, when the catalog does not answer, or when the install folder is gone. The
@@ -150,7 +172,10 @@ java -jar dist/SakuraHook.jar --open <pack id>   # open by pack id
 ```
 
 `--update` takes the number from the `--updates` list, `all`, or a pack id. It
-downloads the newer file and replaces that install. When a download fails it
+downloads the newer file, replaces that install and removes the old file, so one
+pack is not left in the folder twice. A file that the client cannot remove is
+named in the output with `Could not remove the old file: <path>`, so you know the
+game may load both copies. When a download fails it
 prints `Update failed for <name>: <reason>` and exits with 1. A row the catalog
 could not answer for is named with its reason, and it is left alone.
 `--update all` skips a row that is `not listed` or `check failed`, then lists

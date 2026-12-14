@@ -61,17 +61,18 @@ public final class Updates {
   }
 
   /**
-   * The file an update put in place, and any old file that kept its name, so the
-   * caller can tell the user it is still on disk.
+   * The file an update put in place, and what happened to the file it replaced,
+   * as one line for the log. The line is null when there was no old file.
    */
-  public record Applied(Path file, Path leftover) {
+  public record Applied(Path file, String oldFileNote) {
   }
 
   /**
    * Downloads the catalog's file for one install into the folder that install
-   * lives in and points the history line at the new file. A pack the catalog did
-   * not answer for, or a folder that is gone, fails before anything is written,
-   * so the client never reports a failed download as an update.
+   * lives in, points the history line at the new file and removes the file it
+   * replaced. A pack the catalog did not answer for, or a folder that is gone,
+   * fails before anything is written, so the client never reports a failed
+   * download as an update.
    */
   public static Applied apply(Row row, SakuraApi api, Config config)
       throws IOException, InterruptedException {
@@ -84,12 +85,34 @@ public final class Updates {
     if (!Files.isDirectory(folder)) throw new IOException("The install folder is gone: " + folder);
     Pack pack = row.pack;
     Path installed = api.download(pack, row.install.target, folder, true);
-    // A renamed pack gets a new file name, and the old file stays where it was.
-    Path leftover = installed.equals(row.install.file) || !Files.exists(row.install.file)
-        ? null : row.install.file;
     config.recordUpdate(row.install, pack, installed, api.baseUrl());
     Plugins.load(config.pluginsDir()).packInstalled(pack, installed);
-    return new Applied(installed, leftover);
+    // A renamed pack gets a new file name, and the old file would stay in the folder
+    // beside the new one, where the game loads the same pack twice. The new file and
+    // the history line are in place now, so the old file can go.
+    return new Applied(installed, removeOld(row.install.file, installed));
+  }
+
+  /**
+   * Deletes the file the install pointed at before the update, now that the new
+   * file is on disk. Returns a line for the log, or null when there was no old
+   * file. It never deletes the new file: when the two paths name one file, the
+   * update already replaced it in place.
+   */
+  private static String removeOld(Path old, Path installed) {
+    if (old == null || !Files.exists(old)) return null;
+    try {
+      if (Files.exists(installed) && Files.isSameFile(old, installed)) return null;
+    } catch (IOException error) {
+      return "Could not compare the old file with the new one, so it was left alone: " + old;
+    }
+    try {
+      Files.delete(old);
+      return "Removed the old file: " + old;
+    } catch (IOException error) {
+      return "Could not remove the old file: " + old
+          + ". Remove it by hand, or the game may load the same pack twice.";
+    }
   }
 
   /** What the client can say about one install. */
