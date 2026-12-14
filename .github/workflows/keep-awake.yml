@@ -11,9 +11,10 @@ name: Keep awake
 # hours each calendar month. Keep only one free app awake per workspace.
 on:
   schedule:
-    # Every 10 minutes. GitHub can start a scheduled run some minutes late, so
-    # the gap stays under the 15 minute limit in normal use.
-    - cron: '*/10 * * * *'
+    # Every 10 minutes, off the hour. GitHub starts runs that land on minute 0
+    # of the hour later than other runs, so the minutes here are 3, 13, 23,
+    # 33, 43 and 53. The gap stays under the 15 minute limit in normal use.
+    - cron: '3,13,23,33,43,53 * * * *'
   # Let a person send one ping from the Actions tab.
   workflow_dispatch:
 
