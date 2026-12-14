@@ -19,8 +19,11 @@ function resolveTestUris() {
   let database = decodeURIComponent(parsed.pathname.replace(/^\//, ''));
   if (!database) {
     database = 'sakura_rating_test';
-    parsed.pathname = `/${database}`;
+  } else {
+    // CI gives each test file the same URI; this suite drops its database.
+    database = `${database}_ratings`;
   }
+  parsed.pathname = `/${database}`;
   if (!/test/i.test(database)) {
     throw new Error(`The test database name must contain "test", got "${database}".`);
   }

@@ -1,0 +1,191 @@
+/* Shared look for the Sakura.hook prototypes.
+   Both prototype pages link this file first, then their own page styles. */
+
+:root {
+  color-scheme: dark;
+  --bg: #07070b;
+  --panel: #101016;
+  --panel-2: #14141c;
+  --line: rgba(255, 255, 255, .08);
+  --line-soft: rgba(255, 255, 255, .05);
+  --text: #f3f4f6;
+  --muted: #a1a1aa;
+  --dim: #6b7280;
+  --pink: #ec4899;
+  --pink-light: #f472b6;
+  --pink-pale: #f9a8d4;
+  --green: #34d399;
+  --amber: #fbbf24;
+  --radius: 12px;
+}
+
+* { box-sizing: border-box; }
+
+/* The page itself never shows a bar: the app frame has its own scroll areas.
+   On a phone the page bar is an overlay anyway. */
+html { scrollbar-width: none; }
+html::-webkit-scrollbar { width: 0; height: 0; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  padding: 18px;
+  background:
+    radial-gradient(ellipse 70% 45% at 50% -15%, rgba(236, 72, 153, .18), transparent 70%),
+    linear-gradient(180deg, #0b0b10, #08080c 55%, #0b0b10);
+  color: var(--text);
+  font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, .brand, .num { font-family: "Space Grotesk", "DM Sans", sans-serif; }
+
+.frame {
+  max-width: 1340px;
+  margin: 0 auto;
+  height: calc(100vh - 36px);
+  min-height: 620px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(16, 16, 22, .82);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .04);
+  overflow: hidden;
+  backdrop-filter: blur(18px);
+}
+
+/* ---- title bar ---- */
+.titlebar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 48px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line-soft);
+  background: rgba(9, 9, 13, .7);
+  flex: 0 0 auto;
+}
+
+.dots { display: flex; gap: 6px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: rgba(255, 255, 255, .14); }
+.dot.red { background: #ff5f57; }
+.dot.amber { background: #febc2e; }
+.dot.green { background: #28c840; }
+
+.brand { display: flex; align-items: center; gap: 9px; margin-left: 4px; font-weight: 600; letter-spacing: -.01em; }
+.brand-mark {
+  width: 22px; height: 22px; border-radius: 7px;
+  background: linear-gradient(135deg, #f9a8d4, #db2777);
+  box-shadow: 0 4px 12px rgba(236, 72, 153, .35);
+  display: grid; place-items: center;
+  font-size: 12px; color: #1b0a14;
+}
+
+.version {
+  font-size: 10px; font-weight: 600; letter-spacing: .08em;
+  color: var(--pink-pale); border: 1px solid rgba(244, 114, 182, .25);
+  background: rgba(236, 72, 153, .1); border-radius: 999px; padding: 2px 7px;
+}
+
+.catalog-chip {
+  margin-left: auto; display: flex; align-items: center; gap: 7px;
+  font-size: 11px; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px;
+  background: rgba(255, 255, 255, .03);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+.live { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(52, 211, 153, .15); }
+
+.proto {
+  font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--amber); border: 1px solid rgba(251, 191, 36, .3);
+  background: rgba(251, 191, 36, .1); padding: 4px 8px; border-radius: 6px;
+}
+
+/* ---- tabs ---- */
+.tabs { display: flex; gap: 4px; margin-left: 12px; }
+.tab {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid transparent;
+  background: transparent; color: var(--muted); font: inherit;
+  font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.tab:hover { color: #fff; background: rgba(255, 255, 255, .05); }
+.tab[aria-pressed="true"] {
+  color: var(--pink-pale); background: rgba(236, 72, 153, .14);
+  border-color: rgba(244, 114, 182, .35);
+}
+.tab .count, .tab .num {
+  font-family: "Space Grotesk", sans-serif; font-size: 10px; font-weight: 600;
+  padding: 1px 5px; border-radius: 999px; background: rgba(255, 255, 255, .08); color: var(--muted);
+}
+
+/* ---- shared parts ---- */
+.kicker { font-size: 10px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--pink-light); }
+.note { margin: 8px 0 0; font-size: 12px; color: var(--dim); }
+
+.thumb {
+  width: 46px; height: 46px; border-radius: 9px; object-fit: cover; flex: 0 0 auto;
+  border: 1px solid var(--line); background: var(--panel-2);
+  display: grid; place-items: center; font-family: "Space Grotesk", sans-serif;
+  font-size: 15px; font-weight: 600; color: rgba(255, 255, 255, .85);
+}
+
+.tag {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 10px; font-weight: 600; letter-spacing: .02em;
+  border-radius: 999px; padding: 2px 8px; white-space: nowrap;
+  border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .05); color: var(--muted);
+}
+.tag.java { color: #a5b4fc; border-color: rgba(129, 140, 248, .35); background: rgba(99, 102, 241, .12); }
+.tag.warn { color: var(--amber); border-color: rgba(251, 191, 36, .3); background: rgba(251, 191, 36, .1); }
+.tag.ok { color: var(--green); border-color: rgba(52, 211, 153, .3); background: rgba(52, 211, 153, .1); }
+.tag.new { color: var(--pink-pale); border-color: rgba(244, 114, 182, .4); background: rgba(236, 72, 153, .16); }
+
+.chips { display: flex; gap: 7px; flex-wrap: wrap; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 11px; border-radius: 999px;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, .03);
+  color: var(--muted); font: inherit; font-size: 12px; cursor: pointer;
+  transition: color 150ms, border-color 150ms, background 150ms;
+}
+.chip:hover { color: #fff; border-color: rgba(255, 255, 255, .2); }
+.chip[aria-pressed="true"] {
+  color: var(--pink-pale); border-color: rgba(244, 114, 182, .55);
+  background: rgba(236, 72, 153, .16);
+}
+
+.btn-primary, .btn-secondary {
+  height: 38px; padding: 0 16px; border-radius: 9px; cursor: pointer;
+  font: inherit; font-size: 12.5px; font-weight: 600;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+}
+.btn-primary { border: 0; background: linear-gradient(180deg, #f472b6, #ec4899); color: #1a0712; box-shadow: 0 6px 18px rgba(236, 72, 153, .3); }
+.btn-primary:hover { background: linear-gradient(180deg, #f9a8d4, #f472b6); }
+.btn-secondary { border: 1px solid var(--line); background: rgba(255, 255, 255, .04); color: var(--muted); }
+.btn-secondary:hover { color: #fff; border-color: rgba(255, 255, 255, .2); }
+
+.empty { padding: 32px 20px; text-align: center; color: var(--dim); font-size: 12.5px; }
+
+/* ---- status bar ---- */
+.statusbar {
+  flex: 0 0 auto; height: 30px; display: flex; align-items: center; gap: 14px;
+  padding: 0 16px; border-top: 1px solid var(--line-soft);
+  background: rgba(9, 9, 13, .8); font-size: 11px; color: var(--dim);
+}
+.statusbar .grow { margin-left: auto; }
+.statusbar .state { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.statusbar .state .live { width: 5px; height: 5px; }
+.statusbar kbd { font-family: inherit; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 10px; }
+
+/* ---- narrow screens ---- */
+@media (max-width: 980px) {
+  body { padding: 0; }
+  .frame { height: auto; min-height: 100vh; border-radius: 0; border: 0; }
+  .catalog-chip, .proto, .dots, .version { display: none; }
+  .tabs { margin-left: auto; gap: 2px; }
+  .tab { padding: 0 9px; }
+  .statusbar .hide-sm { display: none; }
+}

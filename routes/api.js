@@ -106,6 +106,76 @@ router.get('/csrf-token', (req, res) => {
   res.json({ csrfToken: req.csrfToken() });
 });
 
+// ---- Public catalog for the Sakura.hook client (sakura-hook/) ----
+// The client reads JSON instead of parsing the gallery HTML. Only approved
+// packs are listed, with the fields a list row and an install need.
+const CATALOG_LIMIT = 100;
+const CATALOG_FIELDS = 'name description resolution category tags uploader thumbnail thumbnailStorageId downloads fileSize ratingAverage ratingCount javaFileStorageId createdAt updatedAt';
+
+// The client draws coloured initials when a pack has no image, so a pack without
+// a usable image gets null here instead of a generic placeholder.
+function catalogThumbnail(pack) {
+  if (pack.thumbnailStorageId) return `/packs/${pack._id}/thumbnail`;
+  const image = typeof pack.thumbnail === 'string' ? pack.thumbnail.trim() : '';
+  return /^(?:\/|https?:\/\/)/i.test(image) ? image : null;
+}
+
+function catalogRow(pack) {
+  return {
+    id: String(pack._id),
+    name: pack.name,
+    description: pack.description || '',
+    resolution: pack.resolution || '',
+    category: pack.category || '',
+    tags: pack.tags || [],
+    uploader: pack.uploader || 'Anonymous',
+    thumbnailUrl: catalogThumbnail(pack),
+    downloads: pack.downloads || 0,
+    fileSize: pack.fileSize || 0,
+    ratingAverage: pack.ratingAverage || 0,
+    ratingCount: pack.ratingCount || 0,
+    hasJavaFile: Boolean(pack.javaFileStorageId),
+    createdAt: pack.createdAt || null,
+    // The client compares this with the time it installed a pack, so a pack
+    // that was replaced on the site shows as an update instead of a guess.
+    updatedAt: pack.updatedAt || null,
+  };
+}
+
+router.get('/packs', async (req, res, next) => {
+  try {
+    const limit = Math.min(CATALOG_LIMIT, Math.max(1, Number.parseInt(req.query.limit, 10) || 50));
+    const skip = Math.max(0, Number.parseInt(req.query.skip, 10) || 0);
+    const query = String(req.query.q || '').trim().slice(0, 80);
+    const filter = { status: { $in: ['approved', null] } };
+    if (query) {
+      // Escape the text so a search cannot act as a pattern.
+      const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$or = [{ name: pattern }, { description: pattern }, { tags: pattern }, { category: pattern }, { uploader: pattern }];
+    }
+    const packs = await Pack.find(filter)
+      .select(CATALOG_FIELDS)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean();
+    res.json({ packs: packs.map(catalogRow), count: packs.length, skip, limit });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/packs/:id', async (req, res, next) => {
+  try {
+    const pack = await getPackById(req.params.id);
+    // getPackById rejects a malformed id, so a bad link is a 404, not a 500.
+    if (!pack || !isPackApproved(pack)) return res.status(404).json({ error: 'Pack not found.' });
+    res.json({ pack: catalogRow(pack) });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.patch('/packs/:id', requirePackOwner, packEditUpload.single('javaFile'), async (req, res, next) => {
   try {
     const updates = {

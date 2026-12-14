@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sakura.hook — prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="catalog.css">
+</head>
+<body>
+<main class="frame">
+  <header class="titlebar">
+    <div class="dots" aria-hidden="true"><span class="dot red"></span><span class="dot amber"></span><span class="dot green"></span></div>
+    <div class="brand"><span class="brand-mark" aria-hidden="true">✿</span>Sakura.hook <span class="version">0.1.0</span></div>
+    <div class="tabs" role="tablist" aria-label="Views">
+      <button class="tab" data-view="catalog" role="tab" aria-pressed="true">Catalog</button>
+      <button class="tab" data-view="installed" role="tab" aria-pressed="false">Installed <span class="count" id="installed-count">4</span></button>
+    </div>
+    <div class="catalog-chip"><span class="live"></span>sakura.xyz</div>
+    <span class="proto" title="This page is a design prototype. The real client is the Java app.">Prototype</span>
+  </header>
+
+  <div class="body" id="view-catalog">
+    <section class="catalog" aria-label="Pack catalog">
+      <div class="catalog-head">
+        <div>
+          <div class="kicker">Catalog</div>
+          <div class="search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="q" type="search" placeholder="Search packs, tags, uploaders" autocomplete="off" aria-label="Search packs">
+            <kbd>/</kbd>
+          </div>
+        </div>
+        <div class="chips" role="group" aria-label="Sort">
+          <button class="chip" data-sort="new" aria-pressed="true">Newest</button>
+          <button class="chip" data-sort="rated" aria-pressed="false">Top rated</button>
+          <button class="chip" data-sort="downloads" aria-pressed="false">Most downloaded</button>
+        </div>
+      </div>
+
+      <div class="list-head" aria-hidden="true">
+        <span></span><span>Pack</span><span>Res</span><span class="hide-sm">Downloads</span><span class="right hide-sm">Rating</span>
+      </div>
+      <div class="list" id="list" role="listbox" aria-label="Packs"></div>
+    </section>
+
+    <aside class="side" aria-label="Install">
+      <div class="side-scroll">
+        <h2 class="side-title">Selected pack</h2>
+
+        <div class="selected" id="selected">
+          <div class="selected-head">
+            <div class="thumb" id="s-thumb" aria-hidden="true">?</div>
+            <div style="min-width:0">
+              <h2 id="s-name">Pick a pack</h2>
+              <div class="meta" id="s-meta">Choose a row on the left.</div>
+            </div>
+          </div>
+          <div class="stats">
+            <div class="stat"><span>Rating</span><b id="s-rating">–</b></div>
+            <div class="stat"><span>Downloads</span><b id="s-downloads">–</b></div>
+            <div class="stat"><span>Size</span><b id="s-size">–</b></div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="label">Install to <em id="target-ext">.zip</em></div>
+          <div class="segments" role="group" aria-label="Install target">
+            <button class="segment" data-target="java" aria-pressed="true"><span class="ico">☕</span><span>Java<small>resourcepacks</small></span></button>
+            <button class="segment" data-target="bedrock" aria-pressed="false"><span class="ico">◆</span><span>Bedrock<small>Windows</small></span></button>
+            <button class="segment" data-target="android" aria-pressed="false"><span class="ico">▤</span><span>Android<small>copy by hand</small></span></button>
+            <button class="segment" data-target="ios" aria-pressed="false"><span class="ico">▣</span><span>iOS<small>app sandbox</small></span></button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="label">Folder <em id="folder-state">exists</em></div>
+          <div class="path">
+            <code id="path">C:\Users\you\AppData\Roaming\.minecraft\resourcepacks</code>
+            <button class="icon-btn" id="browse" type="button">Browse</button>
+          </div>
+          <p class="hint" id="hint">Java reads .zip packs from this folder.</p>
+        </div>
+
+        <button class="install" id="install" type="button" disabled>
+          <span aria-hidden="true">↓</span> <span id="install-label">Install pack</span>
+        </button>
+        <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+
+        <div class="pc-line" aria-label="Targets found on this PC">
+          <span class="ok">Java ✓</span>
+          <span class="ok">Bedrock ✓</span>
+          <span>Android — other device</span>
+          <span>iOS — app sandbox</span>
+        </div>
+      </div>
+
+      <div class="log">
+        <h3>Activity</h3>
+        <ul class="log-lines" id="log">
+          <li class="dim">Reading catalog from sakura.xyz</li>
+          <li>12 packs, 9 with a Java file</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+
+  <section class="body single" id="view-installed" role="tabpanel" aria-label="Installed packs" hidden>
+    <div class="installed-head">
+      <div>
+        <h1>Installed packs</h1>
+        <p id="installed-note">4 installs from ~/.sakura-hook/installed.txt</p>
+      </div>
+      <button class="chip" id="open-latest" type="button">Open latest folder</button>
+    </div>
+    <div class="install-rows" id="install-rows"></div>
+  </section>
+
+  <footer class="statusbar">
+    <span class="state" id="state"><span class="live"></span>Ready</span>
+    <span class="hide-sm" id="count">12 packs</span>
+    <span class="grow"></span>
+    <span class="hide-sm">Settings in ~/.sakura-hook</span>
+    <span><kbd>/</kbd> search</span>
+  </footer>
+</main>
+
+<script>
+  // Sample rows shaped like GET /api/packs. Thumbnails use the site's images
+  // where one exists; the rest fall back to a coloured square.
+  const PACKS = [
+    { id: "6a1f0c2e9b3d4a7c8e5f1011", name: "Pink Update", res: "32x", uploader: "Sakura Team", downloads: 12480, rating: 4.8, votes: 214, java: true, size: "6.2 MB", tint: "#ec4899", img: "/public/images/pinkupdate-thumbnail.png", tag: "Bedrock" },
+    { id: "6a1f0c2e9b3d4a7c8e5f1012", name: "Faithful 32x", res: "32x", uploader: "Vattic", downloads: 8432, rating: 4.6, votes: 388, java: true, size: "12.4 MB", tint: "#38bdf8", img: "/public/images/faithful-32x-thumbnail.png", tag: "Faithful" },
+    { id: "6a1f0c2e9b3d4a7c8e5f1013", name: "Ashen", res: "16x", uploader: "ashen", downloads: 3170, rating: 4.2, votes: 97, java: true, size: "2.9 MB", tint: "#94a3b8", img: "/public/images/ashen-thumbnail.png", tag: "Vanilla" },
+    { id: "6a1f0c2e9b3d4a7c8e5f1014", name: "Mizuki 64x", res: "64x", uploader: "mizuki", downloads: 2905, rating: 4.4, votes: 61, java: true, size: "28.7 MB", tint: "#c084fc", tag: "Simplistic" },
+    { id: "6a1f0c2e9b3d4a7c8e5f1015", name: "Sakura UI Overlay", res: "32x", uploader: "Sakura Team", downloads: 1888, rating: 4.9, votes: 44, java: false, size: "1.1 MB", tint: "#f472b6", tag: "UI" },
+    { id: "6a1f0c2e9b3d4a7c8e5f1016", name: "Void PvP 16x", res: "16x", uploader: "voidpvp", downloads: 5120, rating: 4.1, votes: 132, java: true, size: "1.8 MB", tint: "#334155", tag: "PvP" },
+    { id: "6a1f0c2e9b3d4a7c8e5f1017", name: "Koi Pond", res: "32x", uploader: "koi", downloads: 762, rating: 4.5, votes: 19, java: true, size: "4.4 MB", tint: "#fb7185", tag: "Nature" },
+    { id: "6a1f0c2e9b3d4a7c8e5f1018", name: "Moss & Stone", res: "16x", uploader: "bryophyta", downloads: 640, rating: 4.0, votes: 12, java: true, size: "1.2 MB", tint: "#4ade80", tag: "Vanilla" },
+    { id: "6a1f0c2e9b3d4a7c8e5f1019", name: "Clear Water", res: "32x", uploader: "aqua", downloads: 2140, rating: 4.3, votes: 76, java: true, size: "3.6 MB", tint: "#22d3ee", tag: "Realistic" },
+    { id: "6a1f0c2e9b3d4a7c8e5f1020", name: "Sakura Night Sky", res: "32x", uploader: "yozora", downloads: 990, rating: 4.7, votes: 28, java: false, size: "2.2 MB", tint: "#818cf8", tag: "Sky" },
+    { id: "6a1f0c2e9b3d4a7c8e5f1021", name: "Copper Tools", res: "16x", uploader: "forge", downloads: 455, rating: 3.8, votes: 9, java: true, size: "0.9 MB", tint: "#f59e0b", tag: "Vanilla" },
+    { id: "6a1f0c2e9b3d4a7c8e5f1022", name: "Paper Cut", res: "64x", uploader: "kami", downloads: 1330, rating: 4.2, votes: 35, java: true, size: "18.5 MB", tint: "#e5e7eb", tag: "Art" }
+  ];
+
+  const FOLDERS = {
+    java: { path: "C:\\Users\\you\\AppData\\Roaming\\.minecraft\\resourcepacks", ext: ".zip", hint: "Java reads .zip packs from this folder.", reachable: true },
+    bedrock: { path: "C:\\Users\\you\\AppData\\Roaming\\Minecraft Bedrock\\Users\\Shared\\games\\com.mojang\\resource_packs", ext: ".mcpack", hint: "Bedrock reads .mcpack files from this folder.", reachable: true },
+    android: { path: "/storage/emulated/0/Android/data/com.mojang.minecraftpe/files/games/com.mojang/resource_packs", ext: ".mcpack", hint: "Android is a separate device. Copy the .mcpack to this folder, or install from the site on the phone.", reachable: false },
+    ios: { path: "Not reachable from this PC", ext: ".mcpack", hint: "iOS keeps files inside the app sandbox. Open the .mcpack in the Files app and share it to Minecraft.", reachable: false }
+  };
+
+  const state = { sort: "new", query: "", target: "java", selected: null, busy: false };
+
+  const $ = (id) => document.getElementById(id);
+  const list = $("list");
+  const logLines = $("log");
+
+  const initials = (name) => name.split(/\s+/)
+    .filter((w) => /^[a-z]/i.test(w))
+    .map((w) => w[0].toUpperCase())
+    .join("").slice(0, 2);
+  const num = (value) => value >= 1000 ? (value / 1000).toFixed(1).replace(".0", "") + "k" : String(value);
+
+  function sorted() {
+    const rows = PACKS.filter((p) => {
+      const q = state.query.toLowerCase();
+      return !q || p.name.toLowerCase().includes(q) || p.uploader.toLowerCase().includes(q) || p.tag.toLowerCase().includes(q);
+    });
+    if (state.sort === "rated") rows.sort((a, b) => b.rating - a.rating || b.votes - a.votes);
+    if (state.sort === "downloads") rows.sort((a, b) => b.downloads - a.downloads);
+    if (state.sort === "new") rows.sort((a, b) => PACKS.indexOf(a) - PACKS.indexOf(b));
+    return rows;
+  }
+
+  function renderList() {
+    const rows = sorted();
+    list.innerHTML = "";
+    if (!rows.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = "No pack matches \u201c" + state.query + "\u201d.";
+      list.append(empty);
+    }
+    for (const pack of rows) {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "row";
+      row.setAttribute("role", "option");
+      row.dataset.id = pack.id;
+      row.setAttribute("aria-selected", String(state.selected === pack.id));
+      const thumb = pack.img
+        ? `<img class="thumb" src="${pack.img}" alt="" onerror="this.outerHTML='<div class=&quot;thumb&quot; style=&quot;background:${pack.tint}22;color:${pack.tint}&quot;>${initials(pack.name)}</div>'">`
+        : `<div class="thumb" style="background:${pack.tint}22;color:${pack.tint}">${initials(pack.name)}</div>`;
+      row.innerHTML = `
+        ${thumb}
+        <div style="min-width:0">
+          <div class="name">${pack.name}${pack.java ? '<span class="tag java">Java</span>' : '<span class="tag warn">Bedrock only</span>'}</div>
+          <div class="meta">by <b>${pack.uploader}</b> · ${pack.tag} · ${pack.size}</div>
+        </div>
+        <div class="cell res">${pack.res}</div>
+        <div class="cell hide-sm">${num(pack.downloads)}</div>
+        <div class="cell right hide-sm"><span class="rating">★ ${pack.rating.toFixed(1)}</span><small> (${pack.votes})</small></div>`;
+      row.addEventListener("click", () => select(pack.id));
+      list.append(row);
+    }
+    $("count").textContent = rows.length + " pack" + (rows.length === 1 ? "" : "s");
+  }
+
+  function select(id) {
+    state.selected = id;
+    const pack = PACKS.find((p) => p.id === id);
+    renderList();
+    $("s-name").textContent = pack.name;
+    $("s-meta").textContent = pack.uploader + " · " + pack.res + " · " + pack.tag;
+    $("s-rating").textContent = pack.rating.toFixed(1) + " (" + pack.votes + ")";
+    $("s-downloads").textContent = pack.downloads.toLocaleString();
+    $("s-size").textContent = pack.size;
+    const thumb = $("s-thumb");
+    thumb.outerHTML = pack.img
+      ? `<img class="thumb" id="s-thumb" src="${pack.img}" alt="">`
+      : `<div class="thumb" id="s-thumb" style="background:${pack.tint}22;color:${pack.tint};width:40px;height:40px">${initials(pack.name)}</div>`;
+    updateInstall();
+  }
+
+  function updateInstall() {
+    const pack = PACKS.find((p) => p.id === state.selected);
+    const folder = FOLDERS[state.target];
+    $("path").textContent = folder.path;
+    $("target-ext").textContent = folder.ext;
+    $("folder-state").textContent = folder.reachable ? "exists" : "not on this PC";
+    $("hint").textContent = folder.hint;
+    $("hint").className = "hint" + (folder.reachable ? "" : " warn");
+
+    const blocked = !pack || state.busy || !folder.reachable || (state.target === "java" && !pack.java);
+    $("install").disabled = blocked;
+    $("install-label").textContent = state.busy ? "Installing\u2026"
+      : !pack ? "Pick a pack"
+      : (state.target === "java" && !pack.java) ? "No Java file for this pack"
+      : "Install " + folder.ext.replace(".", "").toUpperCase();
+
+    if (pack && state.target === "java" && !pack.java) {
+      $("hint").textContent = "This pack is Bedrock only. Pick the Bedrock target, or another pack.";
+      $("hint").className = "hint warn";
+    }
+  }
+
+  function addLog(text, cls) {
+    const li = document.createElement("li");
+    li.textContent = text;
+    if (cls) li.className = cls;
+    logLines.append(li);
+    logLines.scrollTop = logLines.scrollHeight;
+  }
+
+  function fileName(pack, ext) {
+    const base = pack.name.toLowerCase().replace(/[^a-z0-9._ -]/g, "-").replace(/-{2,}/g, "-").trim();
+    return base + "-" + pack.id.slice(-6) + ext;
+  }
+
+  function install() {
+    const pack = PACKS.find((p) => p.id === state.selected);
+    if (!pack || $("install").disabled) return;
+    const folder = FOLDERS[state.target];
+    state.busy = true;
+    updateInstall();
+    $("state").innerHTML = '<span class="live"></span>Downloading';
+    addLog("GET /api/packs/" + pack.id);
+    addLog("Downloading " + pack.name + " (" + pack.size + ")");
+    let pct = 0;
+    $("bar").style.width = "0%";
+    const timer = setInterval(() => {
+      pct = Math.min(100, pct + 9 + Math.round(Math.random() * 10));
+      $("bar").style.width = pct + "%";
+      if (pct < 100) return;
+      clearInterval(timer);
+      const file = fileName(pack, folder.ext);
+      addLog("Checking ZIP header \u2014 ok", "ok");
+      addLog("Wrote " + file, "ok");
+      addLog("Recorded in ~/.sakura-hook/installed.txt", "dim");
+      INSTALLS.unshift({ pack: pack.name, target: state.target, when: stamp(), folder: folder.path, tint: pack.tint, img: pack.img });
+      $("installed-count").textContent = INSTALLS.length;
+      state.busy = false;
+      $("state").innerHTML = '<span class="live"></span>Ready';
+      $("install-label").textContent = "Installed \u2713";
+      updateInstall();
+      $("install-label").textContent = "Install " + folder.ext.replace(".", "").toUpperCase();
+    }, 130);
+  }
+
+  // Sorting chips.
+  document.querySelectorAll(".chip[data-sort]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      state.sort = chip.dataset.sort;
+      document.querySelectorAll(".chip[data-sort]").forEach((other) => other.setAttribute("aria-pressed", String(other === chip)));
+      renderList();
+    });
+  });
+
+  // Target segments.
+  document.querySelectorAll(".segment[data-target]").forEach((segment) => {
+    segment.addEventListener("click", () => {
+      state.target = segment.dataset.target;
+      document.querySelectorAll(".segment[data-target]").forEach((other) => other.setAttribute("aria-pressed", String(other === segment)));
+      updateInstall();
+    });
+  });
+
+  $("q").addEventListener("input", (event) => {
+    state.query = event.target.value.trim();
+    renderList();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "/" && document.activeElement !== $("q")) {
+      event.preventDefault();
+      $("q").focus();
+    }
+    if (event.key === "Enter" && document.activeElement === $("q") && !$("install").disabled) install();
+  });
+
+  $("install").addEventListener("click", install);
+  $("browse").addEventListener("click", () => addLog("Folder picker is not part of this prototype", "dim"));
+
+  // ---- installed view ----
+  const INSTALLS = [
+    { pack: "Pink Update", target: "java", when: "2026-12-12 21:04", folder: "C:\\Users\\you\\AppData\\Roaming\\.minecraft\\resourcepacks", tint: "#ec4899", img: "/public/images/pinkupdate-thumbnail.png" },
+    { pack: "Sakura UI Overlay", target: "bedrock", when: "2026-12-12 20:51", folder: "C:\\Users\\you\\AppData\\Roaming\\Minecraft Bedrock\\Users\\Shared\\games\\com.mojang\\resource_packs", tint: "#f472b6" },
+    { pack: "Faithful 32x", target: "bedrock", when: "2026-12-11 18:22", folder: "C:\\Users\\you\\AppData\\Roaming\\Minecraft Bedrock\\Users\\Shared\\games\\com.mojang\\resource_packs", tint: "#38bdf8", img: "/public/images/faithful-32x-thumbnail.png" },
+    { pack: "Koi Pond", target: "java", when: "2026-12-10 09:15", folder: "D:\\Games\\Minecraft\\resourcepacks", tint: "#fb7185", missing: true }
+  ];
+
+  const stamp = () => {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  };
+
+  function renderInstalls() {
+    const rows = $("install-rows");
+    $("installed-count").textContent = INSTALLS.length;
+    $("installed-note").textContent = INSTALLS.length + " installs from ~/.sakura-hook/installed.txt";
+    rows.innerHTML = "";
+    if (!INSTALLS.length) {
+      rows.innerHTML = '<div class="installed-empty">No installs yet. Install a pack from the Catalog view.</div>';
+      return;
+    }
+    for (const item of INSTALLS) {
+      const row = document.createElement("div");
+      row.className = "install-row" + (item.missing ? " missing" : "");
+      row.innerHTML = `
+        ${item.img ? `<img class="thumb" src="${item.img}" alt="">` : `<div class="thumb" style="background:${item.tint}22;color:${item.tint}">${initials(item.pack)}</div>`}
+        <div class="info">
+          <div class="name">${item.pack}</div>
+          <div class="folder" title="${item.folder}">${item.folder}</div>
+        </div>
+        <div class="meta">
+          <span class="tag ${item.target === "java" ? "java" : ""}">${item.target === "java" ? "Java" : "Bedrock"}</span>
+          <span class="date">${item.when}</span>
+        </div>
+        <button class="open-btn" type="button" ${item.missing ? "disabled" : ""}>${item.missing ? "Folder missing" : "Open folder"}</button>`;
+      const open = row.querySelector(".open-btn");
+      if (!item.missing) {
+        open.addEventListener("click", () => {
+          $("state").innerHTML = '<span class="live"></span>Opened folder';
+          setTimeout(() => { $("state").innerHTML = '<span class="live"></span>Ready'; }, 1600);
+        });
+      }
+      rows.append(row);
+    }
+  }
+
+  function setView(view) {
+    document.querySelectorAll(".tab").forEach((tab) => tab.setAttribute("aria-pressed", String(tab.dataset.view === view)));
+    $("view-catalog").hidden = view !== "catalog";
+    $("view-installed").hidden = view !== "installed";
+    if (view === "installed") renderInstalls();
+    const shown = view === "installed" ? INSTALLS.length + " installs" : sorted().length + " packs";
+    $("count").textContent = shown;
+  }
+
+  document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => setView(tab.dataset.view)));
+  $("open-latest").addEventListener("click", () => {
+    $("state").innerHTML = '<span class="live"></span>Opened folder';
+    setTimeout(() => { $("state").innerHTML = '<span class="live"></span>Ready'; }, 1600);
+  });
+
+  renderList();
+  renderInstalls();
+  select(PACKS[0].id);
+  $("bar").style.width = "0%";
+</script>
+</body>
+</html>
