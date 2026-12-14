@@ -339,10 +339,10 @@ running game, has no injection, and has no console proxy.
 
 `ios/` holds a small Capacitor shell that opens the mobile gallery on an iPad.
 `.github/workflows/ios.yml` builds an ad-hoc signed `Sakura.ipa` on a macOS runner;
-install it with TrollStore or AppSync Unified. The app adds a native `SakuraImport`
-plugin (`ios/App/App/SakuraImportPlugin.swift`): a download in the app saves the file
-and opens the iOS share sheet, where Minecraft takes the `.mcpack` and imports it. An
-import only adds the pack, so activate it in the game afterwards.
+install it with TrollStore or AppSync Unified. The app adds a native message handler
+(`ios/App/App/SakuraPackShare.swift`, name `sakuraImport`): a download in the app
+saves the file and opens the iOS share sheet, where Minecraft takes the `.mcpack` and
+imports it. An import only adds the pack, so activate it in the game afterwards.
 `public/js/native-pack.js` makes the handoff and does nothing in a browser.
 
 ## License

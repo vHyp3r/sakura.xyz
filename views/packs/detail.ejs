@@ -237,7 +237,7 @@
   <script>window.packJavaAvailable = <%= Boolean(pack.javaFileStorageId) %>; window.packIsOwner = <%= Boolean(isOwner) %>; window.packBedrockVersion = <%- JSON.stringify(pack.bedrockVersion || '') %>; window.packJavaVersion = <%- JSON.stringify(pack.javaVersion || '') %>; window.packRatingValue = <%= Number(rating.value) || 0 %>;</script>
   <script src="/js/pack-detail.js?v=20261212"></script>
   <%# Inside the iOS app a download goes to the app, then to Minecraft. %>
-  <script src="/js/native-pack.js?v=20261214"></script>
+  <script src="/js/native-pack.js?v=20261214b"></script>
   <script>
     // Gallery: one thumbnail per image. More images add more buttons.
     const galleryButtons = document.querySelectorAll('[data-gallery-src]');

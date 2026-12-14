@@ -2,40 +2,67 @@
 // another app. So a pack download goes to the app: the app fetches the file and
 // opens the iOS share sheet, where Minecraft takes the .mcpack and imports it.
 //
-// In a browser there is no SakuraImport plugin, so this file does nothing and
-// the download link works as before.
+// The app adds the message handler window.webkit.messageHandlers.sakuraImport to
+// every page it loads. A browser has no such handler, so this file does nothing
+// there and the download link works as before.
 (function () {
-  var capacitor = window.Capacitor;
-  var plugin = capacitor && capacitor.Plugins && capacitor.Plugins.SakuraImport;
-  if (!plugin || typeof plugin.saveAndShare !== 'function') { return; }
+  function app() {
+    var webkit = window.webkit;
+    return webkit && webkit.messageHandlers ? webkit.messageHandlers.sakuraImport : null;
+  }
 
   var status = document.querySelector('#packActionStatus');
+  var waiting = null;
 
   function say(text) {
     if (status) { status.textContent = text; }
   }
 
+  // The app calls this when the download ends or the share sheet closes.
+  window.sakuraImportResult = function (requestId, ok, message) {
+    if (!waiting || waiting.requestId !== requestId) { return; }
+
+    var current = waiting;
+    waiting = null;
+    current.link.textContent = current.label;
+
+    if (message) {
+      say(message);
+      return;
+    }
+    say(ok ? 'Minecraft has the pack. Open Settings, then Resource Packs, to turn it on.' : 'The pack did not reach Minecraft.');
+  };
+
   document.addEventListener('click', function (event) {
     var link = event.target && event.target.closest ? event.target.closest('a.detail-download') : null;
     if (!link) { return; }
 
+    // No handler means a browser, which downloads the file on its own.
+    var handler = app();
+    if (!handler) { return; }
+
     event.preventDefault();
 
-    var url = new URL(link.getAttribute('href'), window.location.href).href;
+    if (waiting) {
+      say('Wait for the last download to finish.');
+      return;
+    }
+
+    var requestId = 'pack-' + Date.now();
     var label = link.textContent;
     link.textContent = 'Opening the pack…';
+    waiting = { requestId: requestId, link: link, label: label };
     say('Downloading the pack. The share sheet opens when the file is ready.');
 
-    plugin.saveAndShare({ url: url }).then(function (result) {
+    try {
+      handler.postMessage({
+        url: new URL(link.getAttribute('href'), window.location.href).href,
+        requestId: requestId
+      });
+    } catch (error) {
+      waiting = null;
       link.textContent = label;
-      if (result && result.completed) {
-        say('Minecraft got the pack. Open Settings, then Resource Packs, to activate it.');
-        return;
-      }
-      say('The share sheet closed before you picked Minecraft.');
-    }).catch(function (error) {
-      link.textContent = label;
-      say('The pack did not open: ' + (error && error.message ? error.message : 'unknown reason'));
-    });
+      say('The pack did not open. Try again.');
+    }
   });
 })();
