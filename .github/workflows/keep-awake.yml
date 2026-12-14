@@ -1,0 +1,50 @@
+name: Keep awake
+
+# Render puts a free web service to sleep after 15 minutes with no traffic.
+# A request every 10 minutes stops that, so the first visitor does not wait
+# about one minute for the app to start.
+#
+# The ping uses /healthz. The app answers it with JSON and status 200, and the
+# route reads nothing from the database, so the ping is cheap.
+#
+# Cost: an app that never sleeps uses about 720 to 744 of the 750 free Render
+# hours each calendar month. Keep only one free app awake per workspace.
+on:
+  schedule:
+    # Every 10 minutes. GitHub can start a scheduled run some minutes late, so
+    # the gap stays under the 15 minute limit in normal use.
+    - cron: '*/10 * * * *'
+  # Let a person send one ping from the Actions tab.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One ping at a time. A second run waits, so a slow start cannot stack up.
+concurrency:
+  group: keep-awake
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    name: Ping the health route
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    env:
+      HEALTH_URL: https://sakura-xyz.onrender.com/healthz
+
+    steps:
+      - name: Ask the app for its health
+        # A sleeping app takes about one minute to answer the first request.
+        # The long --max-time and the retries let that first answer arrive.
+        # The run fails when the app stays silent, so a broken app is seen.
+        run: |
+          set -euo pipefail
+          body=$(curl -fsS --max-time 90 --retry 2 --retry-delay 10 \
+            -H 'User-Agent: sakura-keep-awake' "$HEALTH_URL")
+          echo "Answer: $body"
+          if ! printf '%s' "$body" | grep -q '"ok":true'; then
+            echo "The health route did not answer with ok true."
+            exit 1
+          fi
