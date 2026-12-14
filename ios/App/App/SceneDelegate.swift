@@ -15,6 +15,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     private var backButton: UIButton?
     private var backButtonTimer: Timer?
     private var pageStylesAdded = false
+    private var packImportRegistered = false
 
     func scene(
         _ scene: UIScene,
@@ -43,6 +44,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     private func addBackButton() {
         guard let root = bridgeController?.view, backButton == nil else { return }
+
+        // The page finds the pack import plugin through the bridge, so it must
+        // be registered before the first pack page opens.
+        registerPackImport()
 
         let button = UIButton(type: .system)
         button.translatesAutoresizingMaskIntoConstraints = false
@@ -166,7 +171,15 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         pageStylesAdded = true
     }
 
+    private func registerPackImport() {
+        guard !packImportRegistered, let bridge = bridgeController?.bridge else { return }
+        bridge.registerPluginInstance(SakuraImportPlugin())
+        packImportRegistered = true
+    }
+
     private func updateBackButton() {
+        registerPackImport()
+
         guard let button = backButton else { return }
 
         // The web view can be made after the button, so try this again until it

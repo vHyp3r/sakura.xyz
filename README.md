@@ -335,6 +335,16 @@ Bedrock on Windows (`.mcpack`). `sakura-hook/README.md` lists the targets, the
 plugin hook and the limits. The client is a pack manager: it does not touch a
 running game, has no injection, and has no console proxy.
 
+## iOS app
+
+`ios/` holds a small Capacitor shell that opens the mobile gallery on an iPad.
+`.github/workflows/ios.yml` builds an ad-hoc signed `Sakura.ipa` on a macOS runner;
+install it with TrollStore or AppSync Unified. The app adds a native `SakuraImport`
+plugin (`ios/App/App/SakuraImportPlugin.swift`): a download in the app saves the file
+and opens the iOS share sheet, where Minecraft takes the `.mcpack` and imports it. An
+import only adds the pack, so activate it in the game afterwards.
+`public/js/native-pack.js` makes the handoff and does nothing in a browser.
+
 ## License
 
 This project is licensed under the ISC License.
