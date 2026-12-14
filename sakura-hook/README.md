@@ -127,10 +127,12 @@ compares the install time with the catalog's `updatedAt`, and says `current`,
 no longer exists is marked `(missing)` and the button stays off.
 
 Select a row that says `newer file` and press **Update pack**. The client downloads
-the catalog file into the same folder, replaces the old file and moves that
-history line to the new file, so the row reads `current` afterwards. The button
-stays off for a row that is `current`, `not listed` or `check failed`, and its
-tooltip says why.
+the catalog file into the same folder, removes the file it replaced and moves that
+history line to the new file, so the row reads `current` afterwards. A pack that
+changed its file name keeps no second copy, so the game cannot load it twice. The
+log says `Removed the old file: <path>`, or why the file stayed. The button stays
+off for a row that is `current`, `not listed` or `check failed`, and its tooltip
+says why.
 
 An update fails without touching your files when the catalog has no record of the
 pack, when the catalog does not answer, or when the install folder is gone. The
@@ -150,7 +152,10 @@ java -jar dist/SakuraHook.jar --open <pack id>   # open by pack id
 ```
 
 `--update` takes the number from the `--updates` list, `all`, or a pack id. It
-downloads the newer file and replaces that install. When a download fails it
+downloads the newer file, replaces that install and removes the old file, so one
+pack is not left in the folder twice. A file that the client cannot remove is
+named in the output with `Could not remove the old file: <path>`, so you know the
+game may load both copies. When a download fails it
 prints `Update failed for <name>: <reason>` and exits with 1. A row the catalog
 could not answer for is named with its reason, and it is left alone.
 `--update all` skips a row that is `not listed` or `check failed`, then lists
