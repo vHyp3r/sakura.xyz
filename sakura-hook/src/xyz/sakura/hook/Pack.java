@@ -57,6 +57,14 @@ public final class Pack {
     return clean + "-" + id.substring(Math.max(0, id.length() - 6)) + extension;
   }
 
+  /** A byte count as a short label, for a table or a message. */
+  static String size(long bytes) {
+    if (bytes < 1024) return bytes + " B";
+    double kb = bytes / 1024.0;
+    if (kb < 1024) return String.format(Locale.ROOT, "%.1f KB", kb);
+    return String.format(Locale.ROOT, "%.1f MB", kb / 1024);
+  }
+
   boolean matches(String query) {
     String needle = query.toLowerCase(Locale.ROOT);
     return name.toLowerCase(Locale.ROOT).contains(needle)

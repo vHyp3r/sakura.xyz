@@ -60,6 +60,8 @@ public final class SakuraHookWindow extends JFrame {
   private final Thumbnails thumbs;
   private final CatalogModel model = new CatalogModel();
   private final InstalledModel installedModel = new InstalledModel();
+  /** The newer-file count from the last check, or -1 while the check runs. */
+  private int newerCount = -1;
   private final JTable table = new JTable(model);
   private final JTable installedTable = new JTable(installedModel);
   private final JTextField search = new JTextField(20);
@@ -155,6 +157,23 @@ public final class SakuraHookWindow extends JFrame {
     header.add(left, BorderLayout.WEST);
     header.add(catalog, BorderLayout.EAST);
     return header;
+  }
+
+  /**
+   * Puts the newer-file count where it shows without a click: the window title and
+   * the Installed tab. A count of -1 means the check has not answered yet, so the
+   * window does not claim zero newer files before it knows.
+   */
+  private void paintNewerCount() {
+    String title = "Sakura.hook " + Main.VERSION;
+    if (newerCount < 0) {
+      installedTab.setText("Installed (" + installedModel.getRowCount() + ")");
+      setTitle(title);
+      return;
+    }
+    installedTab.setText("Installed (" + installedModel.getRowCount() + " · " + newerCount + " newer)");
+    setTitle(newerCount == 0 ? title
+        : title + " · " + newerCount + " newer file" + (newerCount == 1 ? "" : "s"));
   }
 
   private void paintTabs() {
@@ -385,7 +404,10 @@ public final class SakuraHookWindow extends JFrame {
     installedModel.setEntries(entries);
     installedTable.clearSelection();
     paintInstalledButtons();
-    installedTab.setText("Installed (" + entries.size() + ")");
+    // The count from the last check is stale now, so the window stops claiming one
+    // until the new check answers.
+    newerCount = -1;
+    paintNewerCount();
     installedHint.setText(entries.isEmpty()
         ? "No installs yet. Install a pack from the Catalog view."
         : entries.size() + " install(s) from " + Installs.file(config.directory()));
@@ -407,6 +429,8 @@ public final class SakuraHookWindow extends JFrame {
           List<Updates.Row> rows = get();
           installedModel.setUpdateRows(rows);
           long behind = rows.stream().filter(Updates.Row::isNewer).count();
+          newerCount = (int) behind;
+          paintNewerCount();
           long unchecked = rows.stream().filter((row) -> row.problem != null).count();
           installedHint.setText(entries.size() + " install(s) from " + Installs.file(config.directory())
               + (behind == 0 ? "" : " · " + behind + " with a newer file")

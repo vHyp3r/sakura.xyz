@@ -177,6 +177,11 @@ compares the install time with the catalog's `updatedAt`, and says `current`,
 (or double-click the row) to open that folder in the file manager. A folder that
 no longer exists is marked `(missing)` and the button stays off.
 
+The update check runs when the window opens. Until it answers, the window title
+says only `Sakura.hook <version>`. When it does, the title reads
+`Sakura.hook <version> · 2 newer files` and the tab reads `Installed (5 · 2 newer)`,
+so the count shows without a click.
+
 Select a row that says `newer file` and press **Update pack**. The client downloads
 the catalog file into the same folder, removes the file it replaced and moves that
 history line to the new file, so the row reads `current` afterwards. A pack that
@@ -197,6 +202,7 @@ java -jar dist/SakuraHook.jar --installed        # list, newest first
 java -jar dist/SakuraHook.jar --updates          # check every row against the catalog
 java -jar dist/SakuraHook.jar --update 2         # update row 2 of the --updates list
 java -jar dist/SakuraHook.jar --update all       # update every row that is behind
+java -jar dist/SakuraHook.jar --update all --dry-run  # only list what that would download
 java -jar dist/SakuraHook.jar --open 2           # open row 2
 java -jar dist/SakuraHook.jar --open latest      # open the newest row
 java -jar dist/SakuraHook.jar --open <pack id>   # open by pack id
@@ -209,8 +215,19 @@ named in the output with `Could not remove the old file: <path>`, so you know th
 game may load both copies. When a download fails it
 prints `Update failed for <name>: <reason>` and exits with 1. A row the catalog
 could not answer for is named with its reason, and it is left alone.
-`--update all` skips a row that is `not listed` or `check failed`, then lists
-those rows so you can see what was not updated.
+`--update all` first lists every file it would download, with the size the catalog
+gives and the catalog's date, so you can see the amount before it starts. Add
+`--dry-run` to get that list and stop: nothing is downloaded and no file is
+replaced or removed.
+
+```bash
+java -jar dist/SakuraHook.jar --update all --dry-run   # the list only
+```
+ For a
+Java target the catalog gives no size, because the download is the pack's own Java
+file, so those rows show `-`. Then it downloads them, skips a row that is
+`not listed` or `check failed`, and lists those rows so you can see what was not
+updated.
 
 `--open` prints the pack, the target and the folder first, so you still see the
 path when no file manager is available.

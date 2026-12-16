@@ -16,7 +16,6 @@ import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /** Talks to the sakura.xyz catalog and downloads pack files. */
@@ -136,28 +135,21 @@ public final class SakuraApi {
    */
   private static void checkSize(long total, long sent, Pack pack, Targets target) throws IOException {
     if (sent >= 0 && total != sent) {
-      throw new IOException("The download stopped early: got " + size(total) + " of " + size(sent)
-          + ". The file was not installed.");
+      throw new IOException("The download stopped early: got " + Pack.size(total) + " of "
+          + Pack.size(sent) + ". The file was not installed.");
     }
     if (!target.isJava() && pack.fileSize > 0 && total != pack.fileSize) {
-      throw new IOException("The catalog says " + pack.name + " is " + size(pack.fileSize)
-          + ", but the download is " + size(total) + ". The file was not installed.");
+      throw new IOException("The catalog says " + pack.name + " is " + Pack.size(pack.fileSize)
+          + ", but the download is " + Pack.size(total) + ". The file was not installed.");
     }
   }
 
   /** A connection that closes in the middle of the file gets a plain sentence. */
   private static IOException stoppedEarly(long got, long sent) {
     String counts = sent >= 0
-        ? "got " + size(got) + " of " + size(sent)
-        : "got " + size(got) + " and the connection closed";
+        ? "got " + Pack.size(got) + " of " + Pack.size(sent)
+        : "got " + Pack.size(got) + " and the connection closed";
     return new IOException("The download stopped early: " + counts + ". The file was not installed.");
-  }
-
-  private static String size(long bytes) {
-    if (bytes < 1024) return bytes + " B";
-    double kb = bytes / 1024.0;
-    if (kb < 1024) return String.format(Locale.ROOT, "%.1f KB", kb);
-    return String.format(Locale.ROOT, "%.1f MB", kb / 1024);
   }
 
   private long copyChecked(InputStream body, Path temp, long sent) throws IOException {

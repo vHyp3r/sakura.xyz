@@ -41,6 +41,7 @@ public final class Cli {
           --open <n|latest|id>
                            open the folder of an install (n is the list number)
           --force          replace a file that is already installed
+          --dry-run        print what an update would download, then stop
           --paths          print every target and its folder
           --version        print the client version
           --help           print this text
@@ -58,6 +59,7 @@ public final class Cli {
     Path dir = null;
     boolean list = false;
     boolean force = false;
+    boolean dryRun = false;
     boolean showPaths = false;
     boolean changed = false;
     boolean listInstalled = false;
@@ -113,6 +115,7 @@ public final class Cli {
           openTarget = args[++i];
         }
         case "--force" -> force = true;
+        case "--dry-run" -> dryRun = true;
         case "--paths" -> showPaths = true;
         case "--gui" -> {
           // Main opens the window when this flag is present.
@@ -137,9 +140,12 @@ public final class Cli {
       printPaths(config);
       return 0;
     }
+    if (dryRun && updateTarget == null) {
+      return usage("--dry-run goes with --update. Try: --update all --dry-run");
+    }
     if (listInstalled) return listInstalled(config);
     if (checkUpdates) return checkUpdates(config, apiBase);
-    if (updateTarget != null) return updateInstalled(config, apiBase, updateTarget);
+    if (updateTarget != null) return updateInstalled(config, apiBase, updateTarget, dryRun);
     if (openTarget != null) return openInstalled(config, openTarget);
     if (list) return listPacks(apiBase, query);
     if (installId != null) return install(config, apiBase, installId, target, dir != null ? dir : config.resolveDir(target), force);
@@ -301,7 +307,7 @@ public final class Cli {
    * Downloads the newer file for the installs the check picked. A row the client
    * could not check is never skipped in silence: it is named with its reason.
    */
-  private static int updateInstalled(Config config, String apiBase, String key) {
+  private static int updateInstalled(Config config, String apiBase, String key, boolean dryRun) {
     List<Installs.Entry> entries = Installs.read(config.directory());
     if (entries.isEmpty()) {
       System.err.println("No installs recorded yet. Install a pack with --install <id>.");
@@ -358,6 +364,20 @@ public final class Cli {
       chosen.add(row);
     }
 
+    // An "all" run says what it will download before it starts, with the size the
+    // catalog gives, so the run needs no memory of which packs are behind.
+    if (every || dryRun) printPreview(chosen);
+    if (dryRun) {
+      // The preview is the whole job here, so no file is downloaded and none is
+      // removed. The old files stay where they are.
+      System.out.println("Nothing was downloaded. Run the same command without --dry-run to do it.");
+      if (every && rows.stream().anyMatch((row) -> row.problem != null)) {
+        System.out.println();
+        reportUnchecked(rows);
+      }
+      return 0;
+    }
+
     int failed = 0;
     for (Updates.Row row : chosen) {
       String name = row.install.packName;
@@ -381,6 +401,53 @@ public final class Cli {
     // Only a run that covered the whole list has another row to explain.
     if (every) reportUnchecked(rows);
     return failed == 0 ? 0 : 1;
+  }
+
+  /**
+   * Lists the installs an "all" run will update, one row each, with the size the
+   * catalog gives and the catalog's own date. The catalog size is the size of the
+   * main pack file, which is the file a Bedrock target gets; a Java target gets the
+   * pack's own Java file, whose size the catalog does not give, so those rows show
+   * a dash instead of a number that would be wrong.
+   */
+  private static void printPreview(List<Updates.Row> chosen) {
+    System.out.println("An update would download these files:");
+    System.out.printf("%-4s %-31s %-9s %s%n", "#", "PACK", "SIZE", "CATALOG");
+    System.out.println("-".repeat(70));
+    long total = 0;
+    boolean javaRows = false;
+    boolean noSize = false;
+    for (int i = 0; i < chosen.size(); i++) {
+      Updates.Row row = chosen.get(i);
+      String size;
+      if (row.install.target.isJava()) {
+        // The catalog size belongs to the main pack file, not to the Java file.
+        javaRows = true;
+        size = null;
+      } else if (row.pack.fileSize <= 0) {
+        noSize = true;
+        size = null;
+      } else {
+        total += row.pack.fileSize;
+        size = Pack.size(row.pack.fileSize);
+      }
+      System.out.printf("%-4d %-31s %-9s %s%n",
+          i + 1,
+          shorten(row.install.packName, 31),
+          size == null ? "-" : size,
+          row.catalogWhen());
+    }
+    System.out.println();
+    if (javaRows) {
+      System.out.println(chosen.size() + " install(s). A Java target downloads the pack's own Java"
+          + " file, and the catalog gives no size for it, so those rows show -.");
+    } else if (noSize) {
+      System.out.println(chosen.size() + " install(s). The catalog gives no size for some rows, so"
+          + " those show -.");
+    } else {
+      System.out.println(chosen.size() + " install(s), " + Pack.size(total) + " in total.");
+    }
+    System.out.println();
   }
 
   /** A pack the catalog could not answer for is unknown, so say so plainly. */
