@@ -331,6 +331,12 @@ to. One Discord account can link to only one Sakura account, enforced by a
 unique index. One Sakura account can link up to 10 Discord accounts, and their
 owner can see and unlink each of them from `/profile`.
 
+For an always-on bot, `render.yaml` also defines the `sakura-discord-bot`
+background worker. It uses the same environment variables as the bot and
+registers the same slash commands. The worker costs about $7 per month on
+Render. After it is live, stop any bot process running on this cloud server so
+both do not answer the same command.
+
 ### Gallery pages
 
 `/packs` (newest first) and `/discover` (most downloaded) show 24 packs per page with
