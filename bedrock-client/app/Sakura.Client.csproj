@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Sakura.Client</RootNamespace>
+    <AssemblyName>SakuraBedrockClient</AssemblyName>
+    <Version>0.1.0</Version>
+    <!-- x64, to match the x64 sakura_core.dll that build.bat makes. -->
+    <PlatformTarget>x64</PlatformTarget>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The C++ core (core/sakura) builds first; see build.bat. If the DLL is
+         missing the app still starts and shows a message that says so. -->
+    <None Include="..\core\bin\sakura_core.dll" Link="sakura_core.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\core\bin\sakura_core.dll')" />
+  </ItemGroup>
+</Project>
