@@ -343,8 +343,9 @@ the same command.
 shows if the bot is configured (`DISCORD_TOKEN` and `DISCORD_CLIENT_ID` are set),
 if the bot is connected to Discord, the bot user name, the gateway status and the
 ping in milliseconds. When the bot is not connected, `lastError` shows the reason
-the bot did not start, or `null` if it did not try to start. Use it to check the
-hosted bot without the Render logs:
+the bot did not start, or `null` if it did not try to start. If a start fails,
+the bot waits 30 seconds and tries again. `lastError` clears as soon as a start
+succeeds. Use it to check the hosted bot without the Render logs:
 
 ```json
 { "ok": true, "app": "sakura", "discord": { "configured": true, "connected": true, "user": "SakuraBot#0117", "wsStatus": 0, "ping": 42 } }

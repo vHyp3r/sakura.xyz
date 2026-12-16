@@ -122,6 +122,9 @@ client.on('shardReconnecting', (shardId) => console.warn(`Shard ${shardId} recon
 client.on('shardResume', (shardId, replayed) => {
   console.log(`Shard ${shardId} resumed (${replayed} events replayed).`);
 });
+client.on('clientReady', () => {
+  console.log(`Discord bot ready as ${client.user.tag}`);
+});
 setInterval(() => {
   console.log(
     `Bot status ${new Date().toISOString()} ws=${client.ws.status} ping=${client.ws.ping}ms`
@@ -427,15 +430,28 @@ client.on('interactionCreate', async (interaction) => {
 });
 
 let lastStartError = null;
+const START_RETRY_MS = 30_000;
 
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Try to start the bot. When a start fails (for example with a bad token or a
+// database error), wait a short time and try again. /healthz keeps showing the
+// last error until a start succeeds, so the problem stays visible.
 async function startBot() {
-  try {
-    await startBotInner();
-    lastStartError = null;
-  } catch (error) {
-    // Keep the reason for /healthz so a failed start can be seen from outside.
-    lastStartError = String((error && error.message) || error || 'Unknown error').slice(0, 300);
-    throw error;
+  for (;;) {
+    try {
+      await startBotInner();
+      lastStartError = null;
+      console.log('Discord bot started.');
+      return;
+    } catch (error) {
+      // Keep the reason for /healthz so a failed start can be seen from outside.
+      lastStartError = String((error && error.message) || error || 'Unknown error').slice(0, 300);
+      console.error(`Discord bot failed to start: ${lastStartError}. Retry in ${START_RETRY_MS / 1000}s.`);
+      await wait(START_RETRY_MS);
+    }
   }
 }
 
@@ -460,10 +476,6 @@ async function startBotInner() {
     await rest.put(Routes.applicationCommands(process.env.DISCORD_CLIENT_ID), { body });
     console.log('Registered global slash commands.');
   }
-
-  client.once('clientReady', () => {
-    console.log(`Discord bot ready as ${client.user.tag}`);
-  });
 
   await client.login(process.env.DISCORD_TOKEN);
 }
