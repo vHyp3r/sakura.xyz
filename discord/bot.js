@@ -455,6 +455,20 @@ async function startBot() {
   await client.login(process.env.DISCORD_TOKEN);
 }
 
+// Small status report for /healthz. It shows if the bot is configured and
+// if the Discord gateway is ready, so the bot can be checked from outside.
+function getBotStatus() {
+  const configured = Boolean(process.env.DISCORD_TOKEN && process.env.DISCORD_CLIENT_ID);
+  const connected = configured && client.isReady();
+  return {
+    configured,
+    connected,
+    user: connected ? client.user.tag : null,
+    wsStatus: client.ws ? client.ws.status : null,
+    ping: connected ? client.ws.ping : null,
+  };
+}
+
 if (require.main === module) {
   startBot().catch((error) => {
     console.error(error);
@@ -462,7 +476,7 @@ if (require.main === module) {
   });
 }
 
-module.exports = { startBot };
+module.exports = { startBot, getBotStatus };
 
 // Keep mongoose connection stable; no extra handling needed.
 void mongoose;

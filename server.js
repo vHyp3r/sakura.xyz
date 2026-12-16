@@ -193,7 +193,14 @@ app.get('/healthz', (req, res) => {
   res.set('Access-Control-Allow-Origin', '*');
   res.set('Cross-Origin-Resource-Policy', 'cross-origin');
   res.set('Cache-Control', 'no-store');
-  res.status(200).json({ ok: true, app: 'sakura' });
+  let discord = { configured: false, connected: false };
+  try {
+    const { getBotStatus } = require('./discord/bot');
+    discord = getBotStatus();
+  } catch (_) {
+    // Keep the health check working if the bot code cannot load.
+  }
+  res.status(200).json({ ok: true, app: 'sakura', discord });
 });
 app.get('/redeem', (req, res) => res.sendFile(path.join(__dirname, 'html', 'redeem.html')));
 app.get('/donate', (req, res) => res.sendFile(path.join(__dirname, 'html', 'donate.html')));

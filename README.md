@@ -339,6 +339,15 @@ pings `https://sakura-xyz.onrender.com/healthz` every 5 minutes. After the site
 is live, stop any bot process running on this cloud server so both do not answer
 the same command.
 
+`GET /healthz` returns JSON with `ok: true` and a `discord` object. The object
+shows if the bot is configured (`DISCORD_TOKEN` and `DISCORD_CLIENT_ID` are set),
+if the bot is connected to Discord, the bot user name, the gateway status and the
+ping in milliseconds. Use it to check the hosted bot without the Render logs:
+
+```json
+{ "ok": true, "app": "sakura", "discord": { "configured": true, "connected": true, "user": "SakuraBot#0117", "wsStatus": 0, "ping": 42 } }
+```
+
 ### Gallery pages
 
 `/packs` (newest first) and `/discover` (most downloaded) show 24 packs per page with
