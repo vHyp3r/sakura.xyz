@@ -426,7 +426,20 @@ client.on('interactionCreate', async (interaction) => {
   }
 });
 
+let lastStartError = null;
+
 async function startBot() {
+  try {
+    await startBotInner();
+    lastStartError = null;
+  } catch (error) {
+    // Keep the reason for /healthz so a failed start can be seen from outside.
+    lastStartError = String((error && error.message) || error || 'Unknown error').slice(0, 300);
+    throw error;
+  }
+}
+
+async function startBotInner() {
   if (!process.env.DISCORD_TOKEN || !process.env.DISCORD_CLIENT_ID) {
     throw new Error('Set DISCORD_TOKEN and DISCORD_CLIENT_ID to run the bot.');
   }
@@ -466,6 +479,7 @@ function getBotStatus() {
     user: connected ? client.user.tag : null,
     wsStatus: client.ws ? client.ws.status : null,
     ping: connected ? client.ws.ping : null,
+    lastError: connected ? null : lastStartError,
   };
 }
 
