@@ -348,4 +348,13 @@ server.on('error', (err) => {
   throw err;
 });
 
+// Start the Discord bot in the same process when its token is configured. This
+// lets the free Render web service host the bot without a separate worker.
+if (process.env.DISCORD_TOKEN && process.env.DISCORD_CLIENT_ID) {
+  const { startBot } = require('./discord/bot');
+  startBot().catch((error) => {
+    console.error('Discord bot failed to start:', error);
+  });
+}
+
 module.exports = app;

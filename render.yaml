@@ -31,25 +31,7 @@ services:
         sync: false
       - key: ADMIN_SESSION_SECRET
         sync: false
-  - type: worker
-    name: sakura-discord-bot
-    env: node
-    plan: starter
-    buildCommand: npm install
-    startCommand: npm run bot
-    autoDeploy: true
-    envVars:
-      - key: PUBLIC_BASE_URL
-        value: https://sakura-xyz.onrender.com
       - key: DISCORD_TOKEN
         sync: false
-      - key: DISCORD_CLIENT_ID
-        value: "1582745345342050306"
       - key: DISCORD_GUILD_ID
         sync: false
-      - key: MONGODB_URI
-        sync: false
-      - key: ACCOUNTINFO_DB_NAME
-        value: accountInfo
-      - key: NODE_ENV
-        value: production

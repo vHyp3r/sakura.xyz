@@ -426,16 +426,14 @@ client.on('interactionCreate', async (interaction) => {
   }
 });
 
-async function main() {
+async function startBot() {
   if (!process.env.DISCORD_TOKEN || !process.env.DISCORD_CLIENT_ID) {
-    console.error('Set DISCORD_TOKEN and DISCORD_CLIENT_ID to run the bot.');
-    process.exit(1);
+    throw new Error('Set DISCORD_TOKEN and DISCORD_CLIENT_ID to run the bot.');
   }
 
   const mongoStatus = await connectMongo();
   if (!mongoStatus.connected) {
-    console.error(mongoStatus.message);
-    process.exit(1);
+    throw new Error(mongoStatus.message);
   }
   console.log('MongoDB connected');
 
@@ -457,10 +455,14 @@ async function main() {
   await client.login(process.env.DISCORD_TOKEN);
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+if (require.main === module) {
+  startBot().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}
+
+module.exports = { startBot };
 
 // Keep mongoose connection stable; no extra handling needed.
 void mongoose;

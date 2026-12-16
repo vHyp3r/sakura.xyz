@@ -331,11 +331,13 @@ to. One Discord account can link to only one Sakura account, enforced by a
 unique index. One Sakura account can link up to 10 Discord accounts, and their
 owner can see and unlink each of them from `/profile`.
 
-For an always-on bot, `render.yaml` also defines the `sakura-discord-bot`
-background worker. It uses the same environment variables as the bot and
-registers the same slash commands. The worker costs about $7 per month on
-Render. After it is live, stop any bot process running on this cloud server so
-both do not answer the same command.
+For a free always-on bot, the site and bot run in the same Render web service.
+`render.yaml` starts `node server.js`, which also starts the bot when
+`DISCORD_TOKEN` and `DISCORD_CLIENT_ID` are set. Because Render sleeps a free
+web service after 15 minutes without traffic, add a free uptime monitor that
+pings `https://sakura-xyz.onrender.com/healthz` every 5 minutes. After the site
+is live, stop any bot process running on this cloud server so both do not answer
+the same command.
 
 ### Gallery pages
 
