@@ -31,6 +31,9 @@
 		const consoleName = document.querySelector('#consoleName');
 		const accountSearch = document.querySelector('#accountSearch');
 		const accountSearchResults = document.querySelector('#accountSearchResults');
+		const discordLinkList = document.querySelector('#discordLinkList');
+		const discordLinkStatus = document.querySelector('#discordLinkStatus');
+		const discordLinkButton = document.querySelector('#discordLinkButton');
 		let cosmeticCatalog = {
 			'rose-crown': { group: 'avatarCosmetic', label: 'Rose Crown', icon: '🌹' },
 			'moon-glasses': { group: 'avatarCosmetic', label: 'Moon Glasses', icon: '🌙' },
@@ -423,6 +426,79 @@
 			setStatus.timer = window.setTimeout(() => { status.textContent = ''; }, 3000);
 		};
 
+		const discordStatusMessages = {
+			linked: 'Discord account linked. Uploads from that Discord account now go to this Sakura account.',
+			'already-linked': 'That Discord account is already linked to another Sakura account.',
+			cancelled: 'Discord linking was cancelled.',
+			state: 'The linking request expired. Try again.',
+			'not-configured': 'Discord linking is not set up on this server yet.',
+			error: 'Could not link Discord. Try again.',
+		};
+
+		const renderDiscordLinks = (links) => {
+			if (!discordLinkList) return;
+			discordLinkList.replaceChildren();
+			if (!links.length) {
+				const empty = document.createElement('li');
+				empty.className = 'discord-link-item';
+				empty.textContent = 'No Discord account is linked yet.';
+				discordLinkList.appendChild(empty);
+				return;
+			}
+			links.forEach((link) => {
+				const item = document.createElement('li');
+				item.className = 'discord-link-item';
+				const copy = document.createElement('div');
+				const title = document.createElement('strong');
+				title.textContent = link.displayName ? `${link.displayName} (@${link.username})` : `@${link.username}`;
+				const meta = document.createElement('small');
+				meta.textContent = `Discord ID ${link.id}${link.linkedAt ? ` · linked ${new Date(link.linkedAt).toLocaleDateString()}` : ''}`;
+				copy.append(title, meta);
+				const unlink = document.createElement('button');
+				unlink.type = 'button';
+				unlink.className = 'button danger';
+				unlink.textContent = 'Unlink';
+				unlink.addEventListener('click', async () => {
+					unlink.disabled = true;
+					try {
+						const response = await fetch('/api/account/discord/unlink', {
+							method: 'POST',
+							headers: { 'Content-Type': 'application/json' },
+							body: JSON.stringify({ id: link.id }),
+						});
+						const result = await response.json().catch(() => ({}));
+						if (!response.ok) throw new Error(result.error || 'Could not unlink that Discord account.');
+						renderDiscordLinks(Array.isArray(result.links) ? result.links : []);
+						if (discordLinkStatus) discordLinkStatus.textContent = 'Discord account unlinked.';
+					} catch (error) {
+						if (discordLinkStatus) discordLinkStatus.textContent = error.message || 'Could not unlink that Discord account.';
+						unlink.disabled = false;
+					}
+				});
+				item.append(copy, unlink);
+				discordLinkList.appendChild(item);
+			});
+		};
+
+		const loadDiscordLinks = async () => {
+			if (!discordLinkList) return;
+			const status = new URLSearchParams(window.location.search).get('discord');
+			if (status && discordLinkStatus && discordStatusMessages[status]) {
+				discordLinkStatus.textContent = discordStatusMessages[status];
+			}
+			try {
+				const response = await fetch('/api/account/discord', { cache: 'no-store' });
+				if (!response.ok) return;
+				const result = await response.json();
+				renderDiscordLinks(Array.isArray(result.links) ? result.links : []);
+				if (discordLinkButton && result.configured === false) {
+					discordLinkButton.title = 'Discord linking is not set up on this server yet.';
+				}
+			} catch (_) {
+				// Keep the section quiet when the server cannot be read.
+			}
+		};
+
 		const loadAccount = async () => {
 			const response = await fetch('/api/account/me');
 			const result = await response.json();
@@ -467,6 +543,7 @@
 			if (accountIdentity) accountIdentity.textContent = `Signed in as ${account.email}`;
 			await loadCosmeticCatalog();
 			await loadServerPurchases();
+			await loadDiscordLinks();
 			renderCosmetics();
 			return true;
 		};

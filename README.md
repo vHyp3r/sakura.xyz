@@ -13,7 +13,7 @@ The current release focuses on the working Bedrock pack gallery rather than an u
 - Register, sign in, and manage an account profile
 - Review MongoDB data through the authenticated admin dashboard
 
-The Java-to-Bedrock converter and Discord bot are planned features, not part of the current release. They are not presented as working features in the homepage UI.
+The Java-to-Bedrock converter is a planned feature, not part of the current release. It is not presented as a working feature in the homepage UI. The Discord bot runs as a separate process with `npm run bot`.
 
 ## Features
 
@@ -132,7 +132,7 @@ view — Tailwind only ships the utility classes it finds in the templates.
 - [x] User authentication/accounts
 - [x] Pack rating and commenting system
 - [x] Java-to-Bedrock conversion
-- [ ] Discord bot integration
+- [x] Discord bot integration
 - [x] Advanced search filters
 - [x] Pagination for large result sets
 - [x] Pack categorization and tagging system
@@ -306,6 +306,30 @@ uploads with a preview and Approve/Reject buttons; the buttons post to
 `/dashboard/moderation/:id/approve|reject` behind the admin session and CSRF token.
 Packs created before moderation existed have no `status` field and are treated as
 approved, so enabling the queue does not empty the existing library.
+
+### Discord bot and account linking
+
+Run the bot with `npm run bot`. It uses `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`
+and, when set, `DISCORD_GUILD_ID` for instant command updates in one guild.
+Commands are `/upload`, `/account`, `/packs`, `/search`, `/random`, `/pack`,
+`/top`, `/stats` and `/help`.
+
+Uploads from Discord belong to a Sakura account instead of a separate Discord
+identity. Sign in on the site, open the **Discord accounts** card on `/profile`
+and link a Discord account. Linking uses Discord OAuth2 with the `identify`
+scope. Set `DISCORD_CLIENT_SECRET` in the environment and add
+`${PUBLIC_BASE_URL}/auth/discord/callback` (or the exact value of the optional
+`DISCORD_REDIRECT_URI`) under **OAuth2 → Redirects** in the Discord Developer
+Portal. If the secret is missing, the profile card says linking is not set up.
+
+The bot checks the link on `/upload`. An unlinked Discord user gets the
+`/auth/discord` link and no pack is stored. A linked user uploads as the linked
+Sakura account: the pack carries that account's `uploaderId` and username, uses
+the same 24-hour upload allowance as the site, and starts as `pending` in the
+moderation queue. `/account` shows which Sakura account a Discord user uploads
+to. One Discord account can link to only one Sakura account, enforced by a
+unique index. One Sakura account can link up to 10 Discord accounts, and their
+owner can see and unlink each of them from `/profile`.
 
 ### Gallery pages
 

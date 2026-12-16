@@ -10,6 +10,10 @@ const packSchema = new mongoose.Schema(
     tags: { type: [String], default: [] },
     uploader: { type: String, default: 'Anonymous' },
     uploaderId: { type: String, default: '' },
+    // Where the upload came from. A Discord upload records the Discord user id
+    // so staff can trace it, while uploaderId points at the linked Sakura account.
+    source: { type: String, default: '' },
+    discordUserId: { type: String, default: '' },
     thumbnail: { type: String, default: '/images/default-thumbnail.svg' },
     // Thumbnail bytes live in the packThumbnails GridFS bucket; the document
     // only records which blob belongs to the pack. Documents written before

@@ -6,11 +6,13 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
+    "bot": "node discord/bot.js",
+    "bot:dev": "nodemon discord/bot.js",
     "build-css": "tailwindcss -i ./src/css/input.css -o ./public/css/tailwind.css",
     "watch-css": "tailwindcss -i ./src/css/input.css -o ./public/css/tailwind.css --watch",
     "watch-donations": "node scripts/watch-donations.js",
     "migrate-thumbnails": "node scripts/migrate-thumbnails.js",
-    "test": "node --check server.js && node --check routes/index.js && node --check routes/packs.js && node --check routes/search.js && node --check routes/discover.js && node --check routes/random.js && node --check routes/upload.js && node --check routes/converter.js && node --check src/services/packService.js && node --check src/services/packConverter.js && node --check src/services/shopCatalog.js && node --check src/services/cosmetics.js && node --check routes/publicProfile.js && node --check routes/favorites.js && node --check src/services/shopCatalogService.js && node --check src/services/shopHelpers.js && node --check src/services/shopPurchase.js && node --check src/services/coinService.js && node --check src/lib/pagination.js && node --check src/lib/csrfFailure.js && node --check src/lib/csrfProtection.js && node --check scripts/rebuild-pack-ratings.js && node --check models/Pack.js && node --check models/PackView.js && node --check scripts/watch-donations.js && node --check scripts/migrate-thumbnails.js && node --check shop.js && node --check test/purchases.test.js && node --check test/ratings.test.js && node --check test/views.test.js && node --test test/*.test.js"
+    "test": "node --check server.js && node --check routes/index.js && node --check routes/packs.js && node --check routes/search.js && node --check routes/discover.js && node --check routes/random.js && node --check routes/upload.js && node --check routes/discordAuth.js && node --check src/services/discordLink.js && node --check routes/converter.js && node --check src/services/packService.js && node --check src/services/mcpackValidator.js && node --check discord/bot.js && node --check src/services/packConverter.js && node --check src/services/shopCatalog.js && node --check src/services/cosmetics.js && node --check routes/publicProfile.js && node --check routes/favorites.js && node --check src/services/shopCatalogService.js && node --check src/services/shopHelpers.js && node --check src/services/shopPurchase.js && node --check src/services/coinService.js && node --check src/lib/pagination.js && node --check src/lib/csrfFailure.js && node --check src/lib/csrfProtection.js && node --check scripts/rebuild-pack-ratings.js && node --check models/Pack.js && node --check models/PackView.js && node --check scripts/watch-donations.js && node --check scripts/migrate-thumbnails.js && node --check shop.js && node --check test/purchases.test.js && node --check test/ratings.test.js && node --check test/views.test.js && node --test test/*.test.js"
   },
   "repository": {
     "type": "git",
@@ -36,6 +38,7 @@
     "compression": "^1.8.2",
     "cookie-parser": "^1.4.6",
     "csurf": "^1.11.0",
+    "discord.js": "^14.28.1",
     "dotenv": "^16.4.5",
     "ejs": "^6.0.1",
     "ethers": "^6.17.0",

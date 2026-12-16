@@ -139,6 +139,12 @@
 		#account { padding:24px; }
 		#account p { margin:0; color:var(--muted); font-size:13px; }
 		#account strong { display:block; margin-bottom:4px; color:#fff; }
+		.discord-links-body { padding:0 24px 24px; display:grid; gap:12px; }
+		.discord-link-list { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+		.discord-link-item { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 13px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.03); font-size:13px; color:var(--muted); }
+		.discord-link-item strong { display:block; margin:0; color:#fff; }
+		.discord-link-item small { color:var(--muted); }
+		#discordLinkStatus { margin:0; color:var(--muted); font-size:13px; }
 		.account-search { padding:24px; }
 		.account-search input { max-width:420px; }
 		.account-search-results { display:grid; gap:10px; margin-top:16px; }
@@ -235,7 +241,7 @@
 		</div>
 		<div class="layout">
 			<nav aria-label="Settings navigation">
-				<a class="active" href="/profile">Profile</a><a href="#account">Account</a><a href="#notifications">Notifications</a><a href="#appearance">Appearance</a>
+				<a class="active" href="/profile">Profile</a><a href="#account">Account</a><a href="#discord-links">Discord</a><a href="#notifications">Notifications</a><a href="#appearance">Appearance</a>
 			</nav>
 			<section>
 				<div class="card" id="profile">
@@ -255,6 +261,7 @@
 					</form>
 				</div>
 				<div class="card" id="account"><strong>Account preferences</strong><p id="accountIdentity">Your profile settings are saved to your account.</p><button class="button" id="logoutButton" type="button">Sign out</button></div>
+				<div class="card" id="discord-links"><div class="card-head"><h2>Discord accounts</h2><p>Link Discord accounts so the Sakura bot knows which Sakura account receives your uploads. One Discord account can link to one Sakura account, and one Sakura account can manage several Discord accounts.</p></div><div class="discord-links-body"><p id="discordLinkStatus" aria-live="polite"></p><ul class="discord-link-list" id="discordLinkList"></ul><div><a class="button" id="discordLinkButton" href="/auth/discord">Link a Discord account</a></div></div></div>
 								<div class="card" id="find-people"><div class="card-head"><h2>Find people</h2><p>Search discoverable Sakura profiles by username or display name.</p></div><div class="account-search"><label for="accountSearch">Search profiles<input id="accountSearch" type="search" minlength="2" placeholder="Try a username"></label><div id="accountSearchResults" class="account-search-results" aria-live="polite"></div></div></div>
 				<div class="card" id="notifications"><div class="privacy"><div><h3>Show email address</h3><p>Let other members contact you by email.</p></div><label class="switch"><input id="showEmail" data-setting="showEmail" type="checkbox"><span class="slider"></span></label></div></div>
 				<div class="card"><div class="privacy"><div><h3>Search listing</h3><p>Show your profile in the "Find people" search results. Turning this off does not hide your profile page: anyone with your /u/... link can still open it.</p></div><label class="switch"><input id="discoverable" data-setting="discoverable" type="checkbox" checked aria-label="Show my profile in search results"><span class="slider"></span></label></div></div>
@@ -265,6 +272,6 @@
 		</div>
 	</main>
 	<script src="/js/csrf-fetch.js"></script>
-	<script src="/profile-assets/profile.js?v=20261211" defer></script>
+	<script src="/profile-assets/profile.js?v=20261216" defer></script>
 </body>
 </html>
