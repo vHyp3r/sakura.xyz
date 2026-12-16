@@ -80,7 +80,8 @@ jobs:
 
       # iOS kills an app whose binary has no code signature, even on a
       # jailbroken iPad. An ad-hoc signature (identity "-") needs no
-      # certificate and makes the kernel accept the binary.
+      # certificate and makes the kernel accept the binary. The entitlements
+      # let the app write into Minecraft's folder; TrollStore keeps them.
       - name: Sign and pack the IPA
         run: |
           set -euo pipefail
@@ -95,10 +96,17 @@ jobs:
           if otool -L out/Payload/App.app/App | grep -q SwiftUICore; then
             echo 'The app links SwiftUICore, which iOS 16 does not have'; exit 1
           fi
-          codesign --force --sign - --timestamp=none out/Payload/App.app/App
-          codesign --force --sign - --timestamp=none out/Payload/App.app
+          ENTITLEMENTS=ios/App/App/App.entitlements
+          test -f "$ENTITLEMENTS" || { echo "Missing $ENTITLEMENTS"; exit 1; }
+          codesign --force --sign - --timestamp=none --entitlements "$ENTITLEMENTS" out/Payload/App.app/App
+          codesign --force --sign - --timestamp=none --entitlements "$ENTITLEMENTS" out/Payload/App.app
           codesign --verify --strict --verbose=2 out/Payload/App.app
           codesign -dv --verbose=2 out/Payload/App.app
+          codesign -d --entitlements :- out/Payload/App.app/App > out/entitlements.plist 2>/dev/null
+          cat out/entitlements.plist
+          grep -q 'com.apple.private.security.no-sandbox' out/entitlements.plist || {
+            echo 'The signed app is missing the no-sandbox entitlement'; exit 1;
+          }
           cd out
           zip -qry Sakura.ipa Payload
           ls -lh Sakura.ipa

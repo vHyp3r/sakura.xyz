@@ -1,6 +1,7 @@
 // Inside the Sakura app the page cannot save a file, and it cannot pass one to
 // another app. So a pack download goes to the app: the app fetches the file and
-// opens the iOS share sheet, where Minecraft takes the .mcpack and imports it.
+// writes it into Minecraft's folder. When the app cannot reach that folder, it
+// opens the iOS share sheet instead, where Minecraft takes the .mcpack.
 //
 // The app adds the message handler window.webkit.messageHandlers.sakuraImport to
 // every page it loads, and marks the page with window.sakuraApp.
@@ -34,6 +35,11 @@
   // once, so a broken app build shows the reason.
   if (inApp() && !handler()) { noHandler(); }
 
+  // The app calls this to show a step before the final result.
+  window.sakuraImportNote = function (message) {
+    if (message) { say(message); }
+  };
+
   // The app calls this when the download ends or the share sheet closes.
   window.sakuraImportResult = function (requestId, ok, message) {
     if (!waiting || waiting.requestId !== requestId) { return; }
@@ -46,7 +52,7 @@
       say(message);
       return;
     }
-    say(ok ? 'Minecraft has the pack. Open Settings, then Resource Packs, to turn it on.' : 'The pack did not reach Minecraft.');
+    say(ok ? 'The pack is in Minecraft. Open Minecraft, then Settings, then Global Resources, to turn it on.' : 'The pack did not reach Minecraft.');
   };
 
   document.addEventListener('click', function (event) {
@@ -74,7 +80,7 @@
     var label = link.textContent;
     link.textContent = 'Opening the pack…';
     waiting = { requestId: requestId, link: link, label: label };
-    say('Downloading the pack. The share sheet opens when the file is ready.');
+    say('Downloading the pack. The app adds it to Minecraft when the file is ready.');
 
     try {
       send.postMessage({

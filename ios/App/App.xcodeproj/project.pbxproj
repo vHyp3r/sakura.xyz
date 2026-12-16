@@ -18,6 +18,7 @@
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 		0A1B2C3D4E5F60718293A4B5 /* SakuraPackShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1B2C3D4E5F60718293A4B6 /* SakuraPackShare.swift */; };
+		0A1B2C3D4E5F60718293A4B7 /* SakuraMinecraftImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1B2C3D4E5F60718293A4B8 /* SakuraMinecraftImport.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -33,6 +34,7 @@
 		9575E846302683BC004C1ED7 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		0A1B2C3D4E5F60718293A4B6 /* SakuraPackShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SakuraPackShare.swift; sourceTree = "<group>"; };
+		0A1B2C3D4E5F60718293A4B8 /* SakuraMinecraftImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SakuraMinecraftImport.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -72,6 +74,7 @@
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				9575E848302683D5004C1ED7 /* SceneDelegate.swift */,
 				0A1B2C3D4E5F60718293A4B6 /* SakuraPackShare.swift */,
+				0A1B2C3D4E5F60718293A4B8 /* SakuraMinecraftImport.swift */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
@@ -166,6 +169,7 @@
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 				0A1B2C3D4E5F60718293A4B5 /* SakuraPackShare.swift in Sources */,
+				0A1B2C3D4E5F60718293A4B7 /* SakuraMinecraftImport.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

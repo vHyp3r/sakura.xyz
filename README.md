@@ -341,8 +341,13 @@ running game, has no injection, and has no console proxy.
 `.github/workflows/ios.yml` builds an ad-hoc signed `Sakura.ipa` on a macOS runner;
 install it with TrollStore or AppSync Unified. The app adds a native message handler
 (`ios/App/App/SakuraPackShare.swift`, name `sakuraImport`): a download in the app
-saves the file and opens the iOS share sheet, where Minecraft takes the `.mcpack` and
-imports it. An import only adds the pack, so activate it in the game afterwards.
+saves the file, then gives it to Minecraft. On a TrollStore install the IPA carries
+`ios/App/App/App.entitlements` (no filesystem sandbox), so
+`ios/App/App/SakuraMinecraftImport.swift` unpacks the `.mcpack` straight into
+Minecraft's `games/com.mojang/resource_packs` or `behavior_packs` folder. If the app
+cannot reach that folder, it opens the iOS share sheet as before, where Minecraft
+imports the pack. In both paths the pack only lands in the game; turn it on in
+Settings, then Global Resources.
 `public/js/native-pack.js` makes the handoff and does nothing in a browser. The app
 marks each page with `window.sakuraApp`; when the handler is absent in the app, the
 page says so under the download button.

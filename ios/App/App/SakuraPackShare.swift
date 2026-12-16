@@ -3,10 +3,10 @@ import UIKit
 import WebKit
 
 // A web page cannot save a file, and it cannot hand one to another app. A pack
-// download comes here instead: this handler fetches the file, then opens the iOS
-// share sheet. Minecraft is one of the targets there, and Minecraft imports a
-// .mcpack it is given. So the app never writes into the game's folder, and no
-// jailbreak trick is needed.
+// download comes here instead: this handler fetches the file, then gives it to
+// Minecraft. When the app has file access (see SakuraMinecraftImport), the pack
+// goes straight into Minecraft's folder. When it does not, the app opens the
+// iOS share sheet, where Minecraft takes the .mcpack and imports it.
 //
 // The page talks to this handler with window.webkit.messageHandlers.sakuraImport.
 // WebKit puts that object in every page of the web view, so nothing has to be
@@ -85,7 +85,26 @@ final class SakuraPackShare: NSObject, WKScriptMessageHandler {
             do {
                 let fileURL = try SakuraPackShare.store(location, as: name)
                 print("SakuraPackShare: saved \(fileURL.path)")
-                self.present(fileURL, requestId: requestId)
+                do {
+                    let pack = try SakuraMinecraftImport.install(fileURL)
+                    SakuraPackShare.remove(fileURL)
+                    print("SakuraPackShare: wrote \(pack) into Minecraft")
+                    self.finish(
+                        requestId,
+                        ok: true,
+                        message: "\(pack) is in Minecraft. Close Minecraft if it is open, then open it again. Go to Settings, then Global Resources, to turn the pack on."
+                    )
+                } catch let failure as SakuraMinecraftImport.Failure {
+                    // The share sheet still gets the pack to Minecraft when the
+                    // direct write cannot work.
+                    print("SakuraPackShare: direct import skipped: \(failure.note)")
+                    self.note(failure.note)
+                    self.present(fileURL, requestId: requestId)
+                } catch {
+                    print("SakuraPackShare: direct import failed: \(error.localizedDescription)")
+                    self.note("The app could not write the pack into Minecraft. The share sheet opened.")
+                    self.present(fileURL, requestId: requestId)
+                }
             } catch {
                 print("SakuraPackShare: save failed: \(error.localizedDescription)")
                 self.finish(requestId, ok: false, message: "The app could not save the pack file.")
@@ -129,7 +148,7 @@ final class SakuraPackShare: NSObject, WKScriptMessageHandler {
                 if completed {
                     let target = activity?.rawValue ?? "another app"
                     print("SakuraPackShare: shared with \(target)")
-                    self?.finish(requestId, ok: true, message: "Minecraft has the pack. Open Minecraft, then Settings, then Resource Packs, to turn it on.")
+                    self?.finish(requestId, ok: true, message: "Minecraft has the pack. Open Minecraft, then Settings, then Global Resources, to turn it on.")
                 } else {
                     self?.finish(requestId, ok: false, message: "The share sheet closed before you picked Minecraft.")
                 }
@@ -140,6 +159,15 @@ final class SakuraPackShare: NSObject, WKScriptMessageHandler {
     }
 
     // MARK: - Answer to the page
+
+    // Shows a step in the status line while the request is still open, for
+    // example when the share sheet opens as a fallback.
+    private func note(_ message: String) {
+        let script = "window.sakuraImportNote && window.sakuraImportNote(\(SakuraPackShare.text(message)));"
+        DispatchQueue.main.async { [weak self] in
+            self?.webView?.evaluateJavaScript(script, completionHandler: nil)
+        }
+    }
 
     // The page shows this line under the download button, so a failure is never
     // silent.
