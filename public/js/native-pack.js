@@ -3,12 +3,20 @@
 // opens the iOS share sheet, where Minecraft takes the .mcpack and imports it.
 //
 // The app adds the message handler window.webkit.messageHandlers.sakuraImport to
-// every page it loads. A browser has no such handler, so this file does nothing
-// there and the download link works as before.
+// every page it loads, and marks the page with window.sakuraApp.
+// A browser has no mark and no handler, so this file does nothing there and the
+// download link works as before.
 (function () {
-  function app() {
+  function handler() {
     var webkit = window.webkit;
     return webkit && webkit.messageHandlers ? webkit.messageHandlers.sakuraImport : null;
+  }
+
+  // The app marks every page it loads. A browser page has no mark.
+  function inApp() {
+    if (window.sakuraApp === true) { return true; }
+    var root = document.documentElement;
+    return !!(root && root.getAttribute('data-sakura-app') === '1');
   }
 
   var status = document.querySelector('#packActionStatus');
@@ -17,6 +25,14 @@
   function say(text) {
     if (status) { status.textContent = text; }
   }
+
+  function noHandler() {
+    say('This version of the app cannot open the share sheet. Install the newest version of the app, then try again.');
+  }
+
+  // When the app has no handler, the download button can do nothing. Say so at
+  // once, so a broken app build shows the reason.
+  if (inApp() && !handler()) { noHandler(); }
 
   // The app calls this when the download ends or the share sheet closes.
   window.sakuraImportResult = function (requestId, ok, message) {
@@ -37,9 +53,15 @@
     var link = event.target && event.target.closest ? event.target.closest('a.detail-download') : null;
     if (!link) { return; }
 
-    // No handler means a browser, which downloads the file on its own.
-    var handler = app();
-    if (!handler) { return; }
+    // No handler in a browser means the browser downloads the file on its own.
+    // No handler in the app is an error, so show it.
+    var send = handler();
+    if (!send) {
+      if (!inApp()) { return; }
+      event.preventDefault();
+      noHandler();
+      return;
+    }
 
     event.preventDefault();
 
@@ -55,7 +77,7 @@
     say('Downloading the pack. The share sheet opens when the file is ready.');
 
     try {
-      handler.postMessage({
+      send.postMessage({
         url: new URL(link.getAttribute('href'), window.location.href).href,
         requestId: requestId
       });

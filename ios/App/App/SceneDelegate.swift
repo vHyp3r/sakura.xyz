@@ -182,6 +182,18 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let handler = SakuraPackShare(host: controller, webView: webView)
         webView.configuration.userContentController.add(handler, name: SakuraPackShare.messageName)
         packShare = handler
+
+        // The page cannot tell a browser from the app by itself, so the app
+        // marks every page it loads. native-pack.js reads the mark, so a page in
+        // the app can say when the handler is absent.
+        let mark = """
+        (function () {
+          window.sakuraApp = true;
+          try { document.documentElement.setAttribute('data-sakura-app', '1'); } catch (e) {}
+        })();
+        """
+        let markScript = WKUserScript(source: mark, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        webView.configuration.userContentController.addUserScript(markScript)
     }
 
     private func updateBackButton() {

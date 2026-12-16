@@ -343,7 +343,9 @@ install it with TrollStore or AppSync Unified. The app adds a native message han
 (`ios/App/App/SakuraPackShare.swift`, name `sakuraImport`): a download in the app
 saves the file and opens the iOS share sheet, where Minecraft takes the `.mcpack` and
 imports it. An import only adds the pack, so activate it in the game afterwards.
-`public/js/native-pack.js` makes the handoff and does nothing in a browser.
+`public/js/native-pack.js` makes the handoff and does nothing in a browser. The app
+marks each page with `window.sakuraApp`; when the handler is absent in the app, the
+page says so under the download button.
 
 ## License
 
