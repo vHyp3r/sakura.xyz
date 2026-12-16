@@ -112,6 +112,22 @@ const commands = [
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
+client.on('error', (error) => console.error('Discord client error:', error));
+client.on('warn', (message) => console.warn('Discord client warning:', message));
+client.on('shardError', (error, shardId) => console.error(`Shard ${shardId} error:`, error));
+client.on('shardDisconnect', (event, shardId) => {
+  console.warn(`Shard ${shardId} disconnected: ${event.code} ${event.reason || ''}`);
+});
+client.on('shardReconnecting', (shardId) => console.warn(`Shard ${shardId} reconnecting.`));
+client.on('shardResume', (shardId, replayed) => {
+  console.log(`Shard ${shardId} resumed (${replayed} events replayed).`);
+});
+setInterval(() => {
+  console.log(
+    `Bot status ${new Date().toISOString()} ws=${client.ws.status} ping=${client.ws.ping}ms`
+  );
+}, 60_000);
+
 async function handleUpload(interaction) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
@@ -358,6 +374,10 @@ async function handleHelp(interaction) {
 
 client.on('interactionCreate', async (interaction) => {
   if (!interaction.isChatInputCommand()) return;
+  console.log(
+    `Command /${interaction.commandName} from Discord user ${interaction.user.id} ` +
+    `in guild ${interaction.guildId || 'none'}`
+  );
 
   try {
     switch (interaction.commandName) {
