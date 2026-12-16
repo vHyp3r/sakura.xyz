@@ -333,11 +333,16 @@ owner can see and unlink each of them from `/profile`.
 
 For a free always-on bot, the site and bot run in the same Render web service.
 `render.yaml` starts `node server.js`, which also starts the bot when
-`DISCORD_TOKEN` and `DISCORD_CLIENT_ID` are set. Because Render sleeps a free
-web service after 15 minutes without traffic, add a free uptime monitor that
-pings `https://sakura-xyz.onrender.com/healthz` every 5 minutes. After the site
-is live, stop any bot process running on this cloud server so both do not answer
-the same command.
+`DISCORD_TOKEN` and `DISCORD_CLIENT_ID` are set. Render sleeps a free web
+service after 15 minutes without traffic. To keep it awake, the app sends a
+request to its own public `/healthz` URL every 10 minutes when `PUBLIC_BASE_URL`
+is set (the value in `render.yaml`). That request counts as inbound traffic.
+The `.github/workflows/keep-awake.yml` workflow pings the same URL as a backup
+wake if the service is asleep, but GitHub runs scheduled jobs late or skips
+them, so it is not the main keep-awake. A free uptime monitor (for example
+UptimeRobot) that pings `https://sakura-xyz.onrender.com/healthz` every 5
+minutes is also a good backup. After the site is live, stop any bot process
+running on this cloud server so both do not answer the same command.
 
 `GET /healthz` returns JSON with `ok: true` and a `discord` object. The object
 shows if the bot is configured (`DISCORD_TOKEN` and `DISCORD_CLIENT_ID` are set),

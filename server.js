@@ -342,6 +342,25 @@ app.use((err, req, res, next) => {
   });
 });
 
+// Render free web services spin down after 15 minutes without inbound traffic.
+// A request to our own public /healthz URL leaves the process and comes back
+// through Render's proxy, so Render counts it as inbound traffic. This keeps
+// the site and the Discord bot awake without an external monitor. If the
+// service is already asleep, this cannot run; an external ping wakes it.
+const KEEP_ALIVE_MS = 10 * 60 * 1000;
+const keepAliveBase = String(process.env.PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '');
+if (/^https?:\/\//i.test(keepAliveBase)) {
+  const keepAlive = () => {
+    fetch(`${keepAliveBase}/healthz`, { headers: { 'User-Agent': 'sakura-keep-alive' } })
+      .then((response) => {
+        if (!response.ok) console.warn(`Keep-alive ping got status ${response.status}.`);
+      })
+      .catch((error) => console.warn(`Keep-alive ping failed: ${error.message}`));
+  };
+  keepAlive();
+  setInterval(keepAlive, KEEP_ALIVE_MS).unref();
+}
+
 const server = app.listen(PORT, () => {
   console.log(`Server is running on http://localhost:${PORT}`);
 });
