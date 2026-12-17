@@ -1,3 +1,13 @@
+// Image fallback for cards. Inline onerror handlers are blocked by the page CSP,
+// so the listener does the swap from the data-fallback attribute instead.
+document.addEventListener('error', (event) => {
+  const img = event.target;
+  if (img && img.tagName === 'IMG' && img.dataset && img.dataset.fallback && !img.dataset.fallbackApplied) {
+    img.dataset.fallbackApplied = '1';
+    img.src = img.dataset.fallback;
+  }
+}, true);
+
 document.addEventListener('DOMContentLoaded', () => {
   initMobileNav();
   initScrollReveal();

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en" class="dark"<% if (typeof themeId !== 'undefined' && themeId) { %> data-theme="<%= themeId %>"<% } %>>
 <head>
   <%- include('../partials/head') %>
   <meta name="robots" content="noindex, nofollow">

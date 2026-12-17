@@ -2,6 +2,9 @@
 <% const website = /^https?:\/\/\S+$/i.test(profile.website) ? profile.website : ''; %>
 <% const accent = appearance.theme ? appearance.theme.accent : '#ec4899'; %>
 <% const soft = appearance.theme ? appearance.theme.soft : 'rgba(236,72,153,0.12)'; %>
+<% const hexRgb = function (value) { const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(String(value || '')); return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)].join(', ') : ''; }; %>
+<% const accentRgb = hexRgb(accent) || '236, 72, 153'; %>
+<% const softRgb = hexRgb(soft) || '255, 228, 240'; %>
 <% const cover = appearance.background ? appearance.background.color : '#14141c'; %>
 <% const slots = [
   { label: 'Avatar cosmetic', icon: '🙂', cosmetic: appearance.avatar },
@@ -9,11 +12,11 @@
   { label: 'Profile theme', icon: '◐', cosmetic: appearance.theme }
 ].filter(function (slot) { return slot.cosmetic; }); %>
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" class="dark"<% if (typeof themeId !== 'undefined' && themeId) { %> data-theme="<%= themeId %>"<% } %>>
 <head>
-  <%- include('../partials/head') %>
+  <%- include('../partials/head', { themeStyles: themeStyles || '' }) %>
 </head>
-<body class="pb-20">
+<body class="pb-20<%= appearance.theme ? ' has-theme-background' : '' %>"<% if (themePalette && typeof themePalette === 'object') { %> style="<%= Object.entries(themePalette).filter(function (entry) { return typeof entry[1] === 'string' || typeof entry[1] === 'number'; }).map(function (entry) { return entry[0] + ': ' + entry[1]; }).join('; ') %>;"<% } %>>
   <%- include('../partials/nav', { active: '' }) %>
 
   <main class="mx-auto mt-8 max-w-4xl px-4 sm:px-6 lg:px-8">
@@ -38,11 +41,11 @@
           </div>
 
           <div class="min-w-0 pb-1 sm:mt-10">
-            <p class="text-xs uppercase tracking-wider text-gray-500">Creator profile</p>
+            <p class="text-xs uppercase tracking-wider muted">Creator profile</p>
             <h1 class="page-title mt-1"><%= profile.displayName %></h1>
-            <p class="mt-1 text-sm text-gray-500">@<%= profile.username %></p>
+            <p class="mt-1 text-sm muted">@<%= profile.username %></p>
             <% if (isOwner && !profile.discoverable) { %>
-              <p class="mt-2 text-xs text-gray-500">Your profile is hidden from search. Anyone with the link can still open it.</p>
+              <p class="mt-2 text-xs muted">Your profile is hidden from search. Anyone with the link can still open it.</p>
             <% } %>
           </div>
 
@@ -64,17 +67,17 @@
 
         <dl class="mt-6 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
           <% if (profile.pronouns) { %>
-            <div><dt class="text-gray-500">Pronouns</dt><dd class="mt-0.5 text-gray-300"><%= profile.pronouns %></dd></div>
+            <div><dt class="muted">Pronouns</dt><dd class="mt-0.5 text-gray-300"><%= profile.pronouns %></dd></div>
           <% } %>
           <% if (profile.location) { %>
-            <div><dt class="text-gray-500">Location</dt><dd class="mt-0.5 text-gray-300"><%= profile.location %></dd></div>
+            <div><dt class="muted">Location</dt><dd class="mt-0.5 text-gray-300"><%= profile.location %></dd></div>
           <% } %>
           <% if (profile.createdAt) { %>
-            <div><dt class="text-gray-500">Joined</dt><dd class="mt-0.5 text-gray-300"><%= new Date(profile.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long' }) %></dd></div>
+            <div><dt class="muted">Joined</dt><dd class="mt-0.5 text-gray-300"><%= new Date(profile.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long' }) %></dd></div>
           <% } %>
           <% if (website) { %>
             <div>
-              <dt class="text-gray-500">Website</dt>
+              <dt class="muted">Website</dt>
               <dd class="mt-0.5"><a class="text-pink-300 hover:text-pink-200" href="<%= website %>" target="_blank" rel="nofollow noopener noreferrer"><%= website.replace(/^https?:\/\//i, '') %></a></dd>
             </div>
           <% } %>
@@ -87,7 +90,7 @@
               <% slots.forEach(function (slot) { %>
                 <% const tint = slot.cosmetic.color || slot.cosmetic.accent || '#ffffff'; %>
                 <div class="rounded-xl border p-4" style="background-color: <%= tint %>1a; border-color: rgba(255,255,255,0.1);">
-                  <p class="text-xs uppercase tracking-wider text-gray-500"><%= slot.label %></p>
+                  <p class="text-xs uppercase tracking-wider muted"><%= slot.label %></p>
                   <p class="mt-1 flex items-center gap-2 text-sm text-gray-200">
                     <span aria-hidden="true"><%= slot.cosmetic.icon || slot.icon %></span>
                     <span><%= slot.cosmetic.label %></span>

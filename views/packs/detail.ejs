@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" class="dark"<% if (typeof themeId !== 'undefined' && themeId) { %> data-theme="<%= themeId %>"<% } %>>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -61,14 +61,14 @@
         <div class="overflow-hidden rounded-2xl border border-white/10 bg-white/5">
           <img id="galleryMain" src="<%= thumbnailUrl(pack) %>"
             alt="<%= pack.name %> screenshot" class="aspect-video w-full object-cover" width="800" height="450"
-            onerror="this.onerror=null;this.src='/images/default-thumbnail.svg';">
+            data-fallback="/images/default-thumbnail.svg">
         </div>
         <div class="mt-3 flex gap-2" role="group" aria-label="Pack images">
           <button type="button" data-gallery-src="<%= thumbnailUrl(pack) %>" aria-current="true"
             class="h-14 w-20 shrink-0 overflow-hidden rounded-xl border-2 border-pink-400/70 transition-colors hover:border-pink-300">
             <img src="<%= thumbnailUrl(pack) %>" alt="<%= pack.name %> image 1 of 1"
               class="h-full w-full object-cover" width="80" height="56"
-              onerror="this.onerror=null;this.src='/images/default-thumbnail.svg';">
+              data-fallback="/images/default-thumbnail.svg">
           </button>
         </div>
         <p class="mt-3 text-xs text-gray-500">

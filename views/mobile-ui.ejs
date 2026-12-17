@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" class="dark"<% if (typeof themeId !== 'undefined' && themeId) { %> data-theme="<%= themeId %>"<% } %>>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b0b10">
+  <meta name="theme-color" content="<%= (() => { const t = (typeof locals === 'object' && locals !== null && typeof locals.appearance === 'object' && locals.appearance !== null && typeof locals.appearance.theme === 'object' && locals.appearance.theme !== null && typeof locals.appearance.theme.accent === 'string' && /^#[0-9a-f]{6}$/i.test(locals.appearance.theme.accent)) ? locals.appearance.theme.accent : undefined; if (typeof t === 'string') return t; if (typeof themeColor === 'string' && /^#[0-9a-f]{3,6}$/i.test(themeColor)) return themeColor; if (typeof themeColor === 'string' && /^rgba\(/i.test(themeColor)) return themeColor; const r = (typeof appearance === 'object' && appearance !== null && typeof appearance.theme === 'object' && appearance.theme !== null && typeof appearance.theme.accent === 'string' && /^#[0-9a-f]{6}$/i.test(appearance.theme.accent)) ? appearance.theme.accent : undefined; if (typeof r === 'string') return r; return '#0b0b10'; })() %>">
   <link rel="manifest" href="/mobile-app.webmanifest">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,7 +17,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/tailwind.css">
+  <link rel="stylesheet" href="/admin-assets/theme-site.css?v=20261217c">
   <link rel="stylesheet" href="/mobile-ui.css?v=20261211a">
+  <style>
+    <%- themeStyles %>
+  </style>
   <!-- The iOS app loads this page with ?app=1. There is no browser chrome in
        the app, so the page fills the screen and drops the site bar. A tab change
        rewrites the URL, so the flag is also kept for the session: Back from a

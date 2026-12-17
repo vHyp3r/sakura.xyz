@@ -12,6 +12,8 @@
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="/admin-assets/profile-theme-bg.css?v=20261217b">
+	<link rel="stylesheet" href="/admin-assets/theme-site.css?v=20261217d">
 	<style>
 		:root {
 			--bg:#0b0b10;
@@ -131,7 +133,23 @@
 		.cosmetic-field select { margin-top:9px; }
 		.cosmetic-empty { grid-column:1/-1; color:var(--muted); font-size:13px; }
 		.locker-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:12px; padding:0 24px 8px; }
-		.locker-item { display:flex; align-items:center; gap:11px; padding:12px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.03); }
+		.locker-item { display:flex; align-items:center; gap:11px; width:100%; padding:12px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.03); color:inherit; text-align:left; font:inherit; cursor:pointer; transition:border-color .2s, background-color .2s; }
+		.locker-item:hover:not(:disabled), .locker-item:focus-visible { border-color:rgba(244,114,182,.45); }
+		.locker-item.is-equipped { border-color:var(--accent); background:var(--accent-soft); }
+		.locker-item:disabled { cursor:default; opacity:.75; }
+		.locker-item:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+		.theme-switcher { display:flex; align-items:center; gap:8px; padding:12px 16px; border-top:1px solid var(--line); overflow-x:auto; scrollbar-width:none; }
+		.theme-switcher::-webkit-scrollbar { display:none; }
+		.theme-switcher-label { margin-right:2px; color:var(--muted); font-size:10px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; white-space:nowrap; }
+		.theme-swatch { display:inline-flex; align-items:center; gap:7px; padding:5px 11px 5px 6px; border:1px solid var(--line); border-radius:999px; background:rgba(255,255,255,.04); color:#e5e7eb; font-size:12px; font-weight:650; white-space:nowrap; cursor:pointer; transition:border-color .2s, background-color .2s, color .2s; }
+		.theme-swatch:hover { border-color:rgba(255,255,255,.28); color:#fff; }
+		.theme-swatch.active { border-color:var(--accent); background:var(--accent-soft); color:#fff; }
+		.theme-swatch:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+		.theme-swatch:disabled { opacity:.55; cursor:wait; }
+		.theme-swatch-dot { width:20px; height:20px; flex:none; border-radius:50%; border:1px solid rgba(255,255,255,.28); background:linear-gradient(135deg,#ec4899,#0b0b10); }
+		.theme-switcher-note { color:var(--muted); font-size:12px; white-space:nowrap; }
+		.theme-switcher-note a { color:var(--accent-text); font-weight:650; }
+		.theme-switcher-status { color:var(--accent-text); font-size:12px; white-space:nowrap; }
 		.locker-item strong { display:block; font-size:13px; color:#f3f4f6; }
 		.locker-item small { display:block; margin-top:2px; color:var(--muted); font-size:11px; }
 		.locker-icon { display:flex; flex:0 0 auto; width:38px; height:38px; align-items:center; justify-content:center; border:2px solid var(--line); border-radius:10px; font-size:18px; }
@@ -223,6 +241,7 @@
 				<div class="profile-hero-copy"><p class="profile-hero-kicker">Your creator profile</p><h1 id="profileHeroName">Sakura creator</h1><p class="profile-hero-handle" id="profileHeroHandle">@loading</p></div>
 				<div class="profile-hero-actions"><a class="button" id="publicProfileLink" href="/profile" hidden>Public profile</a><a class="button" href="/profile">Settings</a><button class="button" id="heroLogoutButton" type="button">Sign out</button></div>
 			</div>
+			<div class="theme-switcher" id="themeSwitcher" aria-label="Profile theme picker"></div>
 			<div class="profile-stat-row" aria-label="Profile statistics"><div class="profile-stat"><strong>0</strong><span>Followers</span></div><div class="profile-stat"><strong>0</strong><span>Downloads</span></div><div class="profile-stat"><strong>0</strong><span>Views</span></div><div class="profile-stat"><strong>0</strong><span>Packs</span></div><div class="profile-stat"><strong>0</strong><span>Likes</span></div></div>
 		</section>
 		<nav class="profile-tabs" aria-label="Profile sections"><a class="active" href="/profile">Overview</a><a href="#appearance">Packs</a><a href="#notifications">Analytics</a><a href="#account">Comments</a><a href="#appearance">Earn</a><a href="#find-people">Audience</a><a href="#find-people">Liked</a><a href="#appearance">Collections</a></nav>
@@ -265,6 +284,6 @@
 		</div>
 	</main>
 	<script src="/js/csrf-fetch.js"></script>
-	<script src="/profile-assets/profile.js?v=20261211" defer></script>
+	<script src="/profile-assets/profile.js?v=20261217c" defer></script>
 </body>
 </html>

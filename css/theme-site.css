@@ -1,0 +1,617 @@
+/* ==============================
+   Site-wide theme palette
+   ==============================
+
+   This file reads theme CSS variables from the <html> element and applies them
+   to the page background, top bar, cards, inputs, buttons and text throughout
+   the site. The root layout writes those variables inline from the server, so
+   the same palette is used on every page, not only the profile page.
+
+   Keep this file in sync with src/services/shopCatalog.js. The server derives
+   the same palette from the equipped cosmetic or shop item.
+*/
+
+:root,
+html {
+  --accent: #ec4899;
+  --accent-rgb: 236,72,153;
+  --soft-rgb: 255,228,240;
+  --bg-base: #0b0b10;
+  --bg-base-top: #0b0b10;
+  --btn-fill: rgba(236,72,153,0.12);
+  --btn-border: rgba(236,72,153,0.45);
+  --btn-text: #f9a8d4;
+  --btn-fill-hover: rgba(236,72,153,0.20);
+  --btn-border-hover: rgba(236,72,153,0.7);
+  --card: rgba(15,14,22,0.88);
+  --input: rgba(255,255,255,0.04);
+  --input-border: rgba(255,255,255,0.10);
+  --input-focus-border: rgba(236,72,153,0.6);
+  --input-focus-ring: rgba(236,72,153,0.15);
+  --muted: #9ca3af;
+  --line: rgba(255,255,255,0.08);
+  --ink: #f9fafb;
+}
+
+/* ----- Page background ----- */
+
+html[data-theme],
+html[data-theme] body,
+body[data-theme] {
+  background-color: var(--bg-base);
+  background-image:
+    radial-gradient(ellipse 90% 55% at 50% -10%, rgba(var(--accent-rgb), var(--bg-radial-stop, 0.38)), transparent 70%),
+    linear-gradient(135deg, rgba(var(--accent-rgb), var(--bg-linear-accent-stop, 0.52)) 0%, rgba(var(--soft-rgb), var(--bg-linear-soft-stop, 0.20)) 42%, var(--bg-base-top) 82%);
+  background-attachment: fixed;
+}
+
+html[data-theme="mint-burst"],
+body[data-theme="mint-burst"] { --accent: #00ff2a; --accent-rgb: 0,255,42; --soft-rgb: 191,255,202; --bg-base: #0b0b10; --btn-text: #b6ffda; }
+html[data-theme="ocean-blue"],
+body[data-theme="ocean-blue"] { --accent: #3059fd; --accent-rgb: 48,89,253; --soft-rgb: 203,214,254; --bg-base: #0b0b10; --btn-text: #c7d2fe; }
+html[data-theme="violet-haze"],
+body[data-theme="violet-haze"] { --accent: #d765e6; --accent-rgb: 215,101,230; --soft-rgb: 245,216,249; --bg-base: #0b0b10; --btn-text: #f3d6f7; }
+html[data-theme="coral-red"],
+body[data-theme="coral-red"] { --accent: #e66565; --accent-rgb: 230,101,101; --soft-rgb: 249,216,216; --bg-base: #0b0b10; --btn-text: #f9c8c8; }
+html[data-theme="amber-sun"],
+body[data-theme="amber-sun"] { --accent: #fdb230; --accent-rgb: 253,178,48; --soft-rgb: 254,236,203; --bg-base: #0b0b10; --btn-text: #fde6b0; }
+html[data-theme="blush-pink"],
+body[data-theme="blush-pink"] { --accent: #ffd1ec; --accent-rgb: 255,209,236; --soft-rgb: 255,244,250; --bg-base: #1a1214; --bg-base-top: #1a1214; --btn-fill: rgba(255,209,236,0.92); --btn-border: rgba(255,244,250,0.90); --btn-text: #3a1220; --btn-fill-hover: rgba(255,240,248,0.98); --btn-border-hover: rgba(255,255,255,0.95); --card: rgba(15,14,22,0.86); --input: rgba(255,255,255,0.04); --input-border: rgba(255,255,255,0.10); --input-focus-border: rgba(255,209,236,0.80); --input-focus-ring: rgba(255,209,236,0.22); --muted: #9ca3af; --line: rgba(255,255,255,0.08); --ink: #f9fafb; }
+html[data-theme="lemon-drop"],
+body[data-theme="lemon-drop"] { --accent: #ffe042; --accent-rgb: 255,224,66; --soft-rgb: 255,247,208; --bg-base: #1a160c; --bg-base-top: #1a160c; --btn-fill: rgba(255,224,66,0.92); --btn-border: rgba(255,240,150,0.90); --btn-text: #3a2e00; --btn-fill-hover: rgba(255,236,120,0.98); --btn-border-hover: rgba(255,250,200,0.95); --card: rgba(15,14,22,0.86); --input: rgba(255,255,255,0.04); --input-border: rgba(255,255,255,0.10); --input-focus-border: rgba(255,224,66,0.80); --input-focus-ring: rgba(255,224,66,0.22); --muted: #9ca3af; --line: rgba(255,255,255,0.08); --ink: #f9fafb; }
+html[data-theme="snow-white"],
+body[data-theme="snow-white"] { --accent: #ffffff; --accent-rgb: 255,255,255; --soft-rgb: 242,242,242; --bg-base: #101012; --bg-base-top: #101012; --btn-fill: rgba(255,255,255,0.92); --btn-border: rgba(255,255,255,0.90); --btn-text: #1a1a22; --btn-fill-hover: rgba(255,255,255,0.98); --btn-border-hover: rgba(255,255,255,0.95); --card: rgba(15,14,22,0.86); --input: rgba(255,255,255,0.04); --input-border: rgba(255,255,255,0.10); --input-focus-border: rgba(255,255,255,0.80); --input-focus-ring: rgba(255,255,255,0.20); --muted: #9ca3af; --line: rgba(255,255,255,0.08); --ink: #f9fafb; }
+
+/* Fallback for any custom theme: derive from accent/soft passed inline. */
+html[data-theme][style],
+body[data-theme][style] {
+  /* accent-rgb and soft-rgb are already set inline by the server. */
+}
+
+/* ----- Top bar and nav ----- */
+
+html[data-theme] .site-topbar,
+html[data-theme] .site-nav {
+  background: rgba(9,9,13,0.92);
+  backdrop-filter: blur(18px);
+}
+
+html[data-theme="blush-pink"] .site-topbar,
+html[data-theme="blush-pink"] .site-nav,
+html[data-theme="lemon-drop"] .site-topbar,
+html[data-theme="lemon-drop"] .site-nav,
+html[data-theme="snow-white"] .site-topbar,
+html[data-theme="snow-white"] .site-nav {
+  background: rgba(26,20,24,0.88);
+  backdrop-filter: blur(18px);
+}
+
+html[data-theme="lemon-drop"] .site-topbar,
+html[data-theme="lemon-drop"] .site-nav {
+  background: rgba(26,22,12,0.88);
+  backdrop-filter: blur(18px);
+}
+
+html[data-theme="snow-white"] .site-topbar,
+html[data-theme="snow-white"] .site-nav {
+  background: rgba(16,16,18,0.88);
+  backdrop-filter: blur(18px);
+}
+
+/* ----- Cards and panels ----- */
+
+html[data-theme] .glass-card,
+html[data-theme] .card {
+  background-color: var(--card);
+  border-color: var(--line);
+}
+
+html[data-theme="blush-pink"] .glass-card,
+html[data-theme="blush-pink"] .card,
+html[data-theme="lemon-drop"] .glass-card,
+html[data-theme="lemon-drop"] .card,
+html[data-theme="snow-white"] .glass-card,
+html[data-theme="snow-white"] .card {
+  backdrop-filter: blur(12px);
+}
+
+/* ----- Inputs ----- */
+
+html[data-theme] input,
+html[data-theme] textarea,
+html[data-theme] select {
+  background-color: var(--input);
+  border-color: var(--input-border);
+  color: var(--ink);
+}
+
+html[data-theme] input:focus,
+html[data-theme] textarea:focus,
+html[data-theme] select:focus {
+  border-color: var(--input-focus-border);
+  box-shadow: 0 0 0 3px var(--input-focus-ring);
+}
+
+html[data-theme="blush-pink"] input,
+html[data-theme="blush-pink"] textarea,
+html[data-theme="blush-pink"] select,
+html[data-theme="lemon-drop"] input,
+html[data-theme="lemon-drop"] textarea,
+html[data-theme="lemon-drop"] select,
+html[data-theme="snow-white"] input,
+html[data-theme="snow-white"] textarea,
+html[data-theme="snow-white"] select {
+  color-scheme: light;
+}
+
+/* Keep the browser-drawn option list readable. */
+html[data-theme] select {
+  color-scheme: light;
+}
+html[data-theme] select option,
+html[data-theme] select optgroup {
+  color: #111827;
+  background-color: #ffffff;
+}
+html[data-theme] select option:checked {
+  color: #fff;
+  background-color: var(--accent);
+}
+
+/* ----- Buttons ----- */
+
+html[data-theme] button,
+html[data-theme] a.button,
+html[data-theme] .button {
+  background-color: var(--btn-fill);
+  border: 1px solid var(--btn-border);
+  color: var(--btn-text);
+}
+
+html[data-theme] button:hover,
+html[data-theme] a.button:hover,
+html[data-theme] .button:hover {
+  background-color: var(--btn-fill-hover);
+  border-color: var(--btn-border-hover);
+  color: var(--btn-text);
+}
+
+html[data-theme] .primary {
+  background-image: linear-gradient(to right, var(--accent), #db2777);
+  color: #fff;
+}
+
+html[data-theme="blush-pink"] .primary,
+html[data-theme="lemon-drop"] .primary,
+html[data-theme="snow-white"] .primary {
+  color: #1a1a22;
+}
+
+html[data-theme="blush-pink"] .primary {
+  background-image: linear-gradient(to right, #ffd1ec, #f4a6c4);
+  color: #3a1220;
+}
+
+html[data-theme="lemon-drop"] .primary {
+  background-image: linear-gradient(to right, #ffe042, #f5c83a);
+  color: #3a2e00;
+}
+
+html[data-theme="snow-white"] .primary {
+  background-image: linear-gradient(to right, #ffffff, #d6d6da);
+  color: #1a1a22;
+}
+
+/* ----- Section nav, tabs, chips, swatches ----- */
+
+/* Only the active/equipped control uses the button fill; the rest stay dark. */
+html[data-theme] .theme-swatch,
+html[data-theme] .locker-item {
+  background-color: var(--input);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-theme] .section-nav a.active,
+html[data-theme] .profile-tabs a.active,
+html[data-theme] .chip.active,
+html[data-theme] .chip[aria-pressed="true"],
+html[data-theme] .theme-swatch.active,
+html[data-theme] .locker-item.is-equipped {
+  background-color: var(--btn-fill);
+  border-color: var(--btn-border);
+  color: var(--btn-text);
+}
+
+/* ----- Text and links ----- */
+
+html[data-theme] body {
+  color: var(--ink);
+}
+
+html[data-theme] a {
+  color: inherit;
+}
+
+html[data-theme] a:hover {
+  color: var(--btn-text);
+}
+
+html[data-theme] .muted,
+html[data-theme] .text-gray-400,
+html[data-theme] .text-gray-500 {
+  color: var(--muted);
+}
+
+html[data-theme] .text-pink-300,
+html[data-theme] .text-pink-400,
+html[data-theme] .gradient-text {
+  color: var(--btn-text);
+}
+
+/* ----- Misc helpers that exist across pages ----- */
+
+html[data-theme] .home-hero input,
+html[data-theme] .field-input,
+html[data-theme] .field-select,
+html[data-theme] .field-textarea {
+  background-color: var(--input);
+  border-color: var(--input-border);
+  color: var(--ink);
+}
+
+html[data-theme] .field-input:focus,
+html[data-theme] .field-select:focus,
+html[data-theme] .field-textarea:focus {
+  border-color: var(--input-focus-border);
+  box-shadow: 0 0 0 3px var(--input-focus-ring);
+}
+
+html[data-theme] .nav-link {
+  color: var(--muted);
+}
+
+html[data-theme] .nav-link:hover {
+  color: var(--ink);
+}
+
+html[data-theme] .nav-search-link,
+html[data-theme] .nav-utility-link,
+html[data-theme] .nav-signin-link {
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+html[data-theme] .nav-search-link:hover,
+html[data-theme] .nav-utility-link:hover,
+html[data-theme] .nav-signin-link:hover {
+  border-color: var(--btn-border);
+  color: var(--ink);
+}
+
+html[data-theme] .dashboard-badge {
+  border-color: var(--btn-border);
+  background: var(--btn-fill);
+  color: var(--btn-text);
+}
+
+html[data-theme] .dashboard-code {
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-theme] .inline-code {
+  border-color: var(--line);
+  color: var(--btn-text);
+}
+
+html[data-theme] .chip {
+  border-color: var(--line);
+  background-color: var(--input);
+  color: var(--ink);
+}
+
+html[data-theme] .chip:hover {
+  border-color: var(--btn-border);
+  color: var(--btn-text);
+}
+
+html[data-theme] .star {
+  border-color: var(--line);
+  background-color: var(--input);
+  color: var(--muted);
+}
+
+html[data-theme] .star:hover {
+  border-color: var(--btn-border);
+  color: var(--accent);
+}
+
+html[data-theme] .star.on {
+  border-color: var(--btn-border);
+  background-color: var(--btn-fill);
+  color: var(--accent);
+}
+
+html[data-theme] .pack-comment {
+  border-color: var(--line);
+  background-color: var(--input);
+}
+
+html[data-theme] .pagination-link {
+  border-color: var(--line);
+  background-color: var(--input);
+  color: var(--muted);
+}
+
+html[data-theme] .pagination-link:hover {
+  border-color: var(--btn-border);
+  color: var(--ink);
+}
+
+html[data-theme] .nav-tab {
+  color: var(--muted);
+}
+
+html[data-theme] .nav-tab:hover,
+html[data-theme] .nav-tab:focus-visible {
+  background-color: var(--btn-fill);
+  color: var(--btn-text);
+}
+
+html[data-theme] .badge-neutral {
+  background-color: var(--input);
+  color: var(--muted);
+}
+
+html[data-theme] .badge-pink {
+  background-color: var(--btn-fill);
+  color: var(--btn-text);
+}
+
+html[data-theme] .badge-emerald {
+  background-color: rgba(191,255,202,0.18);
+  color: #b6ffda;
+}
+
+html[data-theme] .empty-state {
+  background-color: var(--card);
+  border-color: var(--line);
+}
+
+html[data-theme] .alert-error {
+  border-color: rgba(248,113,113,0.3);
+  background-color: rgba(248,113,113,0.08);
+  color: #fca5a5;
+}
+
+html[data-theme] .section-label {
+  border-color: var(--btn-border);
+  background-color: var(--btn-fill);
+  color: var(--btn-text);
+}
+
+html[data-theme] .home-tool-card {
+  border-color: var(--line);
+  background-color: var(--input);
+  color: var(--ink);
+}
+
+html[data-theme] .home-tool-card:hover {
+  border-color: var(--btn-border);
+  background-color: var(--btn-fill);
+  color: var(--btn-text);
+}
+
+html[data-theme] .home-tool-icon {
+  border-color: var(--btn-border);
+  background-color: var(--btn-fill);
+  color: var(--btn-text);
+}
+
+html[data-theme] .home-chip {
+  border-color: var(--line);
+  background-color: var(--input);
+  color: var(--muted);
+}
+
+html[data-theme] .home-chip:hover {
+  border-color: var(--btn-border);
+  color: var(--btn-text);
+}
+
+html[data-theme] .home-outline-button {
+  border-color: var(--btn-border);
+  background-color: var(--input);
+  color: var(--ink);
+}
+
+html[data-theme] .home-outline-button:hover {
+  border-color: var(--btn-border);
+  background-color: var(--btn-fill);
+  color: var(--btn-text);
+}
+
+html[data-theme] .upload-drop {
+  border-color: var(--btn-border);
+  background-color: var(--btn-fill);
+  color: var(--ink);
+}
+
+html[data-theme] .upload-drop:active {
+  background-color: var(--btn-fill-hover);
+}
+
+html[data-theme] .upload-drop:focus-within {
+  border-color: var(--btn-border-hover);
+  box-shadow: 0 0 0 3px var(--input-focus-ring);
+}
+
+html[data-theme] .upload-drop-icon {
+  border-color: var(--btn-border);
+  background-color: var(--btn-fill);
+  color: var(--btn-text);
+}
+
+html[data-theme] .upload-drop-title {
+  color: var(--btn-text);
+}
+
+html[data-theme] .upload-drop-name {
+  color: var(--muted);
+}
+
+html[data-theme] .thumb-preview-image {
+  border-color: var(--line);
+  background-color: var(--input);
+}
+
+html[data-theme] .home-promo .home-hero input {
+  background-color: rgba(12,15,18,0.82);
+  color: #fff;
+  border-color: rgba(255,255,255,0.2);
+}
+
+html[data-theme] .home-promo .home-hero input::placeholder {
+  color: rgba(209,213,219,0.65);
+}
+
+html[data-theme] .nav-upload-link {
+  background-color: var(--accent);
+  color: #000;
+}
+
+html[data-theme] .nav-upload-link:hover {
+  background-color: var(--btn-fill-hover);
+}
+
+html[data-theme] .dashboard-status {
+  border-color: var(--line);
+  background: var(--card);
+}
+
+html[data-theme] .dashboard-card {
+  border-color: var(--line);
+  background: var(--card);
+}
+
+html[data-theme] .dashboard-steps li {
+  color: var(--muted);
+}
+
+html[data-theme] .dashboard-code {
+  border-color: var(--line);
+  background: var(--input);
+  color: var(--ink);
+}
+
+html[data-theme] .dashboard-code code {
+  color: var(--ink);
+}
+
+html[data-theme] .feature-icon {
+  background-image: linear-gradient(to bottom right, rgba(var(--accent-rgb), 0.2), rgba(var(--accent-rgb), 0.1));
+  box-shadow: 0 0 0 1px var(--btn-border);
+  color: var(--btn-text);
+}
+
+html[data-theme] .stat-value {
+  color: var(--ink);
+}
+
+html[data-theme] .stat-label {
+  color: var(--muted);
+}
+
+html[data-theme] .border-subtle {
+  border-color: var(--line);
+}
+
+html[data-theme] .bg-nav {
+  background-color: rgba(9,9,13,0.8);
+}
+
+html[data-theme] .bg-nav-solid {
+  background-color: rgba(9,9,13,0.95);
+}
+
+html[data-theme] .bg-surface {
+  background-color: var(--bg-base);
+}
+
+html[data-theme] .bg-glass-light {
+  background-color: var(--input);
+}
+
+html[data-theme] .bg-glass-subtle {
+  background-color: var(--input);
+}
+
+html[data-theme] .bg-sakura-glow {
+  background-color: var(--btn-fill);
+}
+
+html[data-theme] .bg-emerald-tint {
+  background-color: rgba(191,255,202,0.18);
+}
+
+html[data-theme] .bg-sakura-tint {
+  background-color: var(--btn-fill);
+}
+
+html[data-theme] .hover-bg-glass-light:hover {
+  background-color: var(--btn-fill-hover);
+}
+
+html[data-theme] .shadow-sakura {
+  box-shadow: 0 10px 25px rgba(var(--accent-rgb), 0.2);
+}
+
+html[data-theme] .hero-glow {
+  background-color: var(--btn-fill);
+}
+
+html[data-theme] .gradient-sakura-purple {
+  background-image: linear-gradient(to right, rgba(var(--accent-rgb), 0.2), rgba(168,85,247,0.1));
+}
+
+html[data-theme] .gradient-cta {
+  background-image: linear-gradient(to right, rgba(219,39,119,0.3), rgba(var(--accent-rgb), 0.2), rgba(147,51,234,0.2));
+}
+
+html[data-theme] .gradient-security-panel {
+  background-image: linear-gradient(to bottom right, rgba(var(--accent-rgb), 0.1), rgba(147,51,234,0.05));
+}
+
+html[data-theme] .progress-bar {
+  background-image: linear-gradient(to right, var(--btn-fill-hover), #34d399);
+}
+
+html[data-theme] .icon-ring {
+  box-shadow: 0 0 0 1px var(--line);
+  background-color: rgba(9,9,13,0.5);
+}
+
+html[data-theme] .brand-mark {
+  background-image: linear-gradient(135deg, var(--soft-rgb), var(--accent));
+}
+
+html[data-theme] .home-accent {
+  color: var(--accent);
+}
+
+html[data-theme] .home-kicker {
+  color: var(--accent);
+}
+
+html[data-theme] .brand-wordmark {
+  color: var(--ink);
+}
+
+html[data-theme] .brand-wordmark span {
+  color: var(--accent);
+}
+
+html[data-theme] .brand-wordmark .logo-mark {
+  background-image: linear-gradient(135deg, var(--soft-rgb), var(--accent));
+}

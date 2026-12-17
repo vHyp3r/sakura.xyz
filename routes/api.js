@@ -227,7 +227,7 @@ router.get('/account/me', async (req, res, next) => {
   try {
     const session = getAccountSession(req);
     const account = session ? await getAccountById(session.accountId) : null;
-    res.json({ authenticated: Boolean(account), account });
+    res.json({ authenticated: Boolean(account), account, appearanceThemeColor: account && account.profileTheme ? account.profileTheme : null });
   } catch (error) {
     next(error);
   }

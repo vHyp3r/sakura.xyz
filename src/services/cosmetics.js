@@ -1,4 +1,5 @@
 const { findShopCosmetic } = require('./shopCatalogService');
+const { getBuiltinItem, sitePaletteForCosmetic } = require('./shopCatalog');
 
 // The built-in appearance catalogue. Admin-created shop items are not listed
 // here: they are resolved from the shopItems collection by their cosmeticId, so
@@ -8,10 +9,14 @@ const COSMETICS = {
   'moon-glasses': { group: 'avatarCosmetic', label: 'Moon Glasses', icon: '🌙' },
   'cloud-room': { group: 'profileBackground', label: 'Cloud Room', color: '#c7e8f5' },
   'sakura-garden': { group: 'profileBackground', label: 'Sakura Garden', color: '#f4c2d7' },
-  lavender: { group: 'profileTheme', label: 'Lavender Dream', accent: '#7857e8', soft: '#f0edff' },
-  sunset: { group: 'profileTheme', label: 'Soft Sunset', accent: '#c96b4c', soft: '#fff0e9' },
-  starlight: { group: 'profileTheme', label: 'Starlight', accent: '#3389aa', soft: '#e9f8fc' },
-  'sakura-classic': { group: 'profileTheme', label: 'Sakura Classic', accent: '#ec4899', soft: '#ffe4f0' },
+  'mint-burst': { group: 'profileTheme', label: 'Mint Burst', accent: '#00ff2a', soft: '#bfffca' },
+  'ocean-blue': { group: 'profileTheme', label: 'Ocean Blue', accent: '#3059fd', soft: '#cbd6fe' },
+  'violet-haze': { group: 'profileTheme', label: 'Violet Haze', accent: '#d765e6', soft: '#f5d8f9' },
+  'coral-red': { group: 'profileTheme', label: 'Coral Red', accent: '#e66565', soft: '#f9d8d8' },
+  'amber-sun': { group: 'profileTheme', label: 'Amber Sun', accent: '#fdb230', soft: '#feeccb' },
+  'blush-pink': { group: 'profileTheme', label: 'Blush Pink', accent: '#ffd1ec', soft: '#fff4fa' },
+  'lemon-drop': { group: 'profileTheme', label: 'Lemon Drop', accent: '#ffe042', soft: '#fff7d0' },
+  'snow-white': { group: 'profileTheme', label: 'Snow White', accent: '#ffffff', soft: '#f2f2f2' },
 };
 
 // Which account field holds which kind of cosmetic.
@@ -59,6 +64,8 @@ function describeShopItem(document) {
     cosmetic.accent = color;
     // A translucent tint of the same colour, so a custom theme has both tones.
     cosmetic.soft = `${color}1a`;
+    // Every theme carries the full site palette (background, buttons, surfaces).
+    cosmetic.palette = sitePaletteForCosmetic(cosmetic);
   }
   return cosmetic;
 }
@@ -71,7 +78,16 @@ async function resolveCosmetic(id) {
   if (!value) return null;
 
   const builtin = getCosmetic(value);
-  if (builtin) return { ...builtin, custom: false };
+  if (builtin) {
+    const resolved = { ...builtin, custom: false };
+    if (resolved.group === 'profileTheme') {
+      const item = getBuiltinItem(value);
+      resolved.palette = sitePaletteForCosmetic(
+        item && item.theme ? { accent: resolved.accent, soft: resolved.soft, theme: item.theme } : resolved
+      );
+    }
+    return resolved;
+  }
 
   const document = await findShopCosmetic(value);
   return document ? describeShopItem(document) : null;

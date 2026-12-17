@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en" class="dark"<% if (typeof themeId !== 'undefined' && themeId) { %> data-theme="<%= themeId %>"<% } %>>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,7 +7,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/favicon.ico">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <meta name="theme-color" content="#0b0b10">
+  <meta name="theme-color" content="<%= (() => { const t = (typeof locals === 'object' && locals !== null && typeof locals.appearance === 'object' && locals.appearance !== null && typeof locals.appearance.theme === 'object' && locals.appearance.theme !== null && typeof locals.appearance.theme.accent === 'string' && /^#[0-9a-f]{6}$/i.test(locals.appearance.theme.accent)) ? locals.appearance.theme.accent : undefined; if (typeof t === 'string') return t; if (typeof themeColor === 'string' && /^#[0-9a-f]{3,6}$/i.test(themeColor)) return themeColor; if (typeof themeColor === 'string' && /^rgba\(/i.test(themeColor)) return themeColor; const r = (typeof appearance === 'object' && appearance !== null && typeof appearance.theme === 'object' && appearance.theme !== null && typeof appearance.theme.accent === 'string' && /^#[0-9a-f]{6}$/i.test(appearance.theme.accent)) ? appearance.theme.accent : undefined; if (typeof r === 'string') return r; return '#0b0b10'; })() %>">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="/css/tailwind.css?v=20261211a">
 </head>

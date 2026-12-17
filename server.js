@@ -11,7 +11,8 @@ const cookieParser = require('cookie-parser');
 const { initFirebase, getFirebaseStatus, isFirebaseConfigured } = require('./src/config/firebase');
 const { isMongoConfigured, getDataStoreStatus } = require('./src/services/dataStore');
 const { requireAdmin } = require('./src/services/adminAuth');
-const { requireAccount } = require('./src/services/accountAuth');
+const { requireAccount, getAccountSession } = require('./src/services/accountAuth');
+const { getAccountById } = require('./src/services/accountService');
 const { sendCsrfFailure } = require('./src/lib/csrfFailure');
 
 const app = express();
@@ -215,6 +216,69 @@ app.set('views', path.join(__dirname, 'views'));
 // Card and detail templates ask this helper for the pack image, so the
 // "stored in GridFS or fall back to the default" decision lives in one place.
 app.locals.thumbnailUrl = require('./src/services/packService').thumbnailUrl;
+
+// Theme palette for the shared site-wide theme CSS.
+const { cssVariablesForCosmetic } = require('./src/services/themeSite');
+const { resolveCosmetic } = require('./src/services/cosmetics');
+
+// Every palette variable the shared theme CSS reads. The same list is written
+// inline into :root, so one theme paints the page background, buttons and
+// surfaces on every page.
+const THEME_VARIABLE_KEYS = [
+  '--accent', '--accent-rgb', '--soft-rgb', '--bg-base', '--bg-base-top',
+  '--bg-radial-stop', '--bg-linear-accent-stop', '--bg-linear-soft-stop', '--bg-linear-base-stop',
+  '--btn-fill', '--btn-border', '--btn-text', '--btn-fill-hover', '--btn-border-hover',
+  '--card', '--input', '--input-border', '--input-focus-border', '--input-focus-ring',
+  '--muted', '--line', '--ink',
+];
+
+function themeCssFromPalette(vars) {
+  if (!vars || typeof vars !== 'object') return '';
+  const parts = THEME_VARIABLE_KEYS
+    .filter((key) => vars[key] !== undefined && vars[key] !== null && vars[key] !== '')
+    .map((key) => `${key}:${vars[key]}`);
+  return parts.length ? `:root{${parts.join(';')}}` : '';
+}
+
+/**
+ * Build the theme id and inline theme CSS for an account document.
+ * The id must be a simple slug, because it is written into an HTML attribute.
+ */
+async function themeForAccount(account) {
+  if (!account || typeof account !== 'object' || !account.profileTheme) {
+    return { styles: '', themeId: '' };
+  }
+  try {
+    const theme = await resolveCosmetic(account.profileTheme);
+    if (!theme || theme.group !== 'profileTheme') return { styles: '', themeId: '' };
+    const rawId = String(account.profileTheme || '');
+    const themeId = /^[a-z0-9_-]{1,50}$/i.test(rawId) ? rawId : '';
+    return { styles: themeCssFromPalette(cssVariablesForCosmetic(theme)), themeId };
+  } catch (error) {
+    console.error('theme styles build failed:', error.message);
+    return { styles: '', themeId: '' };
+  }
+}
+
+// The account session is a signed cookie, so read it here and load the theme of
+// the signed-in account. A theme read failure keeps the default page.
+app.use(async (req, res, next) => {
+  res.locals.themeStyles = '';
+  res.locals.themeId = '';
+  try {
+    const session = getAccountSession(req);
+    if (session && session.accountId) {
+      const account = await getAccountById(session.accountId);
+      const theme = await themeForAccount(account);
+      res.locals.themeStyles = theme.styles;
+      res.locals.themeId = theme.themeId;
+    }
+  } catch (error) {
+    // Keep the default theme if the account or theme cannot be read.
+  }
+  next();
+});
+
 
 const mongoConfigured = isMongoConfigured();
 const firebaseConfigured = isFirebaseConfigured();

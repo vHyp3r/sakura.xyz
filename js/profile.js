@@ -36,10 +36,14 @@
 			'moon-glasses': { group: 'avatarCosmetic', label: 'Moon Glasses', icon: '🌙' },
 			'cloud-room': { group: 'profileBackground', label: 'Cloud Room', color: '#c7e8f5' },
 			'sakura-garden': { group: 'profileBackground', label: 'Sakura Garden', color: '#f4c2d7' },
-			'lavender': { group: 'profileTheme', label: 'Lavender Dream', accent: '#7857e8', soft: '#f0edff' },
-			'sunset': { group: 'profileTheme', label: 'Soft Sunset', accent: '#c96b4c', soft: '#fff0e9' },
-			'starlight': { group: 'profileTheme', label: 'Starlight', accent: '#3389aa', soft: '#e9f8fc' },
-			'sakura-classic': { group: 'profileTheme', label: 'Sakura Classic', accent: '#ec4899', soft: '#ffe4f0' }
+			'mint-burst': { group: 'profileTheme', label: 'Mint Burst', accent: '#00ff2a', soft: '#bfffca' },
+			'ocean-blue': { group: 'profileTheme', label: 'Ocean Blue', accent: '#3059fd', soft: '#cbd6fe' },
+			'violet-haze': { group: 'profileTheme', label: 'Violet Haze', accent: '#d765e6', soft: '#f5d8f9' },
+			'coral-red': { group: 'profileTheme', label: 'Coral Red', accent: '#e66565', soft: '#f9d8d8' },
+			'amber-sun': { group: 'profileTheme', label: 'Amber Sun', accent: '#fdb230', soft: '#feeccb' },
+			'blush-pink': { group: 'profileTheme', label: 'Blush Pink', accent: '#ffd1ec', soft: '#fff4fa' },
+			'lemon-drop': { group: 'profileTheme', label: 'Lemon Drop', accent: '#ffe042', soft: '#fff7d0' },
+			'snow-white': { group: 'profileTheme', label: 'Snow White', accent: '#ffffff', soft: '#f2f2f2' }
 		};
 
 		async function loadCosmeticCatalog() {
@@ -112,22 +116,125 @@
 			try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) { /* Browser storage may be unavailable. */ }
 		};
 
+		const DEFAULT_ACCENT = { r: 236, g: 72, b: 153 };
+		const DEFAULT_SOFT = { r: 255, g: 228, b: 240 };
+
+		// Reads #rgb, #rrggbb, #rrggbbaa and rgba(...) colours into channels.
+		const colorToRgb = (value) => {
+			const text = String(value || '').trim();
+			const hex = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(text);
+			if (hex) {
+				let digits = hex[1];
+				if (digits.length === 3) digits = digits.split('').map(ch => ch + ch).join('');
+				return { r: parseInt(digits.slice(0, 2), 16), g: parseInt(digits.slice(2, 4), 16), b: parseInt(digits.slice(4, 6), 16) };
+			}
+			const rgba = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(text);
+			if (rgba) return { r: Math.min(255, Number(rgba[1])), g: Math.min(255, Number(rgba[2])), b: Math.min(255, Number(rgba[3])) };
+			return null;
+		};
+		const rgbText = ({ r, g, b }) => `${r}, ${g}, ${b}`;
+		const rgbaText = ({ r, g, b }, alpha) => `rgba(${r}, ${g}, ${b}, ${alpha})`;
+		const lighten = ({ r, g, b }, amount) => ({
+			r: Math.round(r + (255 - r) * amount),
+			g: Math.round(g + (255 - g) * amount),
+			b: Math.round(b + (255 - b) * amount),
+		});
+		const themeMeta = document.querySelector('meta[name="theme-color"]');
+
+		// The same palette variables the server writes on rendered pages. They let
+		// the shared theme CSS recolor the background, buttons and surfaces.
+		const SITE_THEME_VARS = [
+			'--accent', '--accent-rgb', '--soft-rgb', '--bg-base', '--bg-base-top',
+			'--bg-radial-stop', '--bg-linear-accent-stop', '--bg-linear-soft-stop', '--bg-linear-base-stop',
+			'--btn-fill', '--btn-border', '--btn-text', '--btn-fill-hover', '--btn-border-hover',
+			'--card', '--input', '--input-border', '--input-focus-border', '--input-focus-ring',
+			'--muted', '--line', '--ink'
+		];
+		const applySiteTheme = (theme, themeId) => {
+			const root = document.documentElement;
+			const set = (name, value) => {
+				if (value !== undefined && value !== null && value !== '') root.style.setProperty(name, String(value));
+				else root.style.removeProperty(name);
+			};
+			if (!theme) {
+				SITE_THEME_VARS.forEach(name => root.style.removeProperty(name));
+				root.removeAttribute('data-theme');
+				document.body.removeAttribute('data-theme');
+				return;
+			}
+			const palette = theme.palette && theme.palette.background && theme.palette.surfaces ? theme.palette : null;
+			const bg = palette ? palette.background : null;
+			const surfaces = palette ? palette.surfaces : null;
+			const accentRgb = colorToRgb(theme.accent) || DEFAULT_ACCENT;
+			const softRgb = colorToRgb(theme.soft) || DEFAULT_SOFT;
+			set('--accent', (palette && palette.accent) || theme.accent || '#ec4899');
+			set('--accent-rgb', (bg && bg.accentRgb) || rgbText(accentRgb));
+			set('--soft-rgb', (bg && bg.softRgb) || rgbText(softRgb));
+			set('--bg-base', (bg && bg.base) || '#0b0b10');
+			set('--bg-base-top', (bg && bg.base) || '#0b0b10');
+			set('--bg-radial-stop', bg ? bg.radialStop : '');
+			set('--bg-linear-accent-stop', bg ? bg.linearAccentStop : '');
+			set('--bg-linear-soft-stop', bg ? bg.linearSoftStop : '');
+			set('--bg-linear-base-stop', bg ? bg.linearBaseStop : '');
+			set('--btn-fill', surfaces ? surfaces.buttonFill : '');
+			set('--btn-border', surfaces ? surfaces.buttonBorder : '');
+			set('--btn-text', surfaces ? surfaces.buttonText : '');
+			set('--btn-fill-hover', surfaces ? surfaces.buttonFillHover : '');
+			set('--btn-border-hover', surfaces ? surfaces.buttonBorderHover : '');
+			set('--card', surfaces ? surfaces.card : '');
+			set('--input', surfaces ? surfaces.input : '');
+			set('--input-border', surfaces ? surfaces.inputBorder : '');
+			set('--input-focus-border', surfaces ? surfaces.inputFocusBorder : '');
+			set('--input-focus-ring', surfaces ? surfaces.inputFocusRing : '');
+			set('--muted', surfaces ? surfaces.mutedText : '');
+			set('--line', surfaces ? surfaces.subtleLine : '');
+			set('--ink', palette && palette.surfaceTone === 'light' ? '#1a1a22' : '#f9fafb');
+			if (themeId && /^[a-z0-9_-]{1,50}$/i.test(themeId)) {
+				root.setAttribute('data-theme', themeId);
+				document.body.setAttribute('data-theme', themeId);
+			} else {
+				root.removeAttribute('data-theme');
+				document.body.removeAttribute('data-theme');
+			}
+		};
+
 		const applyAppearance = () => {
 			const equipped = readJson(appearanceKey, {});
 			const background = cosmeticCatalog[equipped.profileBackground];
 			const theme = cosmeticCatalog[equipped.profileTheme];
-			document.body.style.setProperty('background-color', '#0b0b10', 'important');
-			document.body.style.setProperty('background-image', 'none', 'important');
-			document.documentElement.style.setProperty('--accent', theme?.accent || '#ec4899');
-			document.documentElement.style.setProperty('--accent-soft', theme?.soft || 'rgba(236,72,153,.12)');
+			const accentRgb = colorToRgb(theme?.accent) || DEFAULT_ACCENT;
+			const softRgb = colorToRgb(theme?.soft) || DEFAULT_SOFT;
+			const root = document.documentElement;
+			root.style.setProperty('--accent', theme?.accent || '#ec4899');
+			root.style.setProperty('--accent-soft', theme ? rgbaText(accentRgb, 0.18) : 'rgba(236,72,153,.12)');
+			root.style.setProperty('--accent-text', theme ? `rgb(${rgbText(lighten(accentRgb, 0.42))})` : '#f9a8d4');
+			if (themeMeta) themeMeta.setAttribute('content', theme ? theme.accent : '#0b0b10');
+
+			// The stylesheet paints the page background from these channels.
+			if (theme) {
+				root.style.setProperty('--accent-rgb', rgbText(accentRgb));
+				root.style.setProperty('--soft-rgb', rgbText(softRgb));
+				document.body.classList.add('has-theme-background');
+			} else {
+				root.style.removeProperty('--accent-rgb');
+				root.style.removeProperty('--soft-rgb');
+				document.body.classList.remove('has-theme-background');
+			}
+
+			// Apply the full site palette so buttons and surfaces recolor too.
+			applySiteTheme(theme || null, theme ? equipped.profileTheme : '');
+
 			if (profileHeroCover) {
 				const banner = readStorage(bannerPhotoKey, '');
-				const defaultBanner = 'linear-gradient(120deg,rgba(236,72,153,.7),rgba(86,25,78,.6) 45%,rgba(8,12,14,.95)), repeating-linear-gradient(135deg,rgba(255,255,255,.06) 0 1px,transparent 1px 28px)';
+				const defaultBanner = theme
+					? `linear-gradient(120deg, ${rgbaText(accentRgb, 0.8)}, ${rgbaText(accentRgb, 0.32)} 48%, rgba(8,12,14,.95)), repeating-linear-gradient(135deg, rgba(255,255,255,.06) 0 1px, transparent 1px 28px)`
+					: 'linear-gradient(120deg,rgba(236,72,153,.7),rgba(86,25,78,.6) 45%,rgba(8,12,14,.95)), repeating-linear-gradient(135deg,rgba(255,255,255,.06) 0 1px,transparent 1px 28px)';
 				profileHeroCover.style.backgroundColor = background?.color || '#14141c';
 				profileHeroCover.style.backgroundImage = banner
 					? `linear-gradient(120deg, rgba(8,12,14,.34), rgba(8,12,14,.55)), url("${banner}")`
 					: defaultBanner;
 			}
+
 			updateAvatar();
 		};
 
@@ -146,7 +253,107 @@
 		// item bought in another browser shows up here too.
 		let ownedItems = [];
 		let ownedCosmetics = [];
+		let equipBusy = false;
 		const slotLabels = { avatarCosmetic: 'Avatar cosmetic', profileBackground: 'Background', profileTheme: 'Theme' };
+
+		const setCosmeticStatus = (message) => {
+			const status = document.querySelector('#cosmeticStatus');
+			if (status) status.textContent = message;
+			const live = document.querySelector('#themeSwitcherStatus');
+			if (live) live.textContent = message;
+		};
+
+		const setEquipBusy = (busy) => {
+			equipBusy = busy;
+			document.querySelectorAll('.theme-swatch, .locker-item').forEach(button => { button.disabled = busy || button.dataset.equippable === 'no'; });
+			document.querySelectorAll('#avatarCosmetic, #profileBackground, #profileTheme').forEach(select => { select.disabled = busy; });
+		};
+
+		const updateLockerStatus = () => {
+			setCosmeticStatus(ownedItems.length ? 'Click an item to equip it on your profile.' : 'Visit the Shop to unlock cosmetics.');
+		};
+
+		// One equip path for the dropdowns, the quick theme buttons and the locker tiles.
+		const equipCosmetic = async (group, value) => {
+			const field = appearanceFields[group];
+			if (!field || equipBusy) return;
+			const selected = value || '';
+			setEquipBusy(true);
+			try {
+				// The server accepts only a cosmetic the account owns for that slot.
+				await saveAppearance(field, selected || null);
+			} catch (error) {
+				setEquipBusy(false);
+				renderCosmetics();
+				setCosmeticStatus(error.message || 'Could not save that cosmetic.');
+				return;
+			}
+			const next = readJson(appearanceKey, {});
+			if (selected) next[group] = selected;
+			else delete next[group];
+			saveJson(appearanceKey, next);
+			setEquipBusy(false);
+			applyAppearance();
+			renderCosmetics();
+			if (selected) setCosmeticStatus(`${cosmeticCatalog[selected]?.label || 'Cosmetic'} equipped.`);
+			else setCosmeticStatus(group === 'profileTheme' ? 'Default theme restored.' : group === 'profileBackground' ? 'Default background restored.' : 'Avatar cosmetic removed.');
+		};
+
+		const renderThemeSwitcher = () => {
+			const bar = document.querySelector('#themeSwitcher');
+			if (!bar) return;
+			const equipped = readJson(appearanceKey, {});
+			const current = equipped.profileTheme || '';
+			bar.replaceChildren();
+
+			const label = document.createElement('span');
+			label.className = 'theme-switcher-label';
+			label.textContent = 'Theme';
+			bar.appendChild(label);
+
+			const addButton = (id, name, accent, soft) => {
+				const button = document.createElement('button');
+				button.type = 'button';
+				button.className = 'theme-swatch' + (current === id ? ' active' : '');
+				button.setAttribute('aria-pressed', current === id ? 'true' : 'false');
+				const dot = document.createElement('span');
+				dot.className = 'theme-swatch-dot';
+				dot.setAttribute('aria-hidden', 'true');
+				if (accent) {
+					const from = colorToRgb(accent) || DEFAULT_ACCENT;
+					const to = colorToRgb(soft) || DEFAULT_SOFT;
+					dot.style.background = `linear-gradient(135deg, rgb(${rgbText(from)}), rgb(${rgbText(to)}))`;
+				}
+				const text = document.createElement('span');
+				text.textContent = name;
+				button.append(dot, text);
+				button.disabled = equipBusy;
+				button.addEventListener('click', () => {
+					if (current === id) return;
+					equipCosmetic('profileTheme', id);
+				});
+				bar.appendChild(button);
+			};
+
+			addButton('', 'Default', null, null);
+			const themes = ownedCosmetics.filter(item => item.group === 'profileTheme');
+			themes.forEach(theme => addButton(theme.id, theme.label, theme.accent || theme.color, theme.soft));
+			if (!themes.length) {
+				const note = document.createElement('span');
+				note.className = 'theme-switcher-note';
+				note.append('No themes yet. ');
+				const link = document.createElement('a');
+				link.href = '/shop';
+				link.textContent = 'Get one in the Shop';
+				note.appendChild(link);
+				bar.appendChild(note);
+			}
+			const status = document.createElement('span');
+			status.className = 'theme-switcher-status';
+			status.id = 'themeSwitcherStatus';
+			status.setAttribute('role', 'status');
+			bar.appendChild(status);
+		};
 
 		const renderLocker = () => {
 			const grid = document.querySelector('#lockerGrid');
@@ -162,19 +369,35 @@
 			const equipped = readJson(appearanceKey, {});
 			ownedItems.forEach(item => {
 				const cosmetic = item.cosmetic;
-				const tile = document.createElement('div');
+				const equippable = Boolean(cosmetic && cosmetic.group && cosmetic.id);
+				const tile = document.createElement('button');
+				tile.type = 'button';
 				tile.className = 'locker-item';
+				if (!equippable) {
+					tile.disabled = true;
+					tile.dataset.equippable = 'no';
+				}
+				const isEquipped = equippable && equipped[cosmetic.group] === cosmetic.id;
+				if (isEquipped) tile.classList.add('is-equipped');
+				if (equippable) {
+					tile.setAttribute('aria-pressed', isEquipped ? 'true' : 'false');
+					tile.title = isEquipped ? 'Equipped' : `Equip ${cosmetic.label}`;
+					tile.addEventListener('click', () => {
+						if (!equipBusy && !isEquipped) equipCosmetic(cosmetic.group, cosmetic.id);
+					});
+				}
 				const icon = document.createElement('span');
 				icon.className = 'locker-icon';
 				icon.textContent = cosmetic?.icon || '✦';
-				if (cosmetic?.color) icon.style.borderColor = cosmetic.color;
+				if (cosmetic?.accent) icon.style.borderColor = cosmetic.accent;
+				else if (cosmetic?.color) icon.style.borderColor = cosmetic.color;
 				const text = document.createElement('div');
 				const name = document.createElement('strong');
 				name.textContent = item.name || (cosmetic ? cosmetic.label : 'Shop item');
 				const note = document.createElement('small');
 				if (!cosmetic) note.textContent = 'Not equippable';
-				else if (equipped[cosmetic.group] === cosmetic.id) note.textContent = `Equipped · ${slotLabels[cosmetic.group] || 'Cosmetic'}`;
-				else note.textContent = slotLabels[cosmetic.group] || 'Cosmetic';
+				else if (isEquipped) note.textContent = `Equipped · ${slotLabels[cosmetic.group] || 'Cosmetic'}`;
+				else note.textContent = `Click to equip · ${slotLabels[cosmetic.group] || 'Cosmetic'}`;
 				text.append(name, note);
 				tile.append(icon, text);
 				grid.appendChild(tile);
@@ -190,28 +413,14 @@
 				select.replaceChildren(new Option(group === 'avatarCosmetic' ? 'Default initials' : `Default ${group === 'profileBackground' ? 'background' : 'theme'}`, ''));
 				ownedCosmetics.filter(item => item.group === group).forEach(item => select.add(new Option(item.label, item.id)));
 				select.value = equipped[group] || '';
+				select.disabled = equipBusy;
 				if (select.dataset.bound) return;
 				select.dataset.bound = '1';
-				select.addEventListener('change', async () => {
-					const next = readJson(appearanceKey, {});
-					if (select.value) next[group] = select.value;
-					else delete next[group];
-					saveJson(appearanceKey, next);
-					const status = document.querySelector('#cosmeticStatus');
-					try {
-						// The server accepts only a cosmetic the account owns for that slot.
-						await saveAppearance(appearanceFields[group], select.value || null);
-					} catch (error) {
-						if (status) status.textContent = error.message;
-						return;
-					}
-					applyAppearance();
-					renderLocker();
-					if (status) status.textContent = select.value ? `${cosmeticCatalog[select.value]?.label || 'Cosmetic'} equipped.` : 'Cosmetic removed.';
+				select.addEventListener('change', () => {
+					equipCosmetic(group, select.value);
 				});
 			});
-			const status = document.querySelector('#cosmeticStatus');
-			if (status) status.textContent = ownedItems.length ? 'Your owned items are shown below.' : 'Visit the Shop to unlock cosmetics.';
+			renderThemeSwitcher();
 			renderLocker();
 		};
 
@@ -467,7 +676,9 @@
 			if (accountIdentity) accountIdentity.textContent = `Signed in as ${account.email}`;
 			await loadCosmeticCatalog();
 			await loadServerPurchases();
+			applyAppearance();
 			renderCosmetics();
+			updateLockerStatus();
 			return true;
 		};
 
@@ -498,6 +709,7 @@
 						color: cosmetic.color,
 						accent: cosmetic.accent,
 						soft: cosmetic.soft,
+						palette: cosmetic.palette,
 					};
 					ownedCosmetics.push({ ...cosmetic });
 				});
@@ -522,6 +734,7 @@
 		applyAppearance();
 		setupProfileTabs();
 		renderCosmetics();
+		updateLockerStatus();
 		restoreSettings();
 		updateAdminAccess();
 
@@ -609,6 +822,14 @@
 				setStatus('Profile banner updated');
 			};
 			reader.readAsDataURL(file);
+		});
+
+		// Re-run the page-background cover whenever appearance already changed
+		// through other means (for example after a theme equip from another tab).
+		window.addEventListener('storage', (event) => {
+			if (event.key === appearanceKey || event.key === null) {
+				applyAppearance();
+			}
 		});
 
 		document.querySelector('.danger')?.addEventListener('click', () => {
