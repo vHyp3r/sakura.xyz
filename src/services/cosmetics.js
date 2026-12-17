@@ -15,7 +15,7 @@ const COSMETICS = {
   'coral-red': { group: 'profileTheme', label: 'Coral Red', accent: '#e66565', soft: '#f9d8d8' },
   'amber-sun': { group: 'profileTheme', label: 'Amber Sun', accent: '#fdb230', soft: '#feeccb' },
   'blush-pink': { group: 'profileTheme', label: 'Blush Pink', accent: '#ffd1ec', soft: '#fff4fa' },
-  'lemon-drop': { group: 'profileTheme', label: 'Lemon Drop', accent: '#ffe042', soft: '#fff7d0' },
+  'lemon-drop': { group: 'profileTheme', label: 'Electric Shine', accent: '#ffe042', soft: '#fff7d0' },
   'snow-white': { group: 'profileTheme', label: 'Snow White', accent: '#ffffff', soft: '#f2f2f2' },
 };
 

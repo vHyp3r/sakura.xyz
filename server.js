@@ -232,7 +232,7 @@ const { resolveCosmetic } = require('./src/services/cosmetics');
 // inline into :root, so one theme paints the page background, buttons and
 // surfaces on every page.
 const THEME_VARIABLE_KEYS = [
-  '--accent', '--accent-rgb', '--soft-rgb', '--bg-base', '--bg-base-top',
+  '--accent', '--accent-rgb', '--soft-rgb', '--bg-base', '--bg-base-top', '--bg-image',
   '--bg-radial-stop', '--bg-linear-accent-stop', '--bg-linear-soft-stop', '--bg-linear-base-stop',
   '--btn-fill', '--btn-border', '--btn-text', '--btn-fill-hover', '--btn-border-hover',
   '--card', '--input', '--input-border', '--input-focus-border', '--input-focus-ring',

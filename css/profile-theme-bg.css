@@ -1,16 +1,18 @@
 /*----- Equipped profile theme paints the page background -----*/
 
 /*
-  The page sets --accent-rgb and --soft-rgb from the equipped theme. The two
-  gradients give the dark page a soft tint of the theme, so the theme shows
-  behind the cards and the text stays easy to read.
+  The theme palette sets --bg-image to the theme artwork and --bg-base to the
+  theme base colour. A soft dark tint keeps the text easy to read over the art.
 */
 
 body.has-theme-background {
-  background-color: #0b0b10;
+  background-color: var(--bg-base, #0b0b10);
   background-image:
-    radial-gradient(ellipse 90% 55% at 50% -10%, rgba(var(--accent-rgb, 236, 72, 153), .38), transparent 70%),
-    linear-gradient(135deg, rgba(var(--accent-rgb, 236, 72, 153), .52) 0%, rgba(var(--soft-rgb, 255, 228, 240), .20) 42%, #0b0b10 82%);
+    linear-gradient(var(--bg-scrim, rgba(8, 8, 12, 0.32)), var(--bg-scrim, rgba(8, 8, 12, 0.32))),
+    var(--bg-image, none);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
   background-attachment: fixed;
 }
 

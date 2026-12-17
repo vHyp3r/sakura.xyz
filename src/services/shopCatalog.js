@@ -5,7 +5,7 @@
 //
 // Theme items also carry a full site palette now. When a user equips a theme, the
 // root layout sets the palette on <html data-theme="...">, and one shared CSS file
-// paints the page background, buttons, and surfaces with that palette.
+// paints the page background image, buttons, and surfaces with that palette.
 const BUILTIN_SHOP_ITEMS = [
   {
     id: 'rose-crown',
@@ -61,6 +61,7 @@ const BUILTIN_SHOP_ITEMS = [
       soft: '#bfffca',
       background: {
         base: '#0b0b10',
+        image: '/images/themes/mint-burst.webp',
         accentRgb: '0,255,42',
         softRgb: '191,255,202',
         radialStop: 0.38,
@@ -98,6 +99,7 @@ const BUILTIN_SHOP_ITEMS = [
       soft: '#cbd6fe',
       background: {
         base: '#0b0b10',
+        image: '/images/themes/ocean-blue.webp',
         accentRgb: '48,89,253',
         softRgb: '203,214,254',
         radialStop: 0.38,
@@ -135,6 +137,7 @@ const BUILTIN_SHOP_ITEMS = [
       soft: '#f5d8f9',
       background: {
         base: '#0b0b10',
+        image: '/images/themes/violet-haze.webp',
         accentRgb: '215,101,230',
         softRgb: '245,216,249',
         radialStop: 0.38,
@@ -172,6 +175,7 @@ const BUILTIN_SHOP_ITEMS = [
       soft: '#f9d8d8',
       background: {
         base: '#0b0b10',
+        image: '/images/themes/coral-red.webp',
         accentRgb: '230,101,101',
         softRgb: '249,216,216',
         radialStop: 0.38,
@@ -209,6 +213,7 @@ const BUILTIN_SHOP_ITEMS = [
       soft: '#feeccb',
       background: {
         base: '#0b0b10',
+        image: '/images/themes/amber-sun.webp',
         accentRgb: '253,178,48',
         softRgb: '254,236,203',
         radialStop: 0.38,
@@ -247,6 +252,7 @@ const BUILTIN_SHOP_ITEMS = [
       surfaceTone: 'dark',
       background: {
         base: '#1a1214',
+        image: '/images/themes/blush-pink.webp',
         accentRgb: '255,209,236',
         softRgb: '255,244,250',
         radialStop: 0.30,
@@ -272,7 +278,7 @@ const BUILTIN_SHOP_ITEMS = [
   },
   {
     id: 'lemon-drop',
-    name: 'Lemon Drop',
+    name: 'Electric Shine',
     type: 'Themes',
     period: 'permanent',
     price: 150,
@@ -285,6 +291,7 @@ const BUILTIN_SHOP_ITEMS = [
       surfaceTone: 'dark',
       background: {
         base: '#1a160c',
+        image: '/images/themes/lemon-drop.webp',
         accentRgb: '255,224,66',
         softRgb: '255,247,208',
         radialStop: 0.30,
@@ -323,6 +330,7 @@ const BUILTIN_SHOP_ITEMS = [
       surfaceTone: 'dark',
       background: {
         base: '#101012',
+        image: '/images/themes/snow-white.webp',
         accentRgb: '255,255,255',
         softRgb: '242,242,242',
         radialStop: 0.28,
@@ -409,6 +417,7 @@ function buildSitePalette(theme, accentHex) {
     surfaceTone: theme.surfaceTone || 'dark',
     background: {
       base: bg && typeof bg.base === 'string' ? bg.base : '#0b0b10',
+      image: bg && typeof bg.image === 'string' && /^\/images\/themes\/[a-z0-9-]+\.(webp|png|jpe?g)$/.test(bg.image) ? bg.image : '',
       accentRgb,
       softRgb,
       radialStop: typeof bg && bg.radialStop === 'number' ? bg.radialStop : 0.38,
@@ -540,6 +549,7 @@ function themePaletteForCss(palette) {
     '--accent-rgb': bg.accentRgb || '236,72,153',
     '--soft-rgb': bg.softRgb || '255,228,240',
     '--bg-base': bg.base || '#0b0b10',
+    '--bg-image': bg.image ? `url("${bg.image}")` : 'none',
     '--bg-radial-stop': bg.radialStop ?? 0.38,
     '--bg-linear-accent-stop': bg.linearAccentStop ?? 0.52,
     '--bg-linear-soft-stop': bg.linearSoftStop ?? 0.20,

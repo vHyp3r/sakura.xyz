@@ -39,14 +39,14 @@
 			'moon-glasses': { group: 'avatarCosmetic', label: 'Moon Glasses', icon: '🌙' },
 			'cloud-room': { group: 'profileBackground', label: 'Cloud Room', color: '#c7e8f5' },
 			'sakura-garden': { group: 'profileBackground', label: 'Sakura Garden', color: '#f4c2d7' },
-			'mint-burst': { group: 'profileTheme', label: 'Mint Burst', accent: '#00ff2a', soft: '#bfffca' },
-			'ocean-blue': { group: 'profileTheme', label: 'Ocean Blue', accent: '#3059fd', soft: '#cbd6fe' },
-			'violet-haze': { group: 'profileTheme', label: 'Violet Haze', accent: '#d765e6', soft: '#f5d8f9' },
-			'coral-red': { group: 'profileTheme', label: 'Coral Red', accent: '#e66565', soft: '#f9d8d8' },
-			'amber-sun': { group: 'profileTheme', label: 'Amber Sun', accent: '#fdb230', soft: '#feeccb' },
-			'blush-pink': { group: 'profileTheme', label: 'Blush Pink', accent: '#ffd1ec', soft: '#fff4fa' },
-			'lemon-drop': { group: 'profileTheme', label: 'Lemon Drop', accent: '#ffe042', soft: '#fff7d0' },
-			'snow-white': { group: 'profileTheme', label: 'Snow White', accent: '#ffffff', soft: '#f2f2f2' }
+			'mint-burst': { group: 'profileTheme', label: 'Mint Burst', accent: '#00ff2a', soft: '#bfffca', image: '/images/themes/mint-burst.webp' },
+			'ocean-blue': { group: 'profileTheme', label: 'Ocean Blue', accent: '#3059fd', soft: '#cbd6fe', image: '/images/themes/ocean-blue.webp' },
+			'violet-haze': { group: 'profileTheme', label: 'Violet Haze', accent: '#d765e6', soft: '#f5d8f9', image: '/images/themes/violet-haze.webp' },
+			'coral-red': { group: 'profileTheme', label: 'Coral Red', accent: '#e66565', soft: '#f9d8d8', image: '/images/themes/coral-red.webp' },
+			'amber-sun': { group: 'profileTheme', label: 'Amber Sun', accent: '#fdb230', soft: '#feeccb', image: '/images/themes/amber-sun.webp' },
+			'blush-pink': { group: 'profileTheme', label: 'Blush Pink', accent: '#ffd1ec', soft: '#fff4fa', image: '/images/themes/blush-pink.webp' },
+			'lemon-drop': { group: 'profileTheme', label: 'Electric Shine', accent: '#ffe042', soft: '#fff7d0', image: '/images/themes/lemon-drop.webp' },
+			'snow-white': { group: 'profileTheme', label: 'Snow White', accent: '#ffffff', soft: '#f2f2f2', image: '/images/themes/snow-white.webp' }
 		};
 
 		async function loadCosmeticCatalog() {
@@ -64,6 +64,7 @@
 							label: item.name,
 							icon: item.icon,
 							color: item.color,
+							image: item.theme && item.theme.background ? item.theme.background.image : undefined,
 						};
 					}
 				});
@@ -147,7 +148,7 @@
 		// The same palette variables the server writes on rendered pages. They let
 		// the shared theme CSS recolor the background, buttons and surfaces.
 		const SITE_THEME_VARS = [
-			'--accent', '--accent-rgb', '--soft-rgb', '--bg-base', '--bg-base-top',
+			'--accent', '--accent-rgb', '--soft-rgb', '--bg-base', '--bg-base-top', '--bg-image',
 			'--bg-radial-stop', '--bg-linear-accent-stop', '--bg-linear-soft-stop', '--bg-linear-base-stop',
 			'--btn-fill', '--btn-border', '--btn-text', '--btn-fill-hover', '--btn-border-hover',
 			'--card', '--input', '--input-border', '--input-focus-border', '--input-focus-ring',
@@ -175,6 +176,8 @@
 			set('--soft-rgb', (bg && bg.softRgb) || rgbText(softRgb));
 			set('--bg-base', (bg && bg.base) || '#0b0b10');
 			set('--bg-base-top', (bg && bg.base) || '#0b0b10');
+			const image = (bg && bg.image) || theme.image || '';
+			set('--bg-image', image ? `url("${image}")` : 'none');
 			set('--bg-radial-stop', bg ? bg.radialStop : '');
 			set('--bg-linear-accent-stop', bg ? bg.linearAccentStop : '');
 			set('--bg-linear-soft-stop', bg ? bg.linearSoftStop : '');

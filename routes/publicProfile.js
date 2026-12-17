@@ -40,6 +40,7 @@ router.get('/:username', async (req, res, next) => {
         if (themePalette['--soft-rgb']) parts.push(`--soft-rgb:${themePalette['--soft-rgb']}`);
         if (themePalette['--bg-base']) parts.push(`--bg-base:${themePalette['--bg-base']}`);
         if (themePalette['--bg-base-top']) parts.push(`--bg-base-top:${themePalette['--bg-base-top']}`);
+        if (themePalette['--bg-image']) parts.push(`--bg-image:${themePalette['--bg-image']}`);
         if (themePalette['--btn-fill']) parts.push(`--btn-fill:${themePalette['--btn-fill']}`);
         if (themePalette['--btn-border']) parts.push(`--btn-border:${themePalette['--btn-border']}`);
         if (themePalette['--btn-text']) parts.push(`--btn-text:${themePalette['--btn-text']}`);
