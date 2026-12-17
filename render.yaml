@@ -7,6 +7,12 @@ services:
     startCommand: node server.js
     autoDeploy: true
     envVars:
+      - key: PUBLIC_BASE_URL
+        value: https://sakura-xyz.onrender.com
+      - key: DISCORD_CLIENT_ID
+        value: "1582745345342050306"
+      - key: DISCORD_CLIENT_SECRET
+        sync: false
       - key: MONGODB_URI
         sync: false
       - key: ACCOUNTINFO_DB_NAME
@@ -24,4 +30,8 @@ services:
       - key: ADMIN_PASSWORD
         sync: false
       - key: ADMIN_SESSION_SECRET
+        sync: false
+      - key: DISCORD_TOKEN
+        sync: false
+      - key: DISCORD_GUILD_ID
         sync: false

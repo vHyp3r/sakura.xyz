@@ -1,0 +1,508 @@
+require('dotenv').config();
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const {
+  Client,
+  GatewayIntentBits,
+  MessageFlags,
+  REST,
+  Routes,
+  SlashCommandBuilder,
+} = require('discord.js');
+
+const mongoose = require('mongoose');
+
+const { connectMongo } = require('../src/services/dataStore');
+const {
+  createPack,
+  storePackFile,
+  storeThumbnailBuffer,
+  deletePackFile,
+  deleteThumbnail,
+  getUploadUsage,
+  getPacks,
+  getPackById,
+  searchPacks,
+  getRandomPack,
+  getTopRatedPacks,
+  getPackStatusCounts,
+  countPacks,
+  isPackApproved,
+} = require('../src/services/packService');
+const { validateMcpack } = require('../src/services/mcpackValidator');
+const { findAccountByDiscordId } = require('../src/services/discordLink');
+const { UPLOAD } = require('../src/config/limits');
+
+const MAX_FILE_SIZE = 100 * 1024 * 1024;
+const MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024;
+
+// Use the public site URL for links in Discord. A localhost link is not useful
+// to a Discord user, so the live site is the fallback when PUBLIC_BASE_URL is
+// not set. Set PUBLIC_BASE_URL to override it on another host.
+const DEFAULT_SITE_BASE = 'https://sakura-xyz.onrender.com';
+
+function siteBase() {
+  const configured = String(process.env.PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '');
+  return configured || DEFAULT_SITE_BASE;
+}
+
+async function downloadAttachment(url, dest) {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Could not download attachment (${response.status}).`);
+  }
+  const buffer = Buffer.from(await response.arrayBuffer());
+  fs.writeFileSync(dest, buffer);
+  return buffer.length;
+}
+
+function cleanupDir(dir) {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true });
+  } catch (_) {
+    // Ignore cleanup errors.
+  }
+}
+
+const commands = [
+  new SlashCommandBuilder()
+    .setName('upload')
+    .setDescription('Upload a .mcpack texture pack to the gallery')
+    .addStringOption((option) =>
+      option.setName('name').setDescription('Pack name').setRequired(true)
+    )
+    .addAttachmentOption((option) =>
+      option.setName('pack').setDescription('.mcpack file').setRequired(true)
+    )
+    .addStringOption((option) =>
+      option.setName('description').setDescription('Pack description')
+    )
+    .addStringOption((option) => option.setName('category').setDescription('Category'))
+    .addStringOption((option) =>
+      option.setName('tags').setDescription('Comma-separated tags')
+    )
+    .addStringOption((option) =>
+      option.setName('resolution').setDescription('Resolution, e.g. 16x')
+    )
+    .addAttachmentOption((option) =>
+      option.setName('thumbnail').setDescription('Optional thumbnail image')
+    ),
+  new SlashCommandBuilder().setName('packs').setDescription('List recent texture packs'),
+  new SlashCommandBuilder()
+    .setName('search')
+    .setDescription('Search texture packs')
+    .addStringOption((option) =>
+      option.setName('query').setDescription('Search text').setRequired(true)
+    ),
+  new SlashCommandBuilder().setName('random').setDescription('Get a random texture pack'),
+  new SlashCommandBuilder()
+    .setName('pack')
+    .setDescription('Show a texture pack by id')
+    .addStringOption((option) => option.setName('id').setDescription('Pack id').setRequired(true)),
+  new SlashCommandBuilder().setName('top').setDescription('Top rated texture packs'),
+  new SlashCommandBuilder().setName('stats').setDescription('Gallery stats'),
+  new SlashCommandBuilder()
+    .setName('account')
+    .setDescription('Show the Sakura account linked to this Discord account'),
+  new SlashCommandBuilder().setName('help').setDescription('Show bot help'),
+];
+
+const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+
+client.on('error', (error) => console.error('Discord client error:', error));
+client.on('warn', (message) => console.warn('Discord client warning:', message));
+client.on('shardError', (error, shardId) => console.error(`Shard ${shardId} error:`, error));
+client.on('shardDisconnect', (event, shardId) => {
+  console.warn(`Shard ${shardId} disconnected: ${event.code} ${event.reason || ''}`);
+});
+client.on('shardReconnecting', (shardId) => console.warn(`Shard ${shardId} reconnecting.`));
+client.on('shardResume', (shardId, replayed) => {
+  console.log(`Shard ${shardId} resumed (${replayed} events replayed).`);
+});
+client.on('clientReady', () => {
+  console.log(`Discord bot ready as ${client.user.tag}`);
+});
+setInterval(() => {
+  console.log(
+    `Bot status ${new Date().toISOString()} ws=${client.ws.status} ping=${client.ws.ping}ms`
+  );
+}, 60_000);
+
+async function handleUpload(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+  const name = String(interaction.options.getString('name') || '').trim();
+  if (!name) throw new Error('Choose a name for your pack.');
+  if (name.length > 80) throw new Error('Pack names must be 80 characters or fewer.');
+
+  const packAttachment = interaction.options.getAttachment('pack');
+  if (!packAttachment) throw new Error('Attach a .mcpack file to the pack option.');
+  console.log(
+    `Upload attempt from Discord user ${interaction.user.id}: ${packAttachment.name || 'unnamed'} ` +
+    `(${packAttachment.size} bytes, ${packAttachment.contentType || 'unknown type'})`
+  );
+  if (packAttachment.size > MAX_FILE_SIZE) {
+    throw new Error('That file is too large. The maximum size is 100 MB.');
+  }
+
+  // The upload belongs to the Sakura account linked to this Discord user, so
+  // the bot and the site share one allowance and one owner.
+  const linkedAccount = await findAccountByDiscordId(interaction.user.id);
+  if (!linkedAccount) {
+    const base = siteBase();
+    await interaction.editReply(
+      `This Discord account is not linked to a Sakura account yet.\n` +
+      `Open ${base}/auth/discord, sign in, and link Discord. Then run /upload again.`
+    );
+    return;
+  }
+
+  const thumbnailAttachment = interaction.options.getAttachment('thumbnail');
+
+  const accountId = String(linkedAccount.accountId);
+  const usage = await getUploadUsage(accountId, new Date(Date.now() - UPLOAD.WINDOW_MS));
+  if (usage.count >= UPLOAD.DAILY_COUNT) {
+    throw new Error(`The Sakura account @${linkedAccount.username} has used all ${UPLOAD.DAILY_COUNT} uploads in its 24-hour allowance.`);
+  }
+  const remainingBytes = Math.max(0, UPLOAD.DAILY_BYTES - usage.bytes);
+  if (packAttachment.size > remainingBytes + 64 * 1024) {
+    throw new Error(`That file is larger than the upload allowance left for @${linkedAccount.username} today.`);
+  }
+
+  if (thumbnailAttachment) {
+    if (thumbnailAttachment.size > MAX_THUMBNAIL_BYTES) {
+      throw new Error('That thumbnail is too large. The maximum size is 2 MB.');
+    }
+    const type = String(thumbnailAttachment.contentType || '').toLowerCase();
+    if (!/^image\/(png|jpe?g|webp|gif)$/.test(type)) {
+      throw new Error('Thumbnails must be a PNG, JPEG, WebP or GIF image.');
+    }
+  }
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sakura-discord-'));
+  const packPath = path.join(tmpDir, 'pack.mcpack');
+
+  try {
+    await downloadAttachment(packAttachment.url, packPath);
+
+    const validation = validateMcpack(packPath);
+    if (!validation.valid) {
+      throw new Error(`Invalid pack file: ${validation.error}`);
+    }
+
+    let thumbnailBuffer = null;
+    let thumbnailName = null;
+    let thumbnailType = null;
+    if (thumbnailAttachment) {
+      const response = await fetch(thumbnailAttachment.url);
+      if (!response.ok) throw new Error('Could not download the thumbnail.');
+      thumbnailBuffer = Buffer.from(await response.arrayBuffer());
+      thumbnailName = thumbnailAttachment.name;
+      thumbnailType = thumbnailAttachment.contentType;
+    }
+
+    const fileStorageId = await storePackFile(
+      packPath,
+      packAttachment.name,
+      packAttachment.contentType || 'application/octet-stream'
+    );
+
+    let thumbnailStorageId = null;
+    try {
+      if (thumbnailBuffer && thumbnailBuffer.length) {
+        thumbnailStorageId = await storeThumbnailBuffer(
+          thumbnailBuffer,
+          thumbnailName,
+          thumbnailType || 'image/png'
+        );
+      }
+
+      const pack = await createPack({
+        name,
+        description: interaction.options.getString('description') || '',
+        category: interaction.options.getString('category') || '',
+        tags: interaction.options.getString('tags') || '',
+        resolution: interaction.options.getString('resolution') || '',
+        uploader: linkedAccount.username,
+        uploaderId: accountId,
+        source: 'discord',
+        discordUserId: interaction.user.id,
+        status: 'pending',
+        file: `gridfs:${fileStorageId}`,
+        fileStorageId,
+        fileSize: packAttachment.size,
+        originalFileName: packAttachment.name,
+        thumbnail: thumbnailAttachment ? thumbnailAttachment.name : '/images/default-thumbnail.svg',
+        thumbnailStorageId,
+      });
+
+      const base = siteBase();
+      await interaction.editReply(
+        `Uploaded **${pack.name}** as @${linkedAccount.username} (id: \`${pack._id}\`). It will appear after review.\n${base}/packs/${pack._id}`
+      );
+    } catch (error) {
+      await deletePackFile(fileStorageId).catch(() => {});
+      if (thumbnailStorageId) await deleteThumbnail(thumbnailStorageId).catch(() => {});
+      throw error;
+    }
+  } finally {
+    cleanupDir(tmpDir);
+  }
+}
+
+function formatPackLine(pack) {
+  return `• **${pack.name}** — ${siteBase()}/packs/${pack._id}`;
+}
+
+async function handlePacks(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const packs = await getPacks({ limit: 10 });
+  if (!packs.length) {
+    await interaction.editReply('No packs yet.');
+    return;
+  }
+  await interaction.editReply(`Recent packs:\n${packs.map(formatPackLine).join('\n')}`);
+}
+
+async function handleSearch(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const query = String(interaction.options.getString('query') || '').trim();
+  if (!query) throw new Error('Enter search text.');
+  const packs = await searchPacks(query, { limit: 10 });
+  if (!packs.length) {
+    await interaction.editReply(`No packs found for "${query}".`);
+    return;
+  }
+  await interaction.editReply(`Results for "${query}":\n${packs.map(formatPackLine).join('\n')}`);
+}
+
+async function handleRandom(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const pack = await getRandomPack();
+  if (!pack) {
+    await interaction.editReply('No packs yet.');
+    return;
+  }
+  await interaction.editReply(
+    `**${pack.name}** by ${pack.uploader}\n${siteBase()}/packs/${pack._id}`
+  );
+}
+
+async function handlePack(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const id = String(interaction.options.getString('id') || '').trim();
+  const pack = await getPackById(id);
+  const linkedAccount = await findAccountByDiscordId(interaction.user.id);
+  const isOwner = Boolean(pack && (
+    (linkedAccount && String(pack.uploaderId) === String(linkedAccount.accountId))
+    || pack.uploaderId === `discord:${interaction.user.id}`
+  ));
+  if (!pack || (!isPackApproved(pack) && !isOwner)) {
+    await interaction.editReply('Pack not found.');
+    return;
+  }
+  const base = siteBase();
+  const lines = [
+    `**${pack.name}**`,
+    pack.status && pack.status !== 'approved' ? `Status: ${pack.status}` : null,
+    `Uploader: ${pack.uploader}`,
+    pack.resolution ? `Resolution: ${pack.resolution}` : null,
+    pack.category ? `Category: ${pack.category}` : null,
+    pack.tags && pack.tags.length ? `Tags: ${pack.tags.join(', ')}` : null,
+    `Downloads: ${pack.downloads || 0}`,
+    `Page: ${base}/packs/${pack._id}`,
+    `Download: ${base}/packs/${pack._id}/download`,
+  ].filter(Boolean);
+  await interaction.editReply(lines.join('\n'));
+}
+
+async function handleTop(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const packs = await getTopRatedPacks({ limit: 10 });
+  if (!packs.length) {
+    await interaction.editReply('No rated packs yet.');
+    return;
+  }
+  await interaction.editReply(`Top rated:\n${packs.map(formatPackLine).join('\n')}`);
+}
+
+async function handleStats(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const [total, counts] = await Promise.all([countPacks(), getPackStatusCounts()]);
+  await interaction.editReply(
+    `Total public packs: ${total}\nPending: ${counts.pending} | Approved: ${counts.public} | Rejected: ${counts.rejected}`
+  );
+}
+
+async function handleAccount(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const base = siteBase();
+  const account = await findAccountByDiscordId(interaction.user.id);
+  if (!account) {
+    await interaction.editReply(
+      `This Discord account is not linked to a Sakura account yet.\n` +
+      `Open ${base}/auth/discord to sign in and link Discord.`
+    );
+    return;
+  }
+  const linkCount = Array.isArray(account.discordLinks) ? account.discordLinks.length : 1;
+  const lines = [
+    `This Discord account is linked to Sakura account **@${account.username}**.`,
+    'Uploads from this Discord account go to this Sakura account and use its upload allowance.',
+    linkCount > 1 ? `This Sakura account has ${linkCount} linked Discord accounts.` : null,
+    `Manage linked Discord accounts: ${base}/profile#discord-links`,
+  ].filter(Boolean);
+  await interaction.editReply(lines.join('\n'));
+}
+
+async function handleHelp(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  await interaction.editReply(
+    [
+      '**Sakura bot commands**',
+      '`/upload name:<name> pack:<file>` — upload a .mcpack to your linked Sakura account (optional thumbnail, tags, etc.)',
+      '`/account` — show the Sakura account linked to your Discord account',
+      '`/packs` — list recent packs',
+      '`/search query:<text>` — search packs',
+      '`/random` — random pack',
+      '`/pack id:<id>` — pack details and download link',
+      '`/top` — top rated packs',
+      '`/stats` — gallery stats',
+    ].join('\n')
+  );
+}
+
+client.on('interactionCreate', async (interaction) => {
+  if (!interaction.isChatInputCommand()) return;
+  console.log(
+    `Command /${interaction.commandName} from Discord user ${interaction.user.id} ` +
+    `in guild ${interaction.guildId || 'none'}`
+  );
+
+  try {
+    switch (interaction.commandName) {
+      case 'upload':
+        await handleUpload(interaction);
+        break;
+      case 'packs':
+        await handlePacks(interaction);
+        break;
+      case 'search':
+        await handleSearch(interaction);
+        break;
+      case 'random':
+        await handleRandom(interaction);
+        break;
+      case 'pack':
+        await handlePack(interaction);
+        break;
+      case 'top':
+        await handleTop(interaction);
+        break;
+      case 'stats':
+        await handleStats(interaction);
+        break;
+      case 'account':
+        await handleAccount(interaction);
+        break;
+      case 'help':
+        await handleHelp(interaction);
+        break;
+      default:
+        await interaction.reply({ content: 'Unknown command.', flags: MessageFlags.Ephemeral });
+    }
+  } catch (error) {
+    console.error('Command failed:', error);
+    const content = `Something went wrong: ${error.message || 'unknown error'}`;
+    try {
+      if (interaction.deferred || interaction.replied) {
+        await interaction.editReply(content);
+      } else {
+        await interaction.reply({ content, flags: MessageFlags.Ephemeral });
+      }
+    } catch (_) {
+      // Ignore reply failures.
+    }
+  }
+});
+
+let lastStartError = null;
+const START_RETRY_MS = 30_000;
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Try to start the bot. When a start fails (for example with a bad token or a
+// database error), wait a short time and try again. /healthz keeps showing the
+// last error until a start succeeds, so the problem stays visible.
+async function startBot() {
+  for (;;) {
+    try {
+      await startBotInner();
+      lastStartError = null;
+      console.log('Discord bot started.');
+      return;
+    } catch (error) {
+      // Keep the reason for /healthz so a failed start can be seen from outside.
+      lastStartError = String((error && error.message) || error || 'Unknown error').slice(0, 300);
+      console.error(`Discord bot failed to start: ${lastStartError}. Retry in ${START_RETRY_MS / 1000}s.`);
+      await wait(START_RETRY_MS);
+    }
+  }
+}
+
+async function startBotInner() {
+  if (!process.env.DISCORD_TOKEN || !process.env.DISCORD_CLIENT_ID) {
+    throw new Error('Set DISCORD_TOKEN and DISCORD_CLIENT_ID to run the bot.');
+  }
+
+  const mongoStatus = await connectMongo();
+  if (!mongoStatus.connected) {
+    throw new Error(mongoStatus.message);
+  }
+  console.log('MongoDB connected');
+
+  const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_TOKEN);
+  const body = commands.map((command) => command.toJSON());
+  const guildId = process.env.DISCORD_GUILD_ID;
+  if (guildId) {
+    await rest.put(Routes.applicationGuildCommands(process.env.DISCORD_CLIENT_ID, guildId), { body });
+    console.log('Registered guild slash commands.');
+  } else {
+    await rest.put(Routes.applicationCommands(process.env.DISCORD_CLIENT_ID), { body });
+    console.log('Registered global slash commands.');
+  }
+
+  await client.login(process.env.DISCORD_TOKEN);
+}
+
+// Small status report for /healthz. It shows if the bot is configured and
+// if the Discord gateway is ready, so the bot can be checked from outside.
+function getBotStatus() {
+  const configured = Boolean(process.env.DISCORD_TOKEN && process.env.DISCORD_CLIENT_ID);
+  const connected = configured && client.isReady();
+  return {
+    configured,
+    connected,
+    user: connected ? client.user.tag : null,
+    wsStatus: client.ws ? client.ws.status : null,
+    ping: connected ? client.ws.ping : null,
+    lastError: connected ? null : lastStartError,
+  };
+}
+
+if (require.main === module) {
+  startBot().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}
+
+module.exports = { startBot, getBotStatus };
+
+// Keep mongoose connection stable; no extra handling needed.
+void mongoose;

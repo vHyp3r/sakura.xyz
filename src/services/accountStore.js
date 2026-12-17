@@ -51,6 +51,16 @@ async function getAccountCollection() {
       // Without this index every pack view would read the whole account
       // collection to find the accounts that saved the pack.
       collection.createIndex({ savedPacks: 1 }),
+      // One Discord account can link to one Sakura account at a time. The
+      // partial filter keeps accounts without a link out of the unique index.
+      collection.createIndex(
+        { 'discordLinks.id': 1 },
+        {
+          unique: true,
+          partialFilterExpression: { 'discordLinks.id': { $exists: true } },
+          name: 'discord_links_id_unique',
+        }
+      ),
     ]).catch((error) => {
       // Do not cache a rejection forever: allow the next request to retry.
       indexesReady = null;

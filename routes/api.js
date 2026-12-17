@@ -25,6 +25,7 @@ const {
 const { claimDailyCoins, clearPendingRankPurchase, getBalance, getPendingRankPurchase, listBalances, refundPendingRankPurchase, runRankPurchase, setBalance } = require('../src/services/coinService');
 const { clearAccountSession, getAccountSession, setAccountSession } = require('../src/services/accountAuth');
 const { authenticateAccount, claimRankUpgrade, countPackFavorites, getAccountById, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank } = require('../src/services/accountService');
+const { getDiscordLinks, unlinkDiscordAccount } = require('../src/services/discordLink');
 const { addPackComment, getPackById, getPacksByIds, getUploaderRatingSummary, recordPackView, setPackRating, storePackBuffer, thumbnailUrl, togglePackList, isPackApproved } = require('../src/services/packService');
 const Pack = require('../models/Pack');
 const { BADGES, RANKS } = require('../src/services/ranks');
@@ -351,6 +352,38 @@ router.post('/shop/daily-claim', authLimiter, async (req, res, next) => {
 router.post('/account/logout', (req, res) => {
   clearAccountSession(res);
   res.json({ authenticated: false });
+});
+
+// Discord accounts linked to the signed-in Sakura account. Uploads through the
+// Discord bot belong to this Sakura account.
+router.get('/account/discord', async (req, res, next) => {
+  try {
+    const session = getAccountSession(req);
+    if (!session) return res.status(401).json({ error: 'Account authentication required.' });
+    const links = await getDiscordLinks(session.accountId);
+    res.json({
+      links,
+      configured: Boolean(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/account/discord/unlink', async (req, res, next) => {
+  try {
+    const session = getAccountSession(req);
+    if (!session) return res.status(401).json({ error: 'Account authentication required.' });
+    const discordId = String((req.body && req.body.id) || '').trim();
+    if (!/^\d{5,25}$/.test(discordId)) {
+      return res.status(400).json({ error: 'A Discord account id is required.' });
+    }
+    const links = await unlinkDiscordAccount(session.accountId, discordId);
+    if (!links) return res.status(404).json({ error: 'Account not found.' });
+    res.json({ links });
+  } catch (error) {
+    next(error);
+  }
 });
 
 router.get('/account/search', async (req, res, next) => {

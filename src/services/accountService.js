@@ -71,6 +71,7 @@ async function registerAccount({ username, email, password }) {
     profileTheme: '',
     savedPacks: [],
     likedPacks: [],
+    discordLinks: [],
     rank: 'member',
     badges: [],
     discoverable: true,

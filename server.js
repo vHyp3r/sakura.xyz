@@ -194,7 +194,14 @@ app.get('/healthz', (req, res) => {
   res.set('Access-Control-Allow-Origin', '*');
   res.set('Cross-Origin-Resource-Policy', 'cross-origin');
   res.set('Cache-Control', 'no-store');
-  res.status(200).json({ ok: true, app: 'sakura' });
+  let discord = { configured: false, connected: false };
+  try {
+    const { getBotStatus } = require('./discord/bot');
+    discord = getBotStatus();
+  } catch (_) {
+    // Keep the health check working if the bot code cannot load.
+  }
+  res.status(200).json({ ok: true, app: 'sakura', discord });
 });
 app.get('/redeem', (req, res) => res.sendFile(path.join(__dirname, 'html', 'redeem.html')));
 app.get('/donate', (req, res) => res.sendFile(path.join(__dirname, 'html', 'donate.html')));
@@ -330,6 +337,7 @@ const apiRouter = require('./routes/api');
 const converterRouter = require('./routes/converter');
 const publicProfileRouter = require('./routes/publicProfile');
 const favoritesRouter = require('./routes/favorites');
+const discordAuthRouter = require('./routes/discordAuth');
 
 // Absolute origin used for canonical and social-preview URLs. Crawlers reject
 // relative og:image paths, and behind Render's proxy req.protocol needs trust proxy.
@@ -350,6 +358,8 @@ app.use('/random', randomRouter);
 app.use('/u', publicProfileRouter);
 // The saved packs as a page, so a browser user does not need the mobile view.
 app.use('/favorites', favoritesRouter);
+// Links a signed-in Sakura account to a Discord account through Discord OAuth.
+app.use('/auth', discordAuthRouter);
 // The dashboard hosts the moderation queue, whose approve/reject forms need CSRF.
 app.use('/dashboard', csrfProtection, dashboardRouter);
 app.use('/api', converterRouter);
@@ -396,6 +406,25 @@ app.use((err, req, res, next) => {
   });
 });
 
+// Render free web services spin down after 15 minutes without inbound traffic.
+// A request to our own public /healthz URL leaves the process and comes back
+// through Render's proxy, so Render counts it as inbound traffic. This keeps
+// the site and the Discord bot awake without an external monitor. If the
+// service is already asleep, this cannot run; an external ping wakes it.
+const KEEP_ALIVE_MS = 10 * 60 * 1000;
+const keepAliveBase = String(process.env.PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '');
+if (/^https?:\/\//i.test(keepAliveBase)) {
+  const keepAlive = () => {
+    fetch(`${keepAliveBase}/healthz`, { headers: { 'User-Agent': 'sakura-keep-alive' } })
+      .then((response) => {
+        if (!response.ok) console.warn(`Keep-alive ping got status ${response.status}.`);
+      })
+      .catch((error) => console.warn(`Keep-alive ping failed: ${error.message}`));
+  };
+  keepAlive();
+  setInterval(keepAlive, KEEP_ALIVE_MS).unref();
+}
+
 const server = app.listen(PORT, () => {
   console.log(`Server is running on http://localhost:${PORT}`);
 });
@@ -408,5 +437,14 @@ server.on('error', (err) => {
 
   throw err;
 });
+
+// Start the Discord bot in the same process when its token is configured. This
+// lets the free Render web service host the bot without a separate worker.
+if (process.env.DISCORD_TOKEN && process.env.DISCORD_CLIENT_ID) {
+  const { startBot } = require('./discord/bot');
+  startBot().catch((error) => {
+    console.error('Discord bot failed to start:', error);
+  });
+}
 
 module.exports = app;

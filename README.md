@@ -13,7 +13,7 @@ The current release focuses on the working Bedrock pack gallery rather than an u
 - Register, sign in, and manage an account profile
 - Review MongoDB data through the authenticated admin dashboard
 
-The Java-to-Bedrock converter and Discord bot are planned features, not part of the current release. They are not presented as working features in the homepage UI.
+The Java-to-Bedrock converter is a planned feature, not part of the current release. It is not presented as a working feature in the homepage UI. The Discord bot runs as a separate process with `npm run bot`.
 
 ## Features
 
@@ -132,7 +132,7 @@ view — Tailwind only ships the utility classes it finds in the templates.
 - [x] User authentication/accounts
 - [x] Pack rating and commenting system
 - [x] Java-to-Bedrock conversion
-- [ ] Discord bot integration
+- [x] Discord bot integration
 - [x] Advanced search filters
 - [x] Pagination for large result sets
 - [x] Pack categorization and tagging system
@@ -306,6 +306,55 @@ uploads with a preview and Approve/Reject buttons; the buttons post to
 `/dashboard/moderation/:id/approve|reject` behind the admin session and CSRF token.
 Packs created before moderation existed have no `status` field and are treated as
 approved, so enabling the queue does not empty the existing library.
+
+### Discord bot and account linking
+
+Run the bot with `npm run bot`. It uses `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`
+and, when set, `DISCORD_GUILD_ID` for instant command updates in one guild.
+Commands are `/upload`, `/account`, `/packs`, `/search`, `/random`, `/pack`,
+`/top`, `/stats` and `/help`.
+
+Uploads from Discord belong to a Sakura account instead of a separate Discord
+identity. Sign in on the site, open the **Discord accounts** card on `/profile`
+and link a Discord account. Linking uses Discord OAuth2 with the `identify`
+scope. Set `DISCORD_CLIENT_SECRET` in the environment and add
+`${PUBLIC_BASE_URL}/auth/discord/callback` (or the exact value of the optional
+`DISCORD_REDIRECT_URI`) under **OAuth2 → Redirects** in the Discord Developer
+Portal. If the secret is missing, the profile card says linking is not set up.
+
+The bot checks the link on `/upload`. An unlinked Discord user gets the
+`/auth/discord` link and no pack is stored. A linked user uploads as the linked
+Sakura account: the pack carries that account's `uploaderId` and username, uses
+the same 24-hour upload allowance as the site, and starts as `pending` in the
+moderation queue. `/account` shows which Sakura account a Discord user uploads
+to. One Discord account can link to only one Sakura account, enforced by a
+unique index. One Sakura account can link up to 10 Discord accounts, and their
+owner can see and unlink each of them from `/profile`.
+
+For a free always-on bot, the site and bot run in the same Render web service.
+`render.yaml` starts `node server.js`, which also starts the bot when
+`DISCORD_TOKEN` and `DISCORD_CLIENT_ID` are set. Render sleeps a free web
+service after 15 minutes without traffic. To keep it awake, the app sends a
+request to its own public `/healthz` URL every 10 minutes when `PUBLIC_BASE_URL`
+is set (the value in `render.yaml`). That request counts as inbound traffic.
+The `.github/workflows/keep-awake.yml` workflow pings the same URL as a backup
+wake if the service is asleep, but GitHub runs scheduled jobs late or skips
+them, so it is not the main keep-awake. A free uptime monitor (for example
+UptimeRobot) that pings `https://sakura-xyz.onrender.com/healthz` every 5
+minutes is also a good backup. After the site is live, stop any bot process
+running on this cloud server so both do not answer the same command.
+
+`GET /healthz` returns JSON with `ok: true` and a `discord` object. The object
+shows if the bot is configured (`DISCORD_TOKEN` and `DISCORD_CLIENT_ID` are set),
+if the bot is connected to Discord, the bot user name, the gateway status and the
+ping in milliseconds. When the bot is not connected, `lastError` shows the reason
+the bot did not start, or `null` if it did not try to start. If a start fails,
+the bot waits 30 seconds and tries again. `lastError` clears as soon as a start
+succeeds. Use it to check the hosted bot without the Render logs:
+
+```json
+{ "ok": true, "app": "sakura", "discord": { "configured": true, "connected": true, "user": "SakuraBot#0117", "wsStatus": 0, "ping": 42 } }
+```
 
 ### Gallery pages
 
