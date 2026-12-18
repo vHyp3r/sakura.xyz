@@ -1,27 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark"<% if (typeof themeId !== 'undefined' && themeId) { %> data-theme="<%= themeId %>"<% } %>>
 <head>
-	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Profile settings | Sakura</title>
-	<link rel="manifest" href="/manifest.webmanifest">
-	<link rel="icon" href="/favicon.ico">
-	<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-	<meta name="theme-color" content="#0b0b10">
-	<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-	<link rel="preconnect" href="https://fonts.googleapis.com">
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-	<link rel="stylesheet" href="/admin-assets/profile-theme-bg.css?v=20261218b">
-	<link rel="stylesheet" href="/admin-assets/theme-site.css?v=20261218e">
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/admin-assets/profile-theme-bg.css?v=20261218b">
 	<style>
 		:root {
 			--bg:#0b0b10;
-			--card:rgba(20,20,28,.86);
-			--ink:#f9fafb;
-			--muted:#9ca3af;
-			--line:rgba(255,255,255,.08);
-			--accent:#ec4899;
 			--accent-soft:rgba(236,72,153,.12);
 			--accent-text:#f9a8d4;
 			--danger:#fb7185;
@@ -45,7 +29,7 @@
 		.site-topbar-links a:hover { color:#fff; }
 		@media (min-width: 768px) { .site-topbar-links { display:flex; } }
 
-		.shell { width:min(1175px, calc(100% - 32px)); margin:0 auto; padding:96px 0 72px; }
+		.shell { width:min(1200px, calc(100% - 2rem)); margin:0 auto; padding:20px 0 72px; }
 		.section-nav { display:flex; gap:5px; margin-bottom:18px; padding:5px; background:rgba(16,19,22,.88); border:1px solid var(--line); border-radius:12px; overflow:auto; scrollbar-width:none; }
 		.section-nav::-webkit-scrollbar { display:none; }
 		.section-nav a { color:var(--muted); text-decoration:none; padding:8px 12px; border-radius:7px; font-size:13px; font-weight:650; white-space:nowrap; }
@@ -77,11 +61,13 @@
 		.profile-tabs a { white-space:nowrap; padding:9px 13px; border-radius:7px; color:var(--muted); font-size:12px; text-decoration:none; }
 		.profile-tabs a:hover, .profile-tabs a.active { color:var(--accent-text); background:var(--accent-soft); }
 
-		.layout { display:grid; grid-template-columns:minmax(170px,190px) minmax(0,1fr); gap:18px; align-items:start; }
-		nav, .card { background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:0 12px 32px rgba(0,0,0,.16); backdrop-filter:blur(18px); }
-		.layout > nav { padding:7px; }
-		nav a { display:block; padding:11px 13px; color:var(--muted); text-decoration:none; border-radius:10px; font-weight:600; }
-		nav a.active, nav a:hover { color:var(--accent-text); background:var(--accent-soft); }
+		.layout { display:flex; flex-direction:column; gap:18px; }
+		.layout > nav, .profile-tabs, .card { background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:0 12px 32px rgba(0,0,0,.16); backdrop-filter:blur(18px); }
+		.layout > nav { display:flex; gap:5px; overflow:auto; padding:7px; scrollbar-width:none; }
+		.layout > nav::-webkit-scrollbar { display:none; }
+		.layout > nav a { white-space:nowrap; }
+		.layout > nav a { display:block; padding:11px 13px; color:var(--muted); text-decoration:none; border-radius:10px; font-weight:600; }
+		.layout > nav a.active, .layout > nav a:hover { color:var(--accent-text); background:var(--accent-soft); }
 		.card { overflow:hidden; margin-bottom:18px; }
 		.card-head { padding:22px 24px 17px; border-bottom:1px solid var(--line); }
 		.card-head h2 { margin:0 0 3px; font-size:17px; color:#fff; }
@@ -212,11 +198,6 @@
 
 		@media (max-width:900px) { .profile-stat-row { grid-template-columns:repeat(3,1fr); } }
 		@media (max-width:700px) {
-			.shell { padding-top:88px; }
-			.layout { grid-template-columns:1fr; }
-			nav { display:flex; overflow:auto; gap:3px; scrollbar-width:none; }
-			nav::-webkit-scrollbar { display:none; }
-			nav a { white-space:nowrap; }
 			.grid { grid-template-columns:1fr; }
 			.full { grid-column:auto; }
 			.cosmetic-grid { grid-template-columns:1fr; }
@@ -259,21 +240,8 @@
 	</style>
 </head>
 <body>
-	<nav class="site-topbar" aria-label="Sakura">
-		<div class="site-topbar-inner">
-			<a class="site-brand" href="/"><span class="mark" aria-hidden="true">🌸</span>sakura<span class="xyz">.xyz</span></a>
-			<div class="site-topbar-links">
-				<a href="/">Home</a>
-				<a href="/packs">Packs</a>
-				<a href="/discover">Discover</a>
-				<a href="/shop">Shop</a>
-				<a href="/profile">Profile</a>
-				<a href="/dashboard">Dashboard</a>
-			</div>
-		</div>
-	</nav>
+	<%- include('../partials/nav', { active: 'profile' }) %>
 	<main class="shell">
-		<nav class="section-nav" aria-label="Sakura sections"><a href="/">Sakura</a><a class="active" href="/profile">Profile</a><a href="/shop">Shop</a><a href="/admin">Admin</a></nav>
 		<section class="profile-hero" aria-labelledby="profileHeroName">
 			<div class="profile-hero-cover" id="profileHeroCover"><label class="cover-upload" for="bannerInput">↥ Change banner<input id="bannerInput" type="file" accept="image/jpeg,image/png,image/gif"></label></div>
 			<div class="profile-hero-main">
@@ -325,6 +293,6 @@
 		</div>
 	</main>
 	<script src="/js/csrf-fetch.js"></script>
-	<script src="/profile-assets/profile.js?v=20261218d" defer></script>
+	<script src="/profile-assets/profile.js?v=20261218e" defer></script>
 </body>
 </html>

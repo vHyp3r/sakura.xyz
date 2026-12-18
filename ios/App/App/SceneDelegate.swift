@@ -141,7 +141,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
             var link = document.createElement('link');
             link.rel = 'stylesheet';
-            link.href = '/mobile-app.css?v=20261211a';
+            link.href = '/mobile-app.css?v=20261218a';
             document.head.appendChild(link);
 
             var bar = document.createElement('nav');

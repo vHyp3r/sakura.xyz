@@ -38,6 +38,7 @@ router.get('/', async (req, res, next) => {
 
         res.render('search/results', {
             title: query ? `Search Results for "${query}"` : 'Search',
+            active: 'search',
             query,
             results,
             searchTerms,

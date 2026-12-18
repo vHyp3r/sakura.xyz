@@ -18,7 +18,8 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/tailwind.css">
   <link rel="stylesheet" href="/admin-assets/theme-site.css?v=20261218e">
-  <link rel="stylesheet" href="/mobile-ui.css?v=20261211a">
+  <link rel="stylesheet" href="/admin-assets/site-nav.css?v=20261218a">
+  <link rel="stylesheet" href="/mobile-ui.css?v=20261218a">
   <style>
     <%- themeStyles %>
   </style>
@@ -30,7 +31,7 @@
   <style>[hidden]{display:none!important}</style>
 </head>
 <body>
-  <nav class="section-nav" aria-label="Sakura sections"><a href="/" aria-label="Sakura home">🌸 sakura<span>.xyz</span></a><div class="links"><a href="/">Home</a><a href="/packs">Packs</a><a href="/discover">Discover</a><a href="/shop">Shop</a><a href="/validate">Validate</a><a href="/redeem">Redeem</a><a href="/donate">Donate</a><a href="/profile">Profile</a><a href="/admin">Admin</a></div></nav>
+  <%- include('partials/nav', { active: 'mobile' }) %>
   <main class="phone-shell" aria-label="Sakura mobile interface">
     <header class="mobile-header" role="banner">
       <a class="brand" href="/" aria-label="Sakura home">

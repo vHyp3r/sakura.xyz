@@ -1031,6 +1031,11 @@
 			}
 		}
 
+		// Keep the theme the server painted until the account loads. Clearing it
+		// from an empty local store makes the background flash and disappear.
+		const hasStoredAppearance = (() => {
+			try { return localStorage.getItem(appearanceKey) !== null; } catch (_) { return false; }
+		})();
 		loadAccount().then(async (authenticated) => {
 			if (!authenticated) return;
 			updateAvatar();
@@ -1045,7 +1050,7 @@
 		});
 		bindBackgroundControls();
 		updateAvatar();
-		applyAppearance();
+		if (hasStoredAppearance) applyAppearance();
 		setupProfileTabs();
 		renderCosmetics();
 		updateLockerStatus();

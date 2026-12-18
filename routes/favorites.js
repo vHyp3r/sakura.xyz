@@ -40,6 +40,7 @@ router.get('/', async (req, res, next) => {
 
         res.render('favorites/index', {
             title: 'Your favorites',
+            active: 'favorites',
             packs,
             pagination,
             total: savedIds.length,

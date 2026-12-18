@@ -1,21 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark"<% if (typeof themeId !== 'undefined' && themeId) { %> data-theme="<%= themeId %>"<% } %>>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Converter | Sakura.xyz</title>
-    <link rel="manifest" href="/manifest.webmanifest">
-    <link rel="icon" href="/favicon.ico">
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    <meta name="theme-color" content="#0b0b10">
-    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/admin-assets/validate.css?v=20261210b">
+  <%- include('partials/head') %>
+  <link rel="stylesheet" href="/admin-assets/validate.css?v=20261218a">
 </head>
 <body>
-    <nav class="section-nav" aria-label="Sakura sections"><a href="/" aria-label="Sakura home">🌸 sakura<span>.xyz</span></a><div class="links"><a href="/">Home</a><a href="/packs">Packs</a><a href="/discover">Discover</a><a href="/shop">Shop</a><a class="active" href="/validate">Validate</a><a href="/redeem">Redeem</a><a href="/donate">Donate</a><a href="/profile">Profile</a><a href="/admin">Admin</a></div></nav>
+  <%- include('partials/nav', { active: 'validate' }) %>
 
     <main class="converter-shell">
         <section class="converter-workspace" aria-labelledby="converterTitle">

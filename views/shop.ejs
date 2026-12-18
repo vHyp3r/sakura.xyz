@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en" class="dark"<% if (typeof themeId !== 'undefined' && themeId) { %> data-theme="<%= themeId %>"<% } %>>
+<head>
+  <%- include('partials/head') %>
+  <link rel="stylesheet" href="/admin-assets/shop.css?v=20261218a">
+</head>
+<body>
+  <%- include('partials/nav', { active: 'shop' }) %>
+	<main id="shop" aria-label="Sakura Shop"></main>
+	<script src="/js/csrf-fetch.js"></script>
+	<script src="/shop-assets/shop.js"></script>
+</body>
+</html>

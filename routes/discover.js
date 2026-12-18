@@ -12,6 +12,7 @@ router.get('/', async (req, res, next) => {
 
         res.render('discover/index', {
             title: 'Discover Popular Texture Packs',
+            active: 'discover',
             packs,
             pagination,
         });

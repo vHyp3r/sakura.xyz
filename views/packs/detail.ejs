@@ -1,17 +1,10 @@
 <!doctype html>
 <html lang="en" class="dark"<% if (typeof themeId !== 'undefined' && themeId) { %> data-theme="<%= themeId %>"<% } %>>
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><%= title %></title>
+  <%- include('../partials/head') %>
   <% if (typeof noindex !== 'undefined' && noindex) { %><meta name="robots" content="noindex, nofollow"><% } %>
   <meta name="description" content="<%= share.description %>">
   <link rel="canonical" href="<%= share.url %>">
-  <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="/favicon.ico">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <meta name="theme-color" content="#ec4899">
-  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="sakura.xyz">
   <meta property="og:title" content="<%= share.title %>">
@@ -23,7 +16,6 @@
   <meta name="twitter:title" content="<%= share.title %>">
   <meta name="twitter:description" content="<%= share.description %>">
   <meta name="twitter:image" content="<%= share.image %>">
-  <link rel="stylesheet" href="/css/tailwind.css?v=20261212">
 </head>
 <body class="pb-20">
   <%- include('../partials/nav', { active: 'packs' }) %>

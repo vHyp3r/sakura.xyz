@@ -1,61 +1,68 @@
-<nav class="site-nav relative z-10 mx-auto mt-2 rounded-xl border border-subtle bg-nav">
-  <% const currentPage = typeof active !== 'undefined' ? active : ''; %>
-  <div class="mx-auto flex h-14 items-center justify-between gap-3 px-3 sm:px-5">
-    <a href="/" class="group flex shrink-0 items-center gap-2">
-      <span class="brand-mark flex h-8 w-8 items-center justify-center rounded-lg text-base shadow-sakura">🌸</span>
-      <span class="brand-wordmark hidden text-sm font-bold tracking-tight text-white sm:block">sakura<span class="text-pink-400">.xyz</span></span>
+<% const currentPage = typeof active !== 'undefined' ? active : ''; %>
+<nav class="site-nav" aria-label="Sakura">
+  <div class="site-nav-bar">
+    <a href="/" class="site-nav-brand" aria-label="Sakura home">
+      <span class="brand-mark" aria-hidden="true">🌸</span>
+      <span class="brand-wordmark">sakura<span>.xyz</span></span>
     </a>
 
-    <div class="hidden min-w-0 items-center gap-1 rounded-xl border border-subtle bg-glass-subtle p-1 lg:flex">
+    <div class="site-nav-tabs">
       <a href="/packs" class="nav-tab"<%= currentPage === 'packs' ? ' aria-current="page"' : '' %>><span aria-hidden="true">▣</span>Library</a>
-      <a href="/discover" class="nav-tab"<%= currentPage === 'discover' ? ' aria-current="page"' : '' %>><span aria-hidden="true">♧</span>Communities</a>
-      <a href="/validate" class="nav-tab"><span aria-hidden="true">↔</span>Converter</a>
-      <a href="/shop" class="nav-tab"><span aria-hidden="true">♛</span>Shop</a>
-      <details class="relative">
-        <summary class="nav-tab list-none cursor-pointer"><span aria-hidden="true">•••</span>More⌄</summary>
-        <div class="absolute right-0 top-11 z-10 min-w-40 rounded-lg border border-subtle bg-surface p-1 shadow-sakura">
-          <a href="/upload" class="nav-menu-link">Upload</a>
-          <a href="/profile" class="nav-menu-link">Profile</a>
-          <a href="/favorites" class="nav-menu-link">Favorites</a>
-          <a href="/mobile-ui" class="nav-menu-link">Mobile view</a>
-          <a href="/dashboard" class="nav-menu-link">Dashboard</a>
-          <a href="/privacy" class="nav-menu-link">Privacy</a>
+      <a href="/discover" class="nav-tab"<%= currentPage === 'discover' ? ' aria-current="page"' : '' %>><span aria-hidden="true">♧</span>Discover</a>
+      <a href="/validate" class="nav-tab"<%= currentPage === 'validate' ? ' aria-current="page"' : '' %>><span aria-hidden="true">↔</span>Converter</a>
+      <a href="/shop" class="nav-tab"<%= currentPage === 'shop' ? ' aria-current="page"' : '' %>><span aria-hidden="true">♛</span>Shop</a>
+      <details class="site-nav-more">
+        <summary class="nav-tab"><span aria-hidden="true">•••</span>More<span aria-hidden="true">⌄</span></summary>
+        <div class="site-nav-menu">
+          <a href="/upload" class="nav-menu-link"<%= currentPage === 'upload' ? ' aria-current="page"' : '' %>>Upload</a>
+          <a href="/favorites" class="nav-menu-link"<%= currentPage === 'favorites' ? ' aria-current="page"' : '' %>>Favorites</a>
+          <a href="/banner-maker" class="nav-menu-link"<%= currentPage === 'banner-maker' ? ' aria-current="page"' : '' %>>Banner maker</a>
+          <a href="/redeem" class="nav-menu-link"<%= currentPage === 'redeem' ? ' aria-current="page"' : '' %>>Redeem</a>
+          <a href="/donate" class="nav-menu-link"<%= currentPage === 'donate' ? ' aria-current="page"' : '' %>>Donate</a>
+          <a href="/profile" class="nav-menu-link"<%= currentPage === 'profile' ? ' aria-current="page"' : '' %>>Profile</a>
+          <a href="/dashboard" class="nav-menu-link"<%= currentPage === 'dashboard' ? ' aria-current="page"' : '' %>>Dashboard</a>
+          <a href="/mobile-ui" class="nav-menu-link"<%= currentPage === 'mobile' ? ' aria-current="page"' : '' %>>Mobile view</a>
+          <a href="/privacy" class="nav-menu-link"<%= currentPage === 'privacy' ? ' aria-current="page"' : '' %>>Privacy</a>
         </div>
       </details>
     </div>
 
-    <div class="hidden items-center gap-2 md:flex">
-      <a href="/search" class="nav-search-link"><span aria-hidden="true">⌕</span><span class="hidden xl:inline">Search...</span><kbd>⌘K</kbd></a>
+    <div class="site-nav-actions">
+      <a href="/search" class="nav-search-link"><span aria-hidden="true">⌕</span><span class="nav-search-label">Search...</span><kbd>⌘K</kbd></a>
       <a href="/upload" class="nav-upload-link">↥ Upload</a>
-      <a href="/login" class="nav-signin-link" data-account-link>⇥ <span class="hidden xl:inline">Sign in</span></a>
+      <a href="/login" class="nav-signin-link" data-account-link>⇥ <span>Sign in</span></a>
     </div>
 
     <button
       id="mobile-menu-toggle"
       type="button"
-      class="inline-flex items-center justify-center rounded-lg p-2 text-gray-400 hover-bg-glass-light hover:text-white md:hidden"
+      class="site-nav-menu-toggle"
       aria-expanded="false"
       aria-controls="mobile-menu"
       aria-label="Toggle menu"
     >
-      <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
       </svg>
     </button>
   </div>
 
-  <div id="mobile-menu" class="hidden border-t border-subtle bg-nav-solid md:hidden">
-    <div class="flex flex-col gap-1 px-4 py-4">
-      <a href="/packs" class="nav-menu-link">Library</a>
-      <a href="/discover" class="nav-menu-link">Communities</a>
-      <a href="/validate" class="nav-menu-link">Converter</a>
-      <a href="/shop" class="nav-menu-link">Shop</a>
-      <a href="/search" class="nav-menu-link">Search</a>
-      <a href="/favorites" class="nav-menu-link">Favorites</a>
-      <a href="/mobile-ui" class="nav-menu-link">Mobile view</a>
-      <a href="/dashboard" class="nav-menu-link">Dashboard</a>
-      <a href="/upload" class="nav-upload-link mt-2 justify-center">Upload</a>
-      <a href="/login" class="nav-menu-link text-center" data-account-link>Sign in</a>
-    </div>
+  <div id="mobile-menu" class="site-nav-mobile" hidden>
+    <a href="/packs" class="nav-menu-link"<%= currentPage === 'packs' ? ' aria-current="page"' : '' %>>Library</a>
+    <a href="/discover" class="nav-menu-link"<%= currentPage === 'discover' ? ' aria-current="page"' : '' %>>Discover</a>
+    <a href="/validate" class="nav-menu-link"<%= currentPage === 'validate' ? ' aria-current="page"' : '' %>>Converter</a>
+    <a href="/shop" class="nav-menu-link"<%= currentPage === 'shop' ? ' aria-current="page"' : '' %>>Shop</a>
+    <a href="/search" class="nav-menu-link">Search</a>
+    <a href="/upload" class="nav-menu-link"<%= currentPage === 'upload' ? ' aria-current="page"' : '' %>>Upload</a>
+    <a href="/favorites" class="nav-menu-link"<%= currentPage === 'favorites' ? ' aria-current="page"' : '' %>>Favorites</a>
+    <a href="/banner-maker" class="nav-menu-link"<%= currentPage === 'banner-maker' ? ' aria-current="page"' : '' %>>Banner maker</a>
+    <a href="/redeem" class="nav-menu-link"<%= currentPage === 'redeem' ? ' aria-current="page"' : '' %>>Redeem</a>
+    <a href="/donate" class="nav-menu-link"<%= currentPage === 'donate' ? ' aria-current="page"' : '' %>>Donate</a>
+    <a href="/profile" class="nav-menu-link"<%= currentPage === 'profile' ? ' aria-current="page"' : '' %>>Profile</a>
+    <a href="/dashboard" class="nav-menu-link"<%= currentPage === 'dashboard' ? ' aria-current="page"' : '' %>>Dashboard</a>
+    <a href="/mobile-ui" class="nav-menu-link"<%= currentPage === 'mobile' ? ' aria-current="page"' : '' %>>Mobile view</a>
+    <a href="/privacy" class="nav-menu-link"<%= currentPage === 'privacy' ? ' aria-current="page"' : '' %>>Privacy</a>
+    <a href="/login" class="nav-signin-link" data-account-link>Sign in</a>
   </div>
 </nav>
+<script src="/js/site-nav.js?v=20261218a" defer></script>

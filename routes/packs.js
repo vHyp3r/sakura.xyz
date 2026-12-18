@@ -61,6 +61,7 @@ router.get('/', async (req, res, next) => {
 
         res.render('packs/index', {
             title: byRating ? 'Top Rated Texture Packs' : 'All Texture Packs',
+            active: 'packs',
             packs,
             pagination,
             total,
@@ -127,6 +128,7 @@ router.get('/:id', csrfProtection, async (req, res, next) => {
 
     res.render('packs/detail', {
         title: pack.name,
+        active: 'packs',
         pack,
         owner,
         isOwner,

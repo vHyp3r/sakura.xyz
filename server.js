@@ -192,10 +192,10 @@ const apiCsrfProtection = (req, res, next) => {
 // Public pages that don't need CSRF (GET only)
 app.get('/admin/login', authLimiter, (req, res) => res.sendFile(path.join(__dirname, 'html', 'adminLogin.html')));
 app.get('/login', authLimiter, (req, res) => res.sendFile(path.join(__dirname, 'html', 'accountLogin.html')));
-app.get('/privacy', (req, res) => res.sendFile(path.join(__dirname, 'html', 'privacypolicy.html')));
-app.get('/validate', (req, res) => res.sendFile(path.join(__dirname, 'html', 'validate.html')));
-app.get('/shop', (req, res) => res.sendFile(path.join(__dirname, 'html', 'shop.html')));
-app.get('/banner-maker', (req, res) => res.sendFile(path.join(__dirname, 'html', 'banner-maker.html')));
+app.get('/privacy', (req, res) => res.render('privacy', { title: 'Privacy Policy | Sakura', active: 'privacy' }));
+app.get('/validate', (req, res) => res.render('validate', { title: 'Converter | Sakura.xyz', active: 'validate' }));
+app.get('/shop', (req, res) => res.render('shop', { title: 'Sakura Shop', active: 'shop' }));
+app.get('/banner-maker', (req, res) => res.render('banner-maker', { title: 'Banner & Cape Maker | Sakura', active: 'banner-maker' }));
 // Each mobile tab has its own URL, so Back stays on the page and a tab link can
 // be shared. The page reads the tab from the path. Only the real tabs answer;
 // any other path goes to the normal 404 page instead of a copy of this page.
@@ -271,12 +271,12 @@ app.get('/healthz', (req, res) => {
   }
   res.status(200).json({ ok: true, app: 'sakura', discord });
 });
-app.get('/redeem', (req, res) => res.sendFile(path.join(__dirname, 'html', 'redeem.html')));
-app.get('/donate', (req, res) => res.sendFile(path.join(__dirname, 'html', 'donate.html')));
+app.get('/redeem', (req, res) => res.render('redeem', { title: 'Redeem a rank key', active: 'redeem' }));
+app.get('/donate', (req, res) => res.render('donate', { title: 'Donate for Donator', active: 'donate' }));
 
 // Protected pages that serve HTML (need CSRF for forms)
 app.get(['/admin', '/admin/overview', '/admin/collections', '/admin/activity', '/admin/balances', '/admin/shop'], requireAdmin, csrfProtection, (req, res) => res.sendFile(path.join(__dirname, 'html', 'adminPanel.html')));
-app.get('/profile', requireAccount, csrfProtection, (req, res) => res.sendFile(path.join(__dirname, 'html', 'profile.html')));
+app.get('/profile', requireAccount, csrfProtection, (req, res) => res.render('profile/settings', { title: 'Profile settings | Sakura', active: 'profile' }));
 
 // Expose CSRF token to templates for routes that have CSRF protection
 app.use((req, res, next) => {

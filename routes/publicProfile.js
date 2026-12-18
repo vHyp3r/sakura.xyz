@@ -71,7 +71,7 @@ router.get('/:username', async (req, res, next) => {
 
     res.render('profile/public', {
       title: `${profile.displayName} — sakura.xyz`,
-      active: '',
+      active: 'profile',
       profile,
       appearance,
       isOwner,

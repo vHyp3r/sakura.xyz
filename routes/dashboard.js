@@ -47,6 +47,7 @@ router.get('/', requireAdmin, async (req, res, next) => {
 
     res.render('dashboard/index', {
       title: 'Dashboard — sakura.xyz',
+      active: 'dashboard',
       summary,
       moderation,
       setupRequired: !(mongoConfigured || firebaseConfigured),
@@ -68,6 +69,7 @@ router.get('/moderation', requireAdmin, async (req, res, next) => {
 
     res.render('dashboard/moderation', {
       title: 'Moderation — Dashboard',
+      active: 'dashboard',
       pending,
       reviewed,
       counts,
@@ -130,6 +132,7 @@ router.get('/collections/:collectionName', requireAdmin, async (req, res, next) 
 
     res.render('dashboard/collection', {
       title: `${collectionName} — Dashboard`,
+      active: 'dashboard',
       meta,
       data,
     });
