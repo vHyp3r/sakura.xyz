@@ -35,19 +35,33 @@ html {
 
 /* ----- Page background ----- */
 
-/* Each theme has its own background image. A soft dark tint keeps text
-   readable over the bright artwork. A theme without an image keeps the base. */
-html[data-theme],
+/* Each theme has its own background image. The artwork sits on a fixed layer
+   behind the page, so the blur control softens the image only and never the
+   text. A soft dark tint keeps text readable over the bright artwork. */
+html[data-theme] {
+  background-color: var(--bg-base);
+}
 html[data-theme] body,
 body[data-theme] {
+  background-color: transparent;
+  background-image: none;
+}
+html[data-theme] body::before,
+body[data-theme]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-color: var(--bg-base);
   background-image:
-    linear-gradient(var(--bg-scrim, rgba(8, 8, 12, 0.32)), var(--bg-scrim, rgba(8, 8, 12, 0.32))),
+    linear-gradient(var(--bg-scrim-user, var(--bg-scrim, rgba(8, 8, 12, 0.32))), var(--bg-scrim-user, var(--bg-scrim, rgba(8, 8, 12, 0.32)))),
     var(--bg-image, none);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
+  background-size: var(--bg-size, cover);
+  background-position: var(--bg-position, center);
+  background-repeat: var(--bg-repeat, no-repeat);
+  filter: blur(var(--bg-blur, 0px));
+  transform: scale(var(--bg-blur-scale, 1));
 }
 
 html[data-theme="mint-burst"],

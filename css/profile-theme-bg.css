@@ -2,18 +2,31 @@
 
 /*
   The theme palette sets --bg-image to the theme artwork and --bg-base to the
-  theme base colour. A soft dark tint keeps the text easy to read over the art.
+  theme base colour. The artwork sits on a fixed layer behind the page, so the
+  blur control softens the image only. A soft dark tint keeps the text easy to
+  read over the art.
 */
 
 body.has-theme-background {
+  background-color: transparent;
+  background-image: none;
+}
+
+body.has-theme-background::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-color: var(--bg-base, #0b0b10);
   background-image:
-    linear-gradient(var(--bg-scrim, rgba(8, 8, 12, 0.32)), var(--bg-scrim, rgba(8, 8, 12, 0.32))),
+    linear-gradient(var(--bg-scrim-user, var(--bg-scrim, rgba(8, 8, 12, 0.32))), var(--bg-scrim-user, var(--bg-scrim, rgba(8, 8, 12, 0.32)))),
     var(--bg-image, none);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
+  background-size: var(--bg-size, cover);
+  background-position: var(--bg-position, center);
+  background-repeat: var(--bg-repeat, no-repeat);
+  filter: blur(var(--bg-blur, 0px));
+  transform: scale(var(--bg-blur-scale, 1));
 }
 
 /* The fixed top bar keeps a dark surface of its own, so its links stay easy to read. */

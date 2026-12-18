@@ -149,6 +149,7 @@
 		// the shared theme CSS recolor the background, buttons and surfaces.
 		const SITE_THEME_VARS = [
 			'--accent', '--accent-rgb', '--soft-rgb', '--bg-base', '--bg-base-top', '--bg-image',
+			'--bg-size', '--bg-position', '--bg-repeat', '--bg-scrim-user', '--bg-blur', '--bg-blur-scale',
 			'--bg-radial-stop', '--bg-linear-accent-stop', '--bg-linear-soft-stop', '--bg-linear-base-stop',
 			'--btn-fill', '--btn-border', '--btn-text', '--btn-fill-hover', '--btn-border-hover',
 			'--card', '--input', '--input-border', '--input-focus-border', '--input-focus-ring',
@@ -204,6 +205,108 @@
 			}
 		};
 
+		// Profile background controls. The account stores these, so the chosen
+		// image, fit, dim and blur follow the user to every page and browser.
+		let backgroundSettings = null;
+		let backgroundSaveTimer;
+		const BACKGROUND_FITS = {
+			fill: { size: 'cover', position: 'center', repeat: 'no-repeat' },
+			fit: { size: 'contain', position: 'center', repeat: 'no-repeat' },
+			tile: { size: 'auto', position: 'top left', repeat: 'repeat' },
+			center: { size: 'auto', position: 'center', repeat: 'no-repeat' },
+		};
+		const BACKGROUND_DIM_DEFAULTS = { 'mint-burst': 42, 'blush-pink': 46, 'snow-white': 58 };
+		const themeDefaultDim = (themeId) => Object.prototype.hasOwnProperty.call(BACKGROUND_DIM_DEFAULTS, themeId) ? BACKGROUND_DIM_DEFAULTS[themeId] : 32;
+		const normalizeBackgroundSettings = (value) => {
+			if (!value || typeof value !== 'object') return null;
+			const mode = ['theme', 'image', 'off'].includes(value.mode) ? value.mode : 'theme';
+			const fit = Object.prototype.hasOwnProperty.call(BACKGROUND_FITS, value.fit) ? value.fit : 'fill';
+			const dim = value.dim === null || value.dim === undefined || value.dim === '' || !Number.isFinite(Number(value.dim))
+				? null : Math.min(90, Math.max(0, Math.round(Number(value.dim))));
+			const blur = value.blur === null || value.blur === undefined || value.blur === '' || !Number.isFinite(Number(value.blur))
+				? 0 : Math.min(30, Math.max(0, Math.round(Number(value.blur))));
+			return { mode, image: typeof value.image === 'string' ? value.image.trim() : '', fit, dim, blur };
+		};
+
+		const applyBackground = (theme) => {
+			const root = document.documentElement;
+			const set = (name, value) => {
+				if (value !== undefined && value !== null && value !== '') root.style.setProperty(name, String(value));
+				else root.style.removeProperty(name);
+			};
+			if (!theme) {
+				['--bg-image', '--bg-size', '--bg-position', '--bg-repeat', '--bg-scrim-user', '--bg-blur', '--bg-blur-scale'].forEach(name => root.style.removeProperty(name));
+				return;
+			}
+			const themeImage = theme.image || (theme.palette && theme.palette.background && theme.palette.background.image) || '';
+			if (!backgroundSettings) {
+				['--bg-size', '--bg-position', '--bg-repeat', '--bg-scrim-user', '--bg-blur', '--bg-blur-scale'].forEach(name => root.style.removeProperty(name));
+				set('--bg-image', themeImage ? `url("${themeImage}")` : 'none');
+				return;
+			}
+			const settings = backgroundSettings;
+			let image = themeImage;
+			if (settings.mode === 'off') image = '';
+			else if (settings.mode === 'image' && settings.image) image = settings.image;
+			set('--bg-image', image ? `url("${image}")` : 'none');
+			const fit = BACKGROUND_FITS[settings.fit] || BACKGROUND_FITS.fill;
+			set('--bg-size', fit.size);
+			set('--bg-position', fit.position);
+			set('--bg-repeat', fit.repeat);
+			if (settings.dim !== null) set('--bg-scrim-user', `rgba(8,8,12,${(settings.dim / 100).toFixed(2)})`);
+			else root.style.removeProperty('--bg-scrim-user');
+			const blur = Number(settings.blur) || 0;
+			set('--bg-blur', `${blur}px`);
+			set('--bg-blur-scale', blur > 0 ? '1.08' : '1');
+		};
+
+		const setBackgroundStatus = (message) => {
+			const status = document.querySelector('#bgStatus');
+			if (status) status.textContent = message;
+		};
+
+		const renderBackgroundControls = () => {
+			const panel = document.querySelector('#backgroundPanel');
+			if (!panel) return;
+			const equipped = readJson(appearanceKey, {});
+			const themeId = equipped.profileTheme || '';
+			const theme = cosmeticCatalog[themeId];
+			const themeImage = theme && theme.image ? theme.image : '';
+			const settings = backgroundSettings || { mode: 'theme', image: '', fit: 'fill', dim: null, blur: 0 };
+			const hint = document.querySelector('#backgroundHint');
+			if (hint) hint.textContent = theme ? 'Shown behind every page. Pick what fills the theme background.' : 'Equip a theme to show these settings on every page.';
+			panel.querySelectorAll('[data-bg-mode]').forEach(button => {
+				const active = button.dataset.bgMode === settings.mode;
+				button.classList.toggle('active', active);
+				button.setAttribute('aria-pressed', active ? 'true' : 'false');
+			});
+			panel.querySelectorAll('[data-bg-fit]').forEach(button => {
+				const active = button.dataset.bgFit === settings.fit;
+				button.classList.toggle('active', active);
+				button.setAttribute('aria-pressed', active ? 'true' : 'false');
+			});
+			const imageRow = document.querySelector('#bgImageRow');
+			if (imageRow) imageRow.hidden = settings.mode !== 'image';
+			const preview = document.querySelector('#bgPreview');
+			if (preview) {
+				const source = settings.mode === 'image' && settings.image ? settings.image : themeImage;
+				if (source) { preview.src = source; preview.hidden = false; }
+				else { preview.removeAttribute('src'); preview.hidden = true; }
+			}
+			const urlInput = document.querySelector('#bgImageUrl');
+			if (urlInput && document.activeElement !== urlInput) urlInput.value = settings.image || '';
+			const dim = settings.dim === null ? themeDefaultDim(themeId) : settings.dim;
+			const dimInput = document.querySelector('#bgDim');
+			const dimValue = document.querySelector('#bgDimValue');
+			if (dimInput) dimInput.value = String(dim);
+			if (dimValue) dimValue.textContent = `${dim}%`;
+			const blur = Number(settings.blur) || 0;
+			const blurInput = document.querySelector('#bgBlur');
+			const blurValue = document.querySelector('#bgBlurValue');
+			if (blurInput) blurInput.value = String(blur);
+			if (blurValue) blurValue.textContent = `${blur}px`;
+		};
+
 		const applyAppearance = () => {
 			const equipped = readJson(appearanceKey, {});
 			const background = cosmeticCatalog[equipped.profileBackground];
@@ -229,6 +332,8 @@
 
 			// Apply the full site palette so buttons and surfaces recolor too.
 			applySiteTheme(theme || null, theme ? equipped.profileTheme : '');
+			applyBackground(theme || null);
+			renderBackgroundControls();
 
 			if (profileHeroCover) {
 				const banner = readStorage(bannerPhotoKey, '');
@@ -253,6 +358,89 @@
 				const result = await response.json().catch(() => ({}));
 				throw new Error(result.error || 'Could not save that cosmetic.');
 			}
+		};
+
+		const updateBackground = (patch, message) => {
+			const current = backgroundSettings || { mode: 'theme', image: '', fit: 'fill', dim: null, blur: 0 };
+			backgroundSettings = normalizeBackgroundSettings({ ...current, ...patch });
+			applyAppearance();
+			window.clearTimeout(backgroundSaveTimer);
+			backgroundSaveTimer = window.setTimeout(async () => {
+				try {
+					await saveAppearance('profileBackgroundSettings', backgroundSettings);
+					if (message) setBackgroundStatus(message);
+				} catch (error) {
+					setBackgroundStatus(error.message || 'Could not save the background.');
+				}
+			}, 200);
+		};
+
+		const bindBackgroundControls = () => {
+			const panel = document.querySelector('#backgroundPanel');
+			if (!panel || panel.dataset.bound) return;
+			panel.dataset.bound = '1';
+			panel.querySelectorAll('[data-bg-mode]').forEach(button => button.addEventListener('click', () => {
+				const mode = button.dataset.bgMode;
+				if (mode === (backgroundSettings && backgroundSettings.mode)) return;
+				updateBackground({ mode }, mode === 'off' ? 'Background turned off.' : mode === 'image' ? 'Custom image selected.' : 'Theme background restored.');
+			}));
+			panel.querySelectorAll('[data-bg-fit]').forEach(button => button.addEventListener('click', () => {
+				const fit = button.dataset.bgFit;
+				if (fit === ((backgroundSettings && backgroundSettings.fit) || 'fill')) return;
+				updateBackground({ fit }, 'Background fit saved.');
+			}));
+			const urlInput = document.querySelector('#bgImageUrl');
+			urlInput?.addEventListener('change', () => {
+				const value = urlInput.value.trim();
+				if (value && !/^https?:\/\/\S+$/i.test(value)) {
+					setBackgroundStatus('Enter an image link that starts with http:// or https://.');
+					urlInput.value = (backgroundSettings && backgroundSettings.image) || '';
+					return;
+				}
+				if (value) updateBackground({ mode: 'image', image: value }, 'Background image link saved.');
+				else updateBackground({ image: '' }, 'Custom image link removed.');
+			});
+			const uploadInput = document.querySelector('#bgImageUpload');
+			uploadInput?.addEventListener('change', async () => {
+				const file = uploadInput.files && uploadInput.files[0];
+				if (!file) return;
+				if (!/^image\/(png|jpeg|webp|gif)$/i.test(file.type)) {
+					setBackgroundStatus('Choose a PNG, JPEG, WebP or GIF image.');
+					uploadInput.value = '';
+					return;
+				}
+				if (file.size > 8 * 1024 * 1024) {
+					setBackgroundStatus('Choose an image under 8 MB.');
+					uploadInput.value = '';
+					return;
+				}
+				setBackgroundStatus('Uploading image…');
+				try {
+					const data = new FormData();
+					data.append('image', file);
+					const response = await fetch('/api/account/profile/background', { method: 'POST', body: data });
+					const result = await response.json().catch(() => ({}));
+					if (!response.ok) throw new Error(result.error || 'Could not upload that image.');
+					updateBackground({ mode: 'image', image: result.url }, 'Background image saved.');
+				} catch (error) {
+					setBackgroundStatus(error.message || 'Could not upload that image.');
+				}
+				uploadInput.value = '';
+			});
+			const dimInput = document.querySelector('#bgDim');
+			dimInput?.addEventListener('input', () => {
+				const value = Math.min(90, Math.max(0, Math.round(Number(dimInput.value) || 0)));
+				const output = document.querySelector('#bgDimValue');
+				if (output) output.textContent = `${value}%`;
+				updateBackground({ dim: value });
+			});
+			const blurInput = document.querySelector('#bgBlur');
+			blurInput?.addEventListener('input', () => {
+				const value = Math.min(30, Math.max(0, Math.round(Number(blurInput.value) || 0)));
+				const output = document.querySelector('#bgBlurValue');
+				if (output) output.textContent = `${value}px`;
+				updateBackground({ blur: value });
+			});
 		};
 
 		// The locker is built from what the server says the account owns, so an
@@ -719,6 +907,7 @@
 				return false;
 			}
 			const account = result.account;
+			backgroundSettings = normalizeBackgroundSettings(account.profileBackgroundSettings);
 			currentUsername = String(account.username || '').trim().toLowerCase();
 			saveJson(storageKey, account);
 			const accountName = account.displayName || account.username;
@@ -810,6 +999,7 @@
 			}
 			await loadRatingPanel();
 		});
+		bindBackgroundControls();
 		updateAvatar();
 		applyAppearance();
 		setupProfileTabs();

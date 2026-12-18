@@ -2,7 +2,7 @@ const express = require('express');
 const { getPublicProfile } = require('../src/services/accountService');
 const { getAccountSession } = require('../src/services/accountAuth');
 const { describeAppearance } = require('../src/services/cosmetics');
-const { cssVariablesForCosmetic } = require('../src/services/themeSite');
+const { cssVariablesForCosmetic, backgroundCssForSettings } = require('../src/services/themeSite');
 
 const router = express.Router();
 
@@ -41,6 +41,13 @@ router.get('/:username', async (req, res, next) => {
         if (themePalette['--bg-base']) parts.push(`--bg-base:${themePalette['--bg-base']}`);
         if (themePalette['--bg-base-top']) parts.push(`--bg-base-top:${themePalette['--bg-base-top']}`);
         if (themePalette['--bg-image']) parts.push(`--bg-image:${themePalette['--bg-image']}`);
+        const backgroundVars = backgroundCssForSettings(profile.profileBackgroundSettings, themePalette['--bg-image']);
+        Object.entries(backgroundVars).forEach(([key, value]) => {
+          if (value !== undefined && value !== null && value !== '') {
+            parts.push(`${key}:${value}`);
+            themePalette[key] = value;
+          }
+        });
         if (themePalette['--btn-fill']) parts.push(`--btn-fill:${themePalette['--btn-fill']}`);
         if (themePalette['--btn-border']) parts.push(`--btn-border:${themePalette['--btn-border']}`);
         if (themePalette['--btn-text']) parts.push(`--btn-text:${themePalette['--btn-text']}`);

@@ -225,7 +225,7 @@ app.set('views', path.join(__dirname, 'views'));
 app.locals.thumbnailUrl = require('./src/services/packService').thumbnailUrl;
 
 // Theme palette for the shared site-wide theme CSS.
-const { cssVariablesForCosmetic } = require('./src/services/themeSite');
+const { cssVariablesForCosmetic, backgroundCssForSettings } = require('./src/services/themeSite');
 const { resolveCosmetic } = require('./src/services/cosmetics');
 
 // Every palette variable the shared theme CSS reads. The same list is written
@@ -233,6 +233,7 @@ const { resolveCosmetic } = require('./src/services/cosmetics');
 // surfaces on every page.
 const THEME_VARIABLE_KEYS = [
   '--accent', '--accent-rgb', '--soft-rgb', '--bg-base', '--bg-base-top', '--bg-image',
+  '--bg-size', '--bg-position', '--bg-repeat', '--bg-scrim-user', '--bg-blur', '--bg-blur-scale',
   '--bg-radial-stop', '--bg-linear-accent-stop', '--bg-linear-soft-stop', '--bg-linear-base-stop',
   '--btn-fill', '--btn-border', '--btn-text', '--btn-fill-hover', '--btn-border-hover',
   '--card', '--input', '--input-border', '--input-focus-border', '--input-focus-ring',
@@ -260,7 +261,12 @@ async function themeForAccount(account) {
     if (!theme || theme.group !== 'profileTheme') return { styles: '', themeId: '' };
     const rawId = String(account.profileTheme || '');
     const themeId = /^[a-z0-9_-]{1,50}$/i.test(rawId) ? rawId : '';
-    return { styles: themeCssFromPalette(cssVariablesForCosmetic(theme)), themeId };
+    const vars = cssVariablesForCosmetic(theme);
+    const settings = account.profileBackgroundSettings;
+    if (settings && typeof settings === 'object') {
+      Object.assign(vars, backgroundCssForSettings(settings, vars['--bg-image']));
+    }
+    return { styles: themeCssFromPalette(vars), themeId };
   } catch (error) {
     console.error('theme styles build failed:', error.message);
     return { styles: '', themeId: '' };

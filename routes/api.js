@@ -38,6 +38,7 @@ const {
   updateShopItem,
 } = require('../src/services/shopCatalogService');
 const { getBuiltinItem, getBuiltinItems } = require('../src/services/shopCatalog');
+const { storeBackgroundBuffer, getBackgroundStream } = require('../src/services/backgroundStore');
 const { listPurchases, purchaseItem } = require('../src/services/shopPurchase');
 const {
   approveDonation,
@@ -393,6 +394,64 @@ router.get('/account/search', async (req, res, next) => {
     res.json({ accounts: await searchAccounts(query, req.query.limit) });
   } catch (error) {
     next(error);
+  }
+});
+
+// Profile background upload and public read. The saved account setting holds
+// the returned URL, so the image follows the account to other browsers.
+const BACKGROUND_IMAGE_TYPES = new Map([
+  ['image/png', /\.png$/i],
+  ['image/jpeg', /\.jpe?g$/i],
+  ['image/webp', /\.webp$/i],
+  ['image/gif', /\.gif$/i],
+]);
+const backgroundUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 8 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => {
+    const allowedName = BACKGROUND_IMAGE_TYPES.get(file.mimetype);
+    if (!allowedName || !allowedName.test(file.originalname || '')) {
+      return cb(new Error('Background must be a PNG, JPEG, WebP or GIF image.'));
+    }
+    cb(null, true);
+  },
+});
+
+router.post('/account/profile/background', (req, res, next) => {
+  backgroundUpload.single('image')(req, res, (uploadError) => {
+    if (uploadError) {
+      const message = uploadError.code === 'LIMIT_FILE_SIZE'
+        ? 'Choose a background image under 8 MB.'
+        : (uploadError.message || 'Background upload failed.');
+      return res.status(400).json({ error: message });
+    }
+    next();
+  });
+}, async (req, res, next) => {
+  try {
+    const session = getAccountSession(req);
+    if (!session) return res.status(401).json({ error: 'Account authentication required.' });
+    if (!req.file || !req.file.buffer || !req.file.buffer.length) {
+      return res.status(400).json({ error: 'Choose a background image.' });
+    }
+    const id = await storeBackgroundBuffer(req.file.buffer, req.file.originalname || 'background', req.file.mimetype || 'image/png');
+    res.json({ url: `/api/profile-backgrounds/${id}` });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/profile-backgrounds/:id', async (req, res, next) => {
+  try {
+    const stored = await getBackgroundStream(req.params.id);
+    if (!stored) return res.status(404).end();
+    const { bucket, file } = stored;
+    res.setHeader('Content-Type', file.contentType || 'application/octet-stream');
+    if (file.length) res.setHeader('Content-Length', String(file.length));
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return bucket.openDownloadStream(file._id).on('error', next).pipe(res);
+  } catch (error) {
+    return next(error);
   }
 });
 

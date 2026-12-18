@@ -162,8 +162,54 @@ async function updateAccount(id, updates) {
   const account = await collection.findOne({ _id: new ObjectId(id) });
   if (!account) return null;
 
-  const allowed = ['displayName', 'bio', 'pronouns', 'location', 'website', 'discoverable', 'equippedCosmetic', 'profileBackground', 'profileTheme', 'profilePicture'];
+  const allowed = ['displayName', 'bio', 'pronouns', 'location', 'website', 'discoverable', 'equippedCosmetic', 'profileBackground', 'profileTheme', 'profileBackgroundSettings', 'profilePicture'];
   const changes = Object.fromEntries(allowed.filter((key) => updates[key] !== undefined).map((key) => [key, updates[key]]));
+
+  if (changes.profileBackgroundSettings !== undefined) {
+    const raw = changes.profileBackgroundSettings;
+    if (raw === null) {
+      changes.profileBackgroundSettings = null;
+    } else if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      const mode = ['theme', 'image', 'off'].includes(raw.mode) ? raw.mode : 'theme';
+      const image = String(raw.image || '').trim();
+      if (image && !/^(?:https?:\/\/\S+|\/api\/profile-backgrounds\/[a-f0-9]{24})$/i.test(image)) {
+        const error = new Error('Background image must be a link or an uploaded image.');
+        error.status = 400;
+        throw error;
+      }
+      if (image.length > 2000) {
+        const error = new Error('Background image link is too long.');
+        error.status = 400;
+        throw error;
+      }
+      const fit = ['fill', 'fit', 'tile', 'center'].includes(raw.fit) ? raw.fit : 'fill';
+      let dim = null;
+      if (raw.dim !== null && raw.dim !== undefined && raw.dim !== '') {
+        dim = Number(raw.dim);
+        if (!Number.isFinite(dim)) {
+          const error = new Error('Background dim must be a number.');
+          error.status = 400;
+          throw error;
+        }
+        dim = Math.min(90, Math.max(0, Math.round(dim)));
+      }
+      let blur = 0;
+      if (raw.blur !== null && raw.blur !== undefined && raw.blur !== '') {
+        blur = Number(raw.blur);
+        if (!Number.isFinite(blur)) {
+          const error = new Error('Background blur must be a number.');
+          error.status = 400;
+          throw error;
+        }
+        blur = Math.min(30, Math.max(0, Math.round(blur)));
+      }
+      changes.profileBackgroundSettings = { mode, image, fit, dim, blur };
+    } else {
+      const error = new Error('Background settings are not valid.');
+      error.status = 400;
+      throw error;
+    }
+  }
 
   if (changes.website !== undefined) {
     const website = String(changes.website || '').trim();
@@ -285,6 +331,7 @@ async function getPublicProfile(username) {
     equippedCosmetic: account.equippedCosmetic || null,
     profileBackground: account.profileBackground || null,
     profileTheme: account.profileTheme || null,
+    profileBackgroundSettings: account.profileBackgroundSettings || null,
     rank: getRank(account.rank),
     badges: getBadges(account.badges),
     discoverable: account.discoverable !== false,
