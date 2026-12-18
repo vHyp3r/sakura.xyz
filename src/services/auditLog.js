@@ -67,4 +67,32 @@ async function getAuditLogs(options = {}) {
     .toArray();
 }
 
-module.exports = { recordAuditLog, getAuditLogs };
+// Count audit events per day for the dashboard chart. Days are UTC days and
+// include today, so the chart always ends on the current day.
+async function getActivityCounts(days = 7) {
+  const count = Math.min(31, Math.max(1, Number(days) || 7));
+  const start = new Date();
+  start.setUTCHours(0, 0, 0, 0);
+  start.setUTCDate(start.getUTCDate() - (count - 1));
+
+  const collection = await getAuditCollection();
+  const rows = await collection.aggregate([
+    { $match: { createdAt: { $gte: start } } },
+    {
+      $group: {
+        _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+        count: { $sum: 1 },
+      },
+    },
+  ]).toArray();
+  const counts = new Map(rows.map((row) => [row._id, row.count]));
+
+  return Array.from({ length: count }, (_, index) => {
+    const day = new Date(start);
+    day.setUTCDate(start.getUTCDate() + index);
+    const key = day.toISOString().slice(0, 10);
+    return { date: key, count: counts.get(key) || 0 };
+  });
+}
+
+module.exports = { recordAuditLog, getAuditLogs, getActivityCounts };

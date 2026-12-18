@@ -24,7 +24,7 @@ const {
 } = require('../src/services/adminAuth');
 const { claimDailyCoins, clearPendingRankPurchase, getBalance, getPendingRankPurchase, listBalances, refundPendingRankPurchase, runRankPurchase, setBalance } = require('../src/services/coinService');
 const { clearAccountSession, getAccountSession, setAccountSession } = require('../src/services/accountAuth');
-const { authenticateAccount, claimRankUpgrade, countPackFavorites, getAccountById, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank } = require('../src/services/accountService');
+const { authenticateAccount, claimRankUpgrade, countPackFavorites, findAccountAdmin, getAccountById, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank } = require('../src/services/accountService');
 const { getDiscordLinks, unlinkDiscordAccount } = require('../src/services/discordLink');
 const { addPackComment, getPackById, getPacksByIds, getUploaderRatingSummary, recordPackView, setPackRating, storePackBuffer, thumbnailUrl, togglePackList, isPackApproved } = require('../src/services/packService');
 const Pack = require('../models/Pack');
@@ -51,7 +51,7 @@ const {
   redeemRankKey,
   verifyDonationPayment,
 } = require('../src/services/rankKeyService');
-const { recordAuditLog } = require('../src/services/auditLog');
+const { recordAuditLog, getAuditLogs, getActivityCounts } = require('../src/services/auditLog');
 
 const router = express.Router();
 const packEditUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } });
@@ -991,19 +991,19 @@ router.get('/admin/ranks', requireAdmin, (req, res) => {
 router.post('/admin/ranks/giveaway-keys', requireAdmin, async (req, res, next) => {
   try {
     const session = getAdminSession(req);
-    const keys = await generateGiveawayKeys(req.body.rank, req.body.count);
+    const result = await generateGiveawayKeys(req.body.rank, req.body.count);
     await recordAuditLog({
       actor: session.username,
       action: 'rank.giveaway.create',
       targetType: 'rankKey',
-      targetId: keys[0]?.key || 'multiple',
-      details: { rank: req.body.rank, count: req.body.count, keysGenerated: keys.length },
+      targetId: result.keys[0] || 'multiple',
+      details: { rank: result.rank, count: req.body.count, keysGenerated: result.keys.length },
       ip: req.ip,
       userAgent: req.get('user-agent'),
     });
-    res.status(201).json(keys);
+    res.status(201).json(result);
   } catch (error) {
-    if (/rank|between|configured/.test(error.message)) return res.status(400).json({ error: error.message });
+    if (/rank|between|configured|secret/i.test(error.message)) return res.status(400).json({ error: error.message });
     next(error);
   }
 });
@@ -1052,7 +1052,8 @@ router.patch('/admin/shop/items/:id', requireAdmin, async (req, res, next) => {
     });
     res.json({ item });
   } catch (error) {
-    if (/required|period|price|cosmetic id|not found/.test(error.message)) return res.status(400).json({ error: error.message });
+    if (/not found/i.test(error.message)) return res.status(404).json({ error: error.message });
+    if (/required|period|price|cosmetic id/.test(error.message)) return res.status(400).json({ error: error.message });
     next(error);
   }
 });
@@ -1093,6 +1094,28 @@ router.post('/admin/accounts/rank', requireAdmin, async (req, res, next) => {
       userAgent: req.get('user-agent'),
     });
     res.json({ updated: true, account });
+  } catch (error) {
+    if (/required|rank does not exist/i.test(error.message)) return res.status(400).json({ error: error.message });
+    next(error);
+  }
+});
+
+router.get('/admin/accounts/lookup', requireAdmin, async (req, res, next) => {
+  try {
+    const identifier = String(req.query.identifier || '').trim();
+    if (!identifier) return res.status(400).json({ error: 'Username or email is required.' });
+    const account = await findAccountAdmin(identifier);
+    if (!account) return res.status(404).json({ error: 'Account not found.' });
+    res.json({ account });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/admin/activity', requireAdmin, async (req, res, next) => {
+  try {
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
+    res.json({ logs: await getAuditLogs({ limit }) });
   } catch (error) {
     next(error);
   }
@@ -1163,6 +1186,7 @@ router.get('/admin/summary', requireAdmin, async (req, res, next) => {
     const summary = isMongoConfigured()
       ? await getMongoDashboardSummary()
       : await getDashboardSummary();
+    summary.activity = await getActivityCounts(7).catch(() => []);
     res.json(summary);
   } catch (error) {
     next(error);

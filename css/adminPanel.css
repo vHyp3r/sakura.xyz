@@ -296,7 +296,8 @@ h1, h2, h3 { font-family: 'Space Grotesk', 'DM Sans', sans-serif; color: var(--t
 
 .collection-list { min-height: 216px; }
 .collection-row, .service-row, .quick-action, .activity-item { display: flex; align-items: center; }
-.collection-row { padding: 13px 3px; border-bottom: 1px solid var(--line-soft); gap: 12px; }
+.collection-row { width: 100%; padding: 13px 3px; border: 0; border-bottom: 1px solid var(--line-soft); background: transparent; color: inherit; text-align: left; cursor: pointer; gap: 12px; }
+.collection-row:hover { background: rgba(255, 255, 255, 0.03); }
 .collection-row:last-child { border-bottom: 0; }
 .collection-symbol {
   width: 34px;
@@ -366,7 +367,8 @@ h1, h2, h3 { font-family: 'Space Grotesk', 'DM Sans', sans-serif; color: var(--t
 }
 .explorer-layout { display: grid; grid-template-columns: 290px 1fr; gap: 17px; }
 .collection-browser { min-height: 430px; }
-.document-viewer { min-height: 430px; }
+.document-viewer { min-height: 430px; overflow-x: auto; }
+.document-viewer .empty-state { min-height: 260px; }
 .browser-heading {
   display: flex;
   align-items: center;
@@ -410,7 +412,7 @@ h1, h2, h3 { font-family: 'Space Grotesk', 'DM Sans', sans-serif; color: var(--t
   padding: 10px 8px;
   border-bottom: 1px solid var(--line);
 }
-.document-table td { color: var(--body); padding: 11px 8px; border-bottom: 1px solid var(--line-soft); }
+.document-table td { color: var(--body); padding: 11px 8px; border-bottom: 1px solid var(--line-soft); max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .document-table td:first-child { color: var(--pink-light); }
 
 .empty-state {
@@ -538,6 +540,39 @@ h1, h2, h3 { font-family: 'Space Grotesk', 'DM Sans', sans-serif; color: var(--t
 }
 .shop-delete:hover { background: rgba(248, 113, 113, 0.2); }
 
+.row-actions { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.shop-toggle {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--body);
+  padding: 5px 10px;
+  cursor: pointer;
+  font-size: 11px;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+.shop-toggle:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.2); }
+.balance-table td small { display: block; color: var(--muted); font-size: 10px; margin-top: 2px; }
+.cell-capitalize { text-transform: capitalize; }
+.status-pill { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 600; }
+.status-pill.is-on { color: #6ee7b7; background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.25); }
+.status-pill.is-off { color: #fcd34d; background: rgba(251, 191, 36, 0.1); border: 1px solid rgba(251, 191, 36, 0.25); }
+.logout-button {
+  width: calc(100% - 24px);
+  margin: 10px 12px 0;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--muted);
+  cursor: pointer;
+  text-align: left;
+  transition: color 0.2s, background-color 0.2s;
+}
+.logout-button:hover { color: var(--pink-light); background: rgba(255, 255, 255, 0.07); }
+
+.mobile-views { display: none; }
+
 /* ---------- Footer and toast ---------- */
 .footer {
   display: flex;
@@ -586,6 +621,28 @@ h1, h2, h3 { font-family: 'Space Grotesk', 'DM Sans', sans-serif; color: var(--t
 @media (max-width: 720px) {
   .sidebar { display: none; }
   .topbar { height: 64px; padding: 0 20px; gap: 14px; }
+  .mobile-views {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--line);
+    background: rgba(9, 9, 13, 0.65);
+    -webkit-overflow-scrolling: touch;
+  }
+  .mobile-view-tab {
+    flex: 0 0 auto;
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .mobile-view-tab.is-active { color: #fff; border-color: rgba(244, 114, 182, 0.45); background: var(--pink-tint); }
+  .mobile-view-tab.mobile-logout { margin-left: auto; }
   .mobile-brand {
     display: flex;
     align-items: center;

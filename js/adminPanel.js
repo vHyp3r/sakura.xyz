@@ -1,6 +1,36 @@
-const state = { summary: null, collections: [], activeCollection: null };
+const state = { summary: null, collections: [], activeCollection: null, view: 'overview', ranksLoaded: false, rankLoadedFor: null, rankEditVersion: 0, rankDirty: false, rankLookupSeq: 0 };
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
+
+const VIEW_LABELS = {
+	overview: 'Overview',
+	collections: 'Collections',
+	activity: 'Activity log',
+	balances: 'User balances',
+	shop: 'Shop rotation',
+};
+
+const ACTION_LABELS = {
+	'balance.set': 'Balance updated',
+	'account.password.reset': 'Password reset',
+	'account.rank.update': 'Rank updated',
+	'rank.giveaway.create': 'Giveaway keys generated',
+	'shop.item.create': 'Shop item created',
+	'shop.item.update': 'Shop item updated',
+	'shop.item.delete': 'Shop item deleted',
+	'donation.approve': 'Donation approved',
+};
+
+const ACTION_ICONS = {
+	'balance.set': '◉',
+	'account.password.reset': '⚿',
+	'account.rank.update': '★',
+	'rank.giveaway.create': '✦',
+	'shop.item.create': '＋',
+	'shop.item.update': '✎',
+	'shop.item.delete': '✕',
+	'donation.approve': '✓',
+};
 
 function escapeHtml(value) {
 	return String(value ?? '').replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character]));
@@ -8,9 +38,28 @@ function escapeHtml(value) {
 
 function showToast(message) {
 	const toast = $('#toast');
+	if (!toast) return;
 	toast.textContent = message;
 	toast.classList.add('is-visible');
-	window.setTimeout(() => toast.classList.remove('is-visible'), 2600);
+	window.clearTimeout(showToast.timer);
+	showToast.timer = window.setTimeout(() => toast.classList.remove('is-visible'), 2600);
+}
+
+function redirectToLogin() {
+	window.location.href = `/admin/login?returnTo=${encodeURIComponent(window.location.pathname)}`;
+	return true;
+}
+
+function checkAuth(response) {
+	if (response.status === 401) return redirectToLogin();
+	return false;
+}
+
+function greetingForNow() {
+	const hour = new Date().getHours();
+	if (hour < 12) return 'Good morning, admin.';
+	if (hour < 18) return 'Good afternoon, admin.';
+	return 'Good evening, admin.';
 }
 
 function setConnectionState(summary) {
@@ -28,34 +77,89 @@ function setConnectionState(summary) {
 	if (!connected) notice.textContent = status.message || 'No database connection is configured. Site tools remain available, but collection data cannot be loaded.';
 }
 
+function renderActivityChart(days) {
+	const chart = $('#activityChart');
+	const labels = $('#activityLabels');
+	const note = $('#activityNote');
+	if (!chart || !labels || !note) return;
+	const list = Array.isArray(days) ? days : [];
+	if (!list.length) {
+		chart.innerHTML = '';
+		labels.innerHTML = '';
+		note.textContent = 'No activity data is available yet.';
+		return;
+	}
+	const max = Math.max(1, ...list.map((day) => Number(day.count) || 0));
+	const total = list.reduce((sum, day) => sum + (Number(day.count) || 0), 0);
+	const dayLabels = list.map((day) => new Date(`${day.date}T12:00:00Z`).toLocaleDateString([], { weekday: 'short', timeZone: 'UTC' }));
+	chart.innerHTML = list.map((day, index) => {
+		const count = Number(day.count) || 0;
+		const size = count ? Math.max(6, Math.round((count / max) * 100)) : 2;
+		const suffix = count === 1 ? 'action' : 'actions';
+		return `<i style="--size:${size}%" title="${count} ${suffix} on ${escapeHtml(dayLabels[index])}"></i>`;
+	}).join('');
+	labels.innerHTML = dayLabels.map((label) => `<span>${escapeHtml(label)}</span>`).join('');
+	note.textContent = total ? `${total} admin ${total === 1 ? 'action' : 'actions'} in the last 7 days.` : 'No admin actions in the last 7 days.';
+}
+
+function applyCollectionFilter() {
+	const query = String($('#globalSearch').value || '').trim().toLowerCase();
+	const items = $$('.browser-item');
+	let visible = 0;
+	items.forEach((item) => {
+		const match = !query || item.dataset.collection.toLowerCase().includes(query);
+		item.hidden = !match;
+		if (match) visible += 1;
+	});
+	$('#browserCount').textContent = query ? `${visible} of ${state.collections.length}` : String(state.collections.length);
+	const browser = $('#collectionBrowser');
+	let empty = browser.querySelector('.filter-empty');
+	if (items.length && !visible) {
+		if (!empty) {
+			empty = document.createElement('div');
+			empty.className = 'loading-row filter-empty';
+			browser.appendChild(empty);
+		}
+		empty.textContent = `No collections match "${query}".`;
+	} else if (empty) {
+		empty.remove();
+	}
+}
+
 function renderCollections() {
 	const collections = state.collections;
 	$('#collectionCount').textContent = collections.length;
-	$('#browserCount').textContent = collections.length;
 	const empty = '<div class="empty-state"><span class="empty-icon">◌</span><strong>No collections found</strong><p>Connect Firebase or MongoDB to inspect site data.</p></div>';
-	const rows = collections.length ? collections.slice(0, 5).map((collection) => `<div class="collection-row"><span class="collection-symbol">▦</span><span><strong>${escapeHtml(collection.id)}</strong><small>Database collection</small></span><span class="collection-count">${collection.documentCount ?? 0}</span></div>`).join('') : empty;
+	const rows = collections.length
+		? collections.slice(0, 5).map((collection) => `<button class="collection-row" type="button" data-open-collection="${escapeHtml(collection.id)}"><span class="collection-symbol">▦</span><span><strong>${escapeHtml(collection.id)}</strong><small>Database collection</small></span><span class="collection-count">${collection.documentCount ?? 0}</span></button>`).join('')
+		: empty;
 	$('#collectionList').innerHTML = rows;
-	$('#collectionBrowser').innerHTML = collections.length ? collections.map((collection) => `<button class="browser-item" data-collection="${escapeHtml(collection.id)}"><strong>${escapeHtml(collection.id)}</strong><span>${collection.documentCount ?? 0}</span></button>`).join('') : empty;
+	$$('[data-open-collection]').forEach((row) => row.addEventListener('click', () => {
+		switchView('collections');
+		selectCollection(row.dataset.openCollection);
+	}));
+	$('#collectionBrowser').innerHTML = collections.length
+		? collections.map((collection) => `<button class="browser-item" type="button" data-collection="${escapeHtml(collection.id)}"><strong>${escapeHtml(collection.id)}</strong><span>${collection.documentCount ?? 0}</span></button>`).join('')
+		: empty;
 	$$('.browser-item').forEach((item) => item.addEventListener('click', () => selectCollection(item.dataset.collection)));
+	applyCollectionFilter();
 }
 
 async function loadSummary() {
 	$('#lastUpdated').textContent = 'Refreshing...';
 	try {
 		const response = await fetch('/api/admin/summary');
-		if (response.status === 401) {
-			window.location.href = '/admin/login?returnTo=/admin';
-			return;
-		}
+		if (checkAuth(response)) return;
 		if (!response.ok) throw new Error('Summary unavailable');
 		state.summary = await response.json();
 	} catch (error) {
-		state.summary = { status: { connected: false, message: error.message === 'Summary unavailable' ? 'Admin authentication is required. Sign in again to continue.' : 'The admin API is unavailable. Start the server to view live data.' }, collections: [], totalDocuments: 0 };
+		state.summary = { status: { connected: false, message: error.message === 'Summary unavailable' ? 'Admin authentication is required. Sign in again to continue.' : 'The admin API is unavailable. Start the server to view live data.' }, collections: [], totalDocuments: 0, activity: [] };
 	}
 	state.collections = state.summary.collections || [];
 	$('#totalDocuments').textContent = (state.summary.totalDocuments || 0).toLocaleString();
 	setConnectionState(state.summary);
 	renderCollections();
+	renderActivityChart(state.summary.activity || []);
 	$('#lastUpdated').textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
 }
 
@@ -63,14 +167,12 @@ async function selectCollection(name) {
 	state.activeCollection = name;
 	$$('.browser-item').forEach((item) => item.classList.toggle('is-active', item.dataset.collection === name));
 	$('#documentTitle').textContent = name;
+	$('#documentCount').textContent = '...';
 	$('#documentTable').innerHTML = '<div class="loading-row">Loading documents</div>';
 	try {
 		const limit = $('#documentLimit').value;
 		const response = await fetch(`/api/admin/collections/${encodeURIComponent(name)}?limit=${limit}`);
-		if (response.status === 401) {
-			window.location.href = '/admin/login?returnTo=/admin';
-			return;
-		}
+		if (checkAuth(response)) return;
 		if (!response.ok) throw new Error('Documents unavailable');
 		const result = await response.json();
 		$('#documentCount').textContent = `${result.count} shown`;
@@ -88,13 +190,104 @@ async function selectCollection(name) {
 }
 
 function switchView(view, updateUrl = true) {
+	if (!VIEW_LABELS[view]) view = 'overview';
+	state.view = view;
 	$$('.nav-item[data-view]').forEach((item) => item.classList.toggle('is-active', item.dataset.view === view));
+	$$('.mobile-view-tab[data-view]').forEach((item) => item.classList.toggle('is-active', item.dataset.view === view));
 	$$('.view-panel').forEach((panel) => panel.classList.toggle('is-visible', panel.dataset.panel === view));
-	$('#viewCrumb').textContent = view[0].toUpperCase() + view.slice(1);
-	$('#pageTitle').textContent = view === 'overview' ? 'Good morning, admin.' : view[0].toUpperCase() + view.slice(1);
+	$('#viewCrumb').textContent = VIEW_LABELS[view];
+	$('#pageTitle').textContent = view === 'overview' ? greetingForNow() : VIEW_LABELS[view];
 	if (updateUrl && window.location.pathname !== `/admin/${view}`) window.history.pushState({}, '', `/admin/${view}`);
-	if (view === 'balances') loadBalances();
+	if (view === 'activity') loadActivity();
+	if (view === 'balances') {
+		if (!state.ranksLoaded) loadRankOptions();
+		loadBalances();
+	}
 	if (view === 'shop') loadShopItems();
+	if (view === 'collections') applyCollectionFilter();
+}
+
+function describeLog(log) {
+	const details = log.details || {};
+	const target = log.targetId || '';
+	switch (log.action) {
+		case 'balance.set':
+			return `${target}: new balance ${Number(details.newBalance || 0).toLocaleString()}.`;
+		case 'account.password.reset':
+			return `Password reset for ${target}.`;
+		case 'account.rank.update':
+			return `${target}: rank set to ${details.newRank?.label || details.newRank || 'member'}.`;
+		case 'rank.giveaway.create':
+			return `${details.keysGenerated || details.count || 1} ${String(details.rank || '').toUpperCase()} key(s) generated for giveaways.`;
+		case 'shop.item.create':
+			return `${details.name || target} created (${details.period || 'weekly'}, price ${details.price ?? '—'}).`;
+		case 'shop.item.update':
+			return `Updated ${target}${details.changes ? `: ${Object.keys(details.changes).join(', ')}` : ''}.`;
+		case 'shop.item.delete':
+			return `Deleted shop item ${target}.`;
+		case 'donation.approve':
+			return `Approved donation ${target}.`;
+		default: {
+			const entries = Object.entries(details).filter(([, value]) => value !== null && value !== undefined && value !== '');
+			return entries.length ? `${target ? `${target}: ` : ''}${entries.map(([key, value]) => `${key} ${typeof value === 'object' ? JSON.stringify(value) : value}`).join(', ')}` : target;
+		}
+	}
+}
+
+async function loadActivity() {
+	const container = $('#activityList');
+	if (!container) return;
+	container.innerHTML = '<div class="loading-row">Loading activity</div>';
+	try {
+		const response = await fetch('/api/admin/activity?limit=50');
+		if (checkAuth(response)) return;
+		if (!response.ok) throw new Error('Could not load activity log.');
+		const result = await response.json();
+		const logs = result.logs || [];
+		if (!logs.length) {
+			container.innerHTML = '<div class="empty-state"><span class="empty-icon">◷</span><strong>No activity recorded yet</strong><p>Admin actions will appear here as they happen.</p></div>';
+			return;
+		}
+		container.innerHTML = logs.map((log) => {
+			const title = ACTION_LABELS[log.action] || String(log.action || 'Admin action').replace(/\./g, ' ');
+			const time = log.createdAt ? new Date(log.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+			return `<div class="activity-item"><span class="activity-icon">${ACTION_ICONS[log.action] || '✓'}</span><div><strong>${escapeHtml(title)}</strong><p>${escapeHtml(describeLog(log))}${log.actor ? ` · by ${escapeHtml(log.actor)}` : ''}</p></div><time>${escapeHtml(time)}</time></div>`;
+		}).join('');
+	} catch (error) {
+		container.innerHTML = `<div class="empty-state"><span class="empty-icon">!</span><strong>Could not load activity</strong><p>${escapeHtml(error.message)}</p></div>`;
+	}
+}
+
+function setShopStatus(message, type = '') {
+	const status = $('#shopItemStatus');
+	if (!status) return;
+	status.textContent = message;
+	status.className = `balance-status${type ? ` is-${type}` : ''}`;
+}
+
+async function toggleShopItem(id, active) {
+	const response = await fetch(`/api/admin/shop/items/${encodeURIComponent(id)}`, {
+		method: 'PATCH',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ active: !active }),
+	});
+	if (checkAuth(response)) return;
+	const result = await response.json().catch(() => ({}));
+	if (!response.ok) throw new Error(result.error || 'Could not update shop item.');
+	await setShopStatus(`${result.item?.name || 'Item'} is now ${result.item?.active === false ? 'inactive' : 'active'}.`, 'success');
+	await loadShopItems();
+	showToast('Shop rotation updated');
+}
+
+async function deleteShopItem(id) {
+	if (!window.confirm('Delete this shop item? Accounts that bought it keep the cosmetic.')) return;
+	const response = await fetch(`/api/admin/shop/items/${encodeURIComponent(id)}`, { method: 'DELETE' });
+	if (checkAuth(response)) return;
+	const result = await response.json().catch(() => ({}));
+	if (!response.ok) throw new Error(result.error || 'Could not delete shop item.');
+	await setShopStatus('Shop item deleted.', 'success');
+	await loadShopItems();
+	showToast('Shop item deleted');
 }
 
 async function loadShopItems() {
@@ -102,20 +295,18 @@ async function loadShopItems() {
 	if (!rows) return;
 	try {
 		const response = await fetch('/api/admin/shop/items');
+		if (checkAuth(response)) return;
 		const result = await response.json();
 		if (!response.ok) throw new Error(result.error || 'Could not load shop items.');
-		rows.innerHTML = result.items.length ? result.items.map((item) => `<tr><td>${escapeHtml(item.icon)} ${escapeHtml(item.name)}<small>${escapeHtml(item.type)}</small></td><td>${escapeHtml(item.period)}</td><td>${item.price === null ? '—' : Number(item.price).toLocaleString()}</td><td>${item.active ? 'Yes' : 'No'}</td><td><button class="text-button shop-delete" data-id="${escapeHtml(item.id)}">Delete</button></td></tr>`).join('') : '<tr><td colspan="5">No custom shop items yet.</td></tr>';
-		$$('.shop-delete').forEach((button) => button.addEventListener('click', async () => {
-			if (!window.confirm('Delete this shop item?')) return;
-			const deleteResponse = await fetch(`/api/admin/shop/items/${encodeURIComponent(button.dataset.id)}`, { method: 'DELETE' });
-			if (!deleteResponse.ok) {
-				const error = await deleteResponse.json();
-				throw new Error(error.error || 'Could not delete shop item.');
-			}
-			loadShopItems();
-		}));
+		const items = result.items || [];
+		rows.innerHTML = items.length
+			? items.map((item) => {
+				const active = item.active !== false;
+				return `<tr><td>${escapeHtml(item.icon || '')} ${escapeHtml(item.name)}<small>${escapeHtml(item.type)}${item.cosmeticId ? ` · ${escapeHtml(item.cosmeticId)}` : ''}</small></td><td class="cell-capitalize">${escapeHtml(item.period)}</td><td>${item.price === null || item.price === undefined ? '—' : Number(item.price).toLocaleString()}</td><td>${item.rotationLimit ?? 3}</td><td><span class="status-pill ${active ? 'is-on' : 'is-off'}">${active ? 'Active' : 'Inactive'}</span></td><td class="row-actions"><button class="shop-toggle" type="button" data-id="${escapeHtml(item.id)}" data-active="${active ? 'true' : 'false'}">${active ? 'Deactivate' : 'Activate'}</button><button class="shop-delete" type="button" data-id="${escapeHtml(item.id)}">Delete</button></td></tr>`;
+			}).join('')
+			: '<tr><td colspan="6">No custom shop items yet.</td></tr>';
 	} catch (error) {
-		rows.innerHTML = `<tr><td colspan="5">${escapeHtml(error.message)}</td></tr>`;
+		rows.innerHTML = `<tr><td colspan="6">${escapeHtml(error.message)}</td></tr>`;
 	}
 }
 
@@ -130,9 +321,12 @@ async function loadBalances() {
 	if (!rows) return;
 	try {
 		const response = await fetch('/api/admin/balances');
+		if (checkAuth(response)) return;
 		if (!response.ok) throw new Error('Could not load balances.');
 		const result = await response.json();
-		rows.innerHTML = result.balances.length ? result.balances.map((record) => `<tr><td>${escapeHtml(record.username)}</td><td>${Number(record.balance || 0).toLocaleString()}</td><td>${record.updatedAt ? new Date(record.updatedAt).toLocaleString() : '—'}</td></tr>`).join('') : '<tr><td colspan="3">No server balances have been set.</td></tr>';
+		rows.innerHTML = result.balances.length
+			? result.balances.map((record) => `<tr><td>${escapeHtml(record.username)}</td><td>${Number(record.balance || 0).toLocaleString()}</td><td>${record.updatedAt ? new Date(record.updatedAt).toLocaleString() : '—'}</td></tr>`).join('')
+			: '<tr><td colspan="3">No server balances have been set.</td></tr>';
 	} catch (error) {
 		rows.innerHTML = `<tr><td colspan="3">${escapeHtml(error.message)}</td></tr>`;
 	}
@@ -144,28 +338,123 @@ async function loadRankOptions() {
 	if (!rankSelect || !badgeSelect) return;
 	try {
 		const response = await fetch('/api/admin/ranks');
+		if (checkAuth(response)) return;
 		if (!response.ok) throw new Error('Could not load ranks.');
 		const result = await response.json();
 		rankSelect.innerHTML = Object.entries(result.ranks).map(([id, rank]) => `<option value="${escapeHtml(id)}">${escapeHtml(rank.label)}</option>`).join('');
 		badgeSelect.innerHTML = Object.entries(result.badges).map(([id, badge]) => `<button type="button" class="badge-toggle" data-badge="${escapeHtml(id)}" aria-pressed="false">${escapeHtml(badge.icon || '')} ${escapeHtml(badge.label)}</button>`).join('');
-		$$('.badge-toggle').forEach((button) => button.addEventListener('click', () => {
-			const selected = button.getAttribute('aria-pressed') === 'true';
-			button.setAttribute('aria-pressed', String(!selected));
-			button.classList.toggle('is-selected', !selected);
-		}));
+		state.ranksLoaded = true;
+		if (!rankSelect.dataset.bound) {
+			rankSelect.dataset.bound = '1';
+			rankSelect.addEventListener('change', () => { state.rankEditVersion += 1; state.rankDirty = true; });
+		}
+		if (!badgeSelect.dataset.bound) {
+			badgeSelect.dataset.bound = '1';
+			badgeSelect.addEventListener('click', (event) => {
+				const button = event.target.closest('.badge-toggle');
+				if (!button) return;
+				const selected = button.getAttribute('aria-pressed') === 'true';
+				button.setAttribute('aria-pressed', String(!selected));
+				button.classList.toggle('is-selected', !selected);
+				state.rankEditVersion += 1;
+				state.rankDirty = true;
+			});
+		}
 	} catch (error) {
 		$('#rankStatus').textContent = error.message;
 		$('#rankStatus').className = 'balance-status is-error';
 	}
 }
 
+function applyRankAccount(account) {
+	const rankSelect = $('#rankSelect');
+	const badgeSelect = $('#badgeSelect');
+	if (rankSelect && account.rankId && [...rankSelect.options].some((option) => option.value === account.rankId)) {
+		rankSelect.value = account.rankId;
+	}
+	const badges = Array.isArray(account.badges) ? account.badges.map((badge) => (typeof badge === 'string' ? badge : badge.id)) : [];
+	$$('.badge-toggle').forEach((button) => {
+		const selected = badges.includes(button.dataset.badge);
+		button.setAttribute('aria-pressed', String(selected));
+		button.classList.toggle('is-selected', selected);
+	});
+}
+
+async function lookupRankAccount(identifier, { quiet = false, force = false } = {}) {
+	const value = String(identifier || '').trim();
+	const status = $('#rankStatus');
+	if (!value) return null;
+	if (!state.ranksLoaded) await loadRankOptions();
+	const seq = ++state.rankLookupSeq;
+	const editVersion = state.rankEditVersion;
+	try {
+		const response = await fetch(`/api/admin/accounts/lookup?identifier=${encodeURIComponent(value)}`);
+		if (checkAuth(response)) return null;
+		const result = await response.json().catch(() => ({}));
+		if (!response.ok) throw new Error(result.error || 'Could not load account.');
+		// Do not overwrite choices the admin made while the lookup was in flight.
+		if (seq !== state.rankLookupSeq || (!force && state.rankEditVersion !== editVersion)) return null;
+		applyRankAccount(result.account);
+		state.rankLoadedFor = value.toLowerCase();
+		state.rankDirty = false;
+		if (!quiet) {
+			const badgeLabels = (result.account.badges || []).map((badge) => badge.label || badge);
+			status.textContent = `Loaded ${result.account.username}: ${result.account.rank?.label || 'Member'}${badgeLabels.length ? `, badges: ${badgeLabels.join(', ')}` : ', no badges'}.`;
+			status.className = 'balance-status';
+		}
+		return result.account;
+	} catch (error) {
+		if (!quiet) {
+			status.textContent = error.message;
+			status.className = 'balance-status is-error';
+		}
+		return null;
+	}
+}
+
+async function refreshActiveView() {
+	await loadSummary();
+	if (state.view === 'balances') await loadBalances();
+	if (state.view === 'shop') await loadShopItems();
+	if (state.view === 'activity') await loadActivity();
+	if (state.view === 'collections' && state.activeCollection) await selectCollection(state.activeCollection);
+}
+
 function setupInteractions() {
-	$$('.nav-item[data-view]').forEach((item) => item.addEventListener('click', () => switchView(item.dataset.view)));
+	$$('.nav-item[data-view], .mobile-view-tab[data-view]').forEach((item) => item.addEventListener('click', () => switchView(item.dataset.view)));
 	$$('[data-go="collections"]').forEach((item) => item.addEventListener('click', () => switchView('collections')));
-	$('#refreshButton').addEventListener('click', () => { loadSummary(); showToast('Dashboard refreshed'); });
-	$('#refreshCta').addEventListener('click', () => { loadSummary(); showToast('Dashboard refreshed'); });
-	$('#reloadCollections').addEventListener('click', () => { loadSummary(); showToast('Collections reloaded'); });
+	$('#refreshButton').addEventListener('click', async () => { await refreshActiveView(); showToast('Dashboard refreshed'); });
+	$('#refreshCta').addEventListener('click', async () => { await refreshActiveView(); showToast('Dashboard refreshed'); });
+	$('#activityButton').addEventListener('click', () => switchView('activity'));
+	$('#reloadCollections').addEventListener('click', async () => {
+		await loadSummary();
+		if (state.activeCollection) await selectCollection(state.activeCollection);
+		showToast('Collections reloaded');
+	});
+	$$('#logoutButton, #mobileLogoutButton').forEach((button) => button.addEventListener('click', async () => {
+		try {
+			await fetch('/api/admin/logout', { method: 'POST' });
+		} finally {
+			window.location.href = '/admin/login';
+		}
+	}));
 	$('#documentLimit').addEventListener('change', () => { if (state.activeCollection) selectCollection(state.activeCollection); });
+	$('#shopItemRows')?.addEventListener('click', async (event) => {
+		const toggleButton = event.target.closest('.shop-toggle');
+		const deleteButton = event.target.closest('.shop-delete');
+		if (!toggleButton && !deleteButton) return;
+		const button = toggleButton || deleteButton;
+		button.disabled = true;
+		try {
+			if (toggleButton) await toggleShopItem(toggleButton.dataset.id, toggleButton.dataset.active === 'true');
+			else await deleteShopItem(deleteButton.dataset.id);
+		} catch (error) {
+			await setShopStatus(error.message, 'error');
+			showToast(error.message);
+		} finally {
+			button.disabled = false;
+		}
+	});
 	$('#balanceForm')?.addEventListener('submit', async (event) => {
 		event.preventDefault();
 		const status = $('#balanceStatus');
@@ -176,11 +465,13 @@ function setupInteractions() {
 		status.className = 'balance-status';
 		try {
 			const response = await fetch('/api/admin/balances', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(formData)) });
+			if (checkAuth(response)) return;
 			const result = await response.json();
 			if (!response.ok) throw new Error(result.retryAfterSeconds ? `${result.error} Try again in ${result.retryAfterSeconds}s.` : result.error || 'Could not save balance.');
 			status.textContent = `${result.username} now has ${Number(result.balance).toLocaleString()} Sakura coins.`;
 			status.className = 'balance-status is-success';
 			loadBalances();
+			loadSummary();
 		} catch (error) {
 			status.textContent = error.message;
 			status.className = 'balance-status is-error';
@@ -199,12 +490,15 @@ function setupInteractions() {
 		status.className = 'balance-status';
 		try {
 			const response = await fetch('/api/admin/shop/items', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) });
+			if (checkAuth(response)) return;
 			const result = await response.json();
 			if (!response.ok) throw new Error(result.error || 'Could not create shop item.');
 			status.textContent = `${result.item.name} added. Rotation is automatic.`;
 			status.className = 'balance-status is-success';
 			form.reset();
-			loadShopItems();
+			await loadShopItems();
+			loadSummary();
+			showToast('Shop item created');
 		} catch (error) {
 			status.textContent = error.message;
 			status.className = 'balance-status is-error';
@@ -223,6 +517,7 @@ function setupInteractions() {
 		status.className = 'balance-status';
 		try {
 			const response = await fetch('/api/admin/accounts/reset-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(formData)) });
+			if (checkAuth(response)) return;
 			const result = await response.json();
 			if (!response.ok) throw new Error(result.error || 'Could not reset password.');
 			status.textContent = `Password reset for ${result.account.username}.`;
@@ -235,22 +530,38 @@ function setupInteractions() {
 			submit.disabled = false;
 		}
 	});
+	$('#rankIdentifier')?.addEventListener('input', (event) => {
+		state.rankEditVersion += 1;
+		state.rankDirty = false;
+		if (state.rankLoadedFor && event.target.value.trim().toLowerCase() !== state.rankLoadedFor) state.rankLoadedFor = null;
+	});
+	$('#rankIdentifier')?.addEventListener('change', (event) => {
+		const value = event.target.value.trim();
+		if (value) lookupRankAccount(value);
+	});
 	$('#rankForm')?.addEventListener('submit', async (event) => {
 		event.preventDefault();
 		const form = event.currentTarget;
 		const status = $('#rankStatus');
-		const badges = $$('.badge-toggle[aria-pressed="true"]').map((button) => button.dataset.badge);
 		const submit = form.querySelector('button');
 		submit.disabled = true;
-		status.textContent = 'Saving rank...';
+		status.textContent = 'Loading account and saving rank...';
 		status.className = 'balance-status';
-		try {
+					try {
+			const identifier = String(new FormData(form).get('identifier') || '').trim();
+			if (identifier.toLowerCase() !== state.rankLoadedFor && !state.rankDirty) {
+				await lookupRankAccount(identifier, { quiet: true, force: true });
+			}
 			const values = Object.fromEntries(new FormData(form));
+			const badges = $$('.badge-toggle[aria-pressed="true"]').map((button) => button.dataset.badge);
 			const response = await fetch('/api/admin/accounts/rank', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...values, badges }) });
+			if (checkAuth(response)) return;
 			const result = await response.json();
 			if (!response.ok) throw new Error(result.error || 'Could not save rank.');
-			status.textContent = `${result.account.username} is now ${result.account.rank.label}.`;
+			const badgeLabels = (result.account.badges || []).map((badge) => badge.label || badge);
+			status.textContent = `${result.account.username} is now ${result.account.rank.label}${badgeLabels.length ? ` with badges: ${badgeLabels.join(', ')}` : ''}.`;
 			status.className = 'balance-status is-success';
+			state.rankLoadedFor = null;
 			form.reset();
 			$$('.badge-toggle').forEach((button) => {
 				button.setAttribute('aria-pressed', 'false');
@@ -279,6 +590,7 @@ function setupInteractions() {
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify(Object.fromEntries(new FormData(form))),
 			});
+			if (checkAuth(response)) return;
 			const responseText = await response.text();
 			let result;
 			try {
@@ -287,10 +599,13 @@ function setupInteractions() {
 				throw new Error(`The admin API returned HTML instead of JSON (HTTP ${response.status}). Restart the server and try again.`);
 			}
 			if (!response.ok) throw new Error(result.error || 'Could not generate keys.');
-			status.textContent = `${result.keys.length} ${result.rank.toUpperCase()} key(s) generated.`;
+			const keys = Array.isArray(result.keys) ? result.keys : [];
+			status.textContent = `${keys.length} ${String(result.rank || '').toUpperCase()} key(s) generated.`;
 			status.className = 'balance-status is-success';
-			output.textContent = result.keys.join('\n');
-			output.hidden = false;
+			output.textContent = keys.join('\n');
+			output.hidden = !keys.length;
+			loadSummary();
+			showToast('Giveaway keys generated');
 		} catch (error) {
 			status.textContent = error.message;
 			status.className = 'balance-status is-error';
@@ -298,11 +613,16 @@ function setupInteractions() {
 			submit.disabled = false;
 		}
 	});
-	$('#globalSearch').addEventListener('input', (event) => {
-		const query = event.target.value.toLowerCase();
-		$$('.browser-item').forEach((item) => { item.hidden = !item.dataset.collection.toLowerCase().includes(query); });
+	$('#globalSearch').addEventListener('input', () => {
+		if (state.view !== 'collections') switchView('collections');
+		applyCollectionFilter();
 	});
-	window.addEventListener('keydown', (event) => { if (event.key === '/' && document.activeElement.tagName !== 'INPUT') { event.preventDefault(); $('#globalSearch').focus(); } });
+	window.addEventListener('keydown', (event) => {
+		if (event.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
+			event.preventDefault();
+			$('#globalSearch').focus();
+		}
+	});
 }
 
 setupInteractions();

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8"> 
+    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Admin — sakura.xyz</title>
     <link rel="icon" href="/favicon.ico">
@@ -9,35 +9,66 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/admin-assets/adminPanel.css?v=20261210b">
-<style>[hidden]{display:none!important}</style>
+    <link rel="stylesheet" href="/admin-assets/adminPanel.css?v=20261218a">
+    <style>[hidden]{display:none!important}</style>
 </head>
 <body>
     <div class="app-shell">
         <aside class="sidebar">
             <a class="brand" href="/"><span class="brand-mark">🌸</span><span class="brand-word">sakura<span class="brand-accent">.xyz</span></span></a>
-            <div class="workspace-switcher"><span class="status-dot"></span><span><small>Workspace</small><strong>Production</strong></span><span class="chevron">⌄</span></div>
+            <div class="workspace-switcher"><span class="status-dot"></span><span><small>Workspace</small><strong>Production</strong></span></div>
             <nav class="section-links" aria-label="Sakura sections"><a class="is-active" href="/admin">Admin</a><a href="/shop">Shop</a><a href="/profile">Profile</a></nav>
-            <nav class="nav-list">
+            <nav class="nav-list" aria-label="Admin views">
                 <p class="nav-label">Workspace</p>
-                <button class="nav-item is-active" data-view="overview"><span class="nav-icon">⌂</span>Overview</button>
-                <button class="nav-item" data-view="collections"><span class="nav-icon">▦</span>Collections</button>
-                <button class="nav-item" data-view="activity"><span class="nav-icon">◷</span>Activity log</button>
-                <button class="nav-item" data-view="balances"><span class="nav-icon">◉</span>User balances</button>
-                <button class="nav-item" data-view="shop"><span class="nav-icon">✦</span>Shop rotation</button>
+                <button class="nav-item is-active" data-view="overview" type="button"><span class="nav-icon">⌂</span>Overview</button>
+                <button class="nav-item" data-view="collections" type="button"><span class="nav-icon">▦</span>Collections</button>
+                <button class="nav-item" data-view="activity" type="button"><span class="nav-icon">◷</span>Activity log</button>
+                <button class="nav-item" data-view="balances" type="button"><span class="nav-icon">◉</span>User balances</button>
+                <button class="nav-item" data-view="shop" type="button"><span class="nav-icon">✦</span>Shop rotation</button>
                 <p class="nav-label">Site tools</p>
                 <a class="nav-item" href="/upload"><span class="nav-icon">＋</span>Upload a pack</a>
                 <a class="nav-item" href="/packs"><span class="nav-icon">▤</span>Browse packs</a>
                 <a class="nav-item" href="/discover"><span class="nav-icon">✦</span>Discover</a>
                 <a class="nav-item" href="/dashboard"><span class="nav-icon">◉</span>User dashboard</a>
             </nav>
-            <div class="sidebar-footer"><a href="/" class="back-link">← Back to site</a><div class="admin-chip"><span class="avatar">A</span><span><strong>Administrator</strong><small>Site manager</small></span></div></div>
+            <div class="sidebar-footer">
+                <a href="/" class="back-link">← Back to site</a>
+                <div class="admin-chip"><span class="avatar">A</span><span><strong>Administrator</strong><small>Site manager</small></span></div>
+                <button class="logout-button" id="logoutButton" type="button">Sign out</button>
+            </div>
         </aside>
         <main class="main-content">
-            <header class="topbar"><div class="mobile-brand"><span class="brand-mark">🌸</span><span class="brand-word">sakura<span class="brand-accent">.xyz</span></span></div><label class="global-search"><span>⌕</span><input id="globalSearch" type="search" placeholder="Search collections and documents"><kbd>/</kbd></label><div class="topbar-actions"><span class="live-label"><span class="status-dot"></span> System live</span><button class="icon-button" id="refreshButton" title="Refresh data">↻</button><button class="icon-button" title="Notifications">♢</button></div></header>
+            <header class="topbar">
+                <div class="mobile-brand"><span class="brand-mark">🌸</span><span class="brand-word">sakura<span class="brand-accent">.xyz</span></span></div>
+                <label class="global-search"><span>⌕</span><input id="globalSearch" type="search" placeholder="Filter collections" aria-label="Filter collections"><kbd>/</kbd></label>
+                <div class="topbar-actions">
+                    <span class="live-label"><span class="status-dot"></span> System live</span>
+                    <button class="icon-button" id="refreshButton" title="Refresh data" aria-label="Refresh data" type="button">↻</button>
+                    <button class="icon-button" id="activityButton" title="Open activity log" aria-label="Open activity log" type="button">◷</button>
+                </div>
+            </header>
+            <nav class="mobile-views" aria-label="Admin sections">
+                <button class="mobile-view-tab is-active" data-view="overview" type="button">Overview</button>
+                <button class="mobile-view-tab" data-view="collections" type="button">Collections</button>
+                <button class="mobile-view-tab" data-view="activity" type="button">Activity</button>
+                <button class="mobile-view-tab" data-view="balances" type="button">Balances</button>
+                <button class="mobile-view-tab" data-view="shop" type="button">Shop</button>
+                <button class="mobile-view-tab mobile-logout" id="mobileLogoutButton" type="button">Sign out</button>
+            </nav>
             <div class="content-wrap">
-                <section class="page-heading"><div><p class="eyebrow">Control room / <span id="viewCrumb">Overview</span></p><h1 id="pageTitle">Good morning, admin.</h1><p class="subheading">Keep an eye on your texture pack library and the people shaping it.</p></div><div class="heading-actions"><span class="last-updated" id="lastUpdated">Waiting for data</span><button class="button button-primary" id="refreshCta">Refresh dashboard <span>↻</span></button></div></section>
+                <section class="page-heading">
+                    <div>
+                        <p class="eyebrow">Control room / <span id="viewCrumb">Overview</span></p>
+                        <h1 id="pageTitle">Good morning, admin.</h1>
+                        <p class="subheading">Keep an eye on your texture pack library and the people shaping it.</p>
+                    </div>
+                    <div class="heading-actions">
+                        <span class="last-updated" id="lastUpdated">Waiting for data</span>
+                        <button class="button button-primary" id="refreshCta" type="button">Refresh dashboard <span>↻</span></button>
+                    </div>
+                </section>
                 <div id="connectionNotice" class="connection-notice" hidden></div>
+
                 <section class="view-panel is-visible" data-panel="overview">
                     <div class="stat-grid">
                         <article class="stat-card"><p>Total documents</p><strong id="totalDocuments">--</strong><small>Across connected collections</small></article>
@@ -45,19 +76,148 @@
                         <article class="stat-card"><p>Data source</p><strong id="dataSource">--</strong><small id="dataSourceDetail">Checking connection</small></article>
                         <article class="stat-card"><p>Admin access</p><strong>Active</strong><small>Protected workspace</small></article>
                     </div>
-                    <div class="dashboard-grid"><article class="panel"><div class="panel-heading"><div><p class="eyebrow">Data overview</p><h2>Collections</h2></div><button class="text-button" data-go="collections">View all →</button></div><div id="collectionList" class="collection-list"><div class="loading-row">Loading collections</div></div></article><article class="panel"><div class="panel-heading"><div><p class="eyebrow">Shortcuts</p><h2>Quick actions</h2></div></div><div class="quick-actions"><a href="/upload" class="quick-action"><span>＋</span><strong>Upload texture pack</strong><small>Add a new pack to the library</small></a><a href="/packs" class="quick-action"><span>▤</span><strong>Review pack library</strong><small>Browse every published pack</small></a><a href="/search" class="quick-action"><span>⌕</span><strong>Search the site</strong><small>Find packs and content quickly</small></a></div></article></div>
-                    <div class="bottom-grid"><article class="panel chart-panel"><div class="panel-heading"><div><p class="eyebrow">At a glance</p><h2>Workspace activity</h2></div><span>Last 7 days</span></div><div class="bar-chart"><i style="--size:38%"></i><i style="--size:54%"></i><i style="--size:47%"></i><i style="--size:72%"></i><i style="--size:61%"></i><i style="--size:89%"></i><i style="--size:76%"></i></div><div class="chart-labels"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div><p class="chart-note">Visual placeholder until event analytics are connected.</p></article><article class="panel status-panel"><div class="panel-heading"><div><p class="eyebrow">Health check</p><h2>Services</h2></div><span class="healthy-pill" id="healthPill">Checking</span></div><div class="service-row"><span class="service-bullet"></span><span><strong>Application server</strong><small>Express runtime</small></span><b>Online</b></div><div class="service-row"><span class="service-bullet" id="databaseBullet"></span><span><strong>Database</strong><small id="databaseKind">Connection pending</small></span><b id="databaseStatus">Checking</b></div><div class="service-row"><span class="service-bullet"></span><span><strong>File uploads</strong><small>MCPE and image storage</small></span><b>Ready</b></div></article></div>
+                    <div class="dashboard-grid">
+                        <article class="panel">
+                            <div class="panel-heading"><div><p class="eyebrow">Data overview</p><h2>Collections</h2></div><button class="text-button" data-go="collections" type="button">View all →</button></div>
+                            <div id="collectionList" class="collection-list"><div class="loading-row">Loading collections</div></div>
+                        </article>
+                        <article class="panel">
+                            <div class="panel-heading"><div><p class="eyebrow">Shortcuts</p><h2>Quick actions</h2></div></div>
+                            <div class="quick-actions">
+                                <a href="/upload" class="quick-action"><span>＋</span><strong>Upload texture pack</strong><small>Add a new pack to the library</small></a>
+                                <a href="/packs" class="quick-action"><span>▤</span><strong>Review pack library</strong><small>Browse every published pack</small></a>
+                                <a href="/search" class="quick-action"><span>⌕</span><strong>Search the site</strong><small>Find packs and content quickly</small></a>
+                            </div>
+                        </article>
+                    </div>
+                    <div class="bottom-grid">
+                        <article class="panel chart-panel">
+                            <div class="panel-heading"><div><p class="eyebrow">At a glance</p><h2>Admin activity</h2></div><span>Last 7 days</span></div>
+                            <div class="bar-chart" id="activityChart" aria-label="Admin actions per day for the last 7 days"></div>
+                            <div class="chart-labels" id="activityLabels"></div>
+                            <p class="chart-note" id="activityNote">Loading activity counts.</p>
+                        </article>
+                        <article class="panel status-panel">
+                            <div class="panel-heading"><div><p class="eyebrow">Health check</p><h2>Services</h2></div><span class="healthy-pill" id="healthPill">Checking</span></div>
+                            <div class="service-row"><span class="service-bullet"></span><span><strong>Application server</strong><small>Express runtime</small></span><b>Online</b></div>
+                            <div class="service-row"><span class="service-bullet off" id="databaseBullet"></span><span><strong>Database</strong><small id="databaseKind">Connection pending</small></span><b id="databaseStatus">Checking</b></div>
+                            <div class="service-row"><span class="service-bullet"></span><span><strong>File uploads</strong><small>MCPE and image storage</small></span><b>Ready</b></div>
+                        </article>
+                    </div>
                 </section>
-                <section class="view-panel" data-panel="collections"><div class="section-toolbar"><div><p class="eyebrow">Data explorer</p><h2>Collections</h2><p class="subheading">Inspect the records available to the application.</p></div><div class="toolbar-actions"><select id="documentLimit" aria-label="Documents per page"><option value="10">10 records</option><option value="25" selected>25 records</option><option value="50">50 records</option></select><button class="button button-secondary" id="reloadCollections">↻ Reload</button></div></div><div class="explorer-layout"><div class="panel collection-browser"><div class="browser-heading"><strong>All collections</strong><span id="browserCount">0</span></div><div id="collectionBrowser" class="browser-list"><div class="loading-row">Loading</div></div></div><div class="panel document-viewer"><div class="browser-heading"><strong id="documentTitle">Select a collection</strong><span id="documentCount">--</span></div><div id="documentTable" class="empty-state"><span class="empty-icon">▦</span><strong>Choose a collection</strong><p>Records will appear here when you select one.</p></div></div></div></section>
-                <section class="view-panel" data-panel="activity"><div class="section-toolbar"><div><p class="eyebrow">Audit trail</p><h2>Activity log</h2><p class="subheading">A concise record of the actions available in this workspace.</p></div><span class="healthy-pill">Read-only view</span></div><div class="panel activity-list"><div class="activity-item"><span class="activity-icon">✓</span><div><strong>Admin panel initialized</strong><p>Control room loaded and ready to inspect site data.</p></div><time>Now</time></div><div class="activity-item"><span class="activity-icon">↗</span><div><strong>Public routes available</strong><p>Upload, packs, discover, search, and dashboard links are connected.</p></div><time>Now</time></div><div class="activity-item"><span class="activity-icon">◷</span><div><strong>Analytics pending</strong><p>Event history will appear when an analytics source is configured.</p></div><time>Pending</time></div></div></section>
-                <section class="view-panel" data-panel="balances"><div class="section-toolbar"><div><p class="eyebrow">Account controls</p><h2>User access</h2><p class="subheading">Manage balances, passwords, and community ranks.</p></div></div><div class="panel balance-panel"><form id="balanceForm" class="balance-form"><label>Username<input id="balanceUsername" name="username" type="text" required placeholder="sakura"></label><label>New balance<input id="balanceAmount" name="balance" type="number" min="0" max="1000000000" step="1" required placeholder="1200"></label><button class="button button-primary" type="submit">Set balance</button></form><p id="balanceStatus" class="balance-status" role="status"></p><div class="balance-table-wrap"><table class="balance-table"><thead><tr><th>Username</th><th>Balance</th><th>Last updated</th></tr></thead><tbody id="balanceRows"><tr><td colspan="3">Loading balances...</td></tr></tbody></table></div></div><div class="panel reset-panel"><div class="panel-heading"><div><p class="eyebrow">Credential reset</p><h2>Reset account password</h2></div></div><form id="passwordResetForm" class="password-reset-form"><label>Username or email<input name="identifier" type="text" required placeholder="sakurasupport"></label><label>New password<input name="password" type="password" minlength="8" required placeholder="At least 8 characters"></label><button class="button button-primary" type="submit">Reset password</button></form><p id="passwordResetStatus" class="balance-status" role="status"></p></div><div class="panel reset-panel"><div class="panel-heading"><div><p class="eyebrow">Community role</p><h2>Assign rank</h2></div></div><form id="rankForm" class="password-reset-form"><label>Username or email<input name="identifier" type="text" required placeholder="sakurasupport"></label><label>Rank<select name="rank" id="rankSelect" required></select></label><button class="button button-primary" type="submit">Save rank</button></form><div class="rank-badges-label"><span>Badges</span><div id="badgeSelect" class="badge-toggle-list" role="group" aria-label="Badges"></div><small>Click each badge to toggle multiple selections.</small></div>                <p id="rankStatus" class="balance-status" role="status"></p></div><div class="panel reset-panel"><div class="panel-heading"><div><p class="eyebrow">Giveaways</p><h2>Generate rank keys</h2></div></div><form id="giveawayKeyForm" class="password-reset-form"><label>Rank<select name="rank" required><option value="vip">VIP</option><option value="mvp">MVP</option><option value="donator">Donator</option></select></label><label>Quantity<input name="count" type="number" min="1" max="100" value="1" required></label><button class="button button-primary" type="submit">Generate keys</button></form><p id="giveawayKeyStatus" class="balance-status" role="status"></p><pre id="giveawayKeyOutput" class="giveaway-key-output" hidden></pre></div></section>
-                <section class="view-panel" data-panel="shop"><div class="section-toolbar"><div><p class="eyebrow">Shop management</p><h2>Shop rotation</h2><p class="subheading">Create items and let the shop automatically rotate active items by period.</p></div></div><div class="panel balance-panel"><form id="shopItemForm" class="password-reset-form"><label>Name<input name="name" required maxlength="80" placeholder="Cherry Blossom Frame"></label><label>Type<select name="type" required><option value="Avatar cosmetics" selected>Avatar cosmetics</option><option value="Backgrounds">Backgrounds</option><option value="Themes">Themes</option></select></label><label>Period<select name="period"><option value="daily">Daily</option><option value="weekly" selected>Weekly</option><option value="monthly">Monthly</option><option value="seasonal">Seasonal</option><option value="permanent">Permanent</option></select></label><label>Price<input name="price" type="number" min="0" step="1" placeholder="250"></label><label>Icon<input name="icon" maxlength="8" value="✦"></label><label>Color<input name="color" type="text" value="#f4c2d7" pattern="#[0-9a-fA-F]{6}"></label><label>Rotation slots<input name="rotationLimit" type="number" min="1" max="20" value="3"></label><label>Cosmetic ID (blank = automatic)<input name="cosmeticId" maxlength="50" placeholder="Leave blank to make one"></label><button class="button button-primary" type="submit">Create item</button></form><p id="shopItemStatus" class="balance-status" role="status"></p><div class="balance-table-wrap"><table class="balance-table"><thead><tr><th>Item</th><th>Period</th><th>Price</th><th>Active</th><th></th></tr></thead><tbody id="shopItemRows"><tr><td colspan="5">Loading shop items...</td></tr></tbody></table></div></div></section>
+
+                <section class="view-panel" data-panel="collections">
+                    <div class="section-toolbar">
+                        <div><p class="eyebrow">Data explorer</p><h2>Collections</h2><p class="subheading">Inspect the records available to the application.</p></div>
+                        <div class="toolbar-actions">
+                            <select id="documentLimit" aria-label="Documents per page"><option value="10">10 records</option><option value="25" selected>25 records</option><option value="50">50 records</option></select>
+                            <button class="button button-secondary" id="reloadCollections" type="button">↻ Reload</button>
+                        </div>
+                    </div>
+                    <div class="explorer-layout">
+                        <div class="panel collection-browser">
+                            <div class="browser-heading"><strong>All collections</strong><span id="browserCount">0</span></div>
+                            <div id="collectionBrowser" class="browser-list"><div class="loading-row">Loading</div></div>
+                        </div>
+                        <div class="panel document-viewer">
+                            <div class="browser-heading"><strong id="documentTitle">Select a collection</strong><span id="documentCount">--</span></div>
+                            <div id="documentTable" class="empty-state"><span class="empty-icon">▦</span><strong>Choose a collection</strong><p>Records will appear here when you select one.</p></div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="view-panel" data-panel="activity">
+                    <div class="section-toolbar">
+                        <div><p class="eyebrow">Audit trail</p><h2>Activity log</h2><p class="subheading">Recent admin actions recorded by the server.</p></div>
+                        <span class="healthy-pill">Read-only view</span>
+                    </div>
+                    <div class="panel activity-list" id="activityList"><div class="loading-row">Loading activity</div></div>
+                </section>
+
+                <section class="view-panel" data-panel="balances">
+                    <div class="section-toolbar">
+                        <div><p class="eyebrow">Account controls</p><h2>User access</h2><p class="subheading">Manage balances, passwords, and community ranks.</p></div>
+                    </div>
+                    <div class="panel balance-panel">
+                        <form id="balanceForm" class="balance-form">
+                            <label>Username<input id="balanceUsername" name="username" type="text" required placeholder="sakura" autocomplete="off"></label>
+                            <label>New balance<input id="balanceAmount" name="balance" type="number" min="0" max="1000000000" step="1" required placeholder="1200"></label>
+                            <button class="button button-primary" type="submit">Set balance</button>
+                        </form>
+                        <p id="balanceStatus" class="balance-status" role="status"></p>
+                        <div class="balance-table-wrap">
+                            <table class="balance-table">
+                                <thead><tr><th>Username</th><th>Balance</th><th>Last updated</th></tr></thead>
+                                <tbody id="balanceRows"><tr><td colspan="3">Loading balances...</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="panel reset-panel">
+                        <div class="panel-heading"><div><p class="eyebrow">Credential reset</p><h2>Reset account password</h2></div></div>
+                        <form id="passwordResetForm" class="password-reset-form">
+                            <label>Username or email<input name="identifier" type="text" required placeholder="sakurasupport" autocomplete="off"></label>
+                            <label>New password<input name="password" type="password" minlength="8" required placeholder="At least 8 characters" autocomplete="new-password"></label>
+                            <button class="button button-primary" type="submit">Reset password</button>
+                        </form>
+                        <p id="passwordResetStatus" class="balance-status" role="status"></p>
+                    </div>
+                    <div class="panel reset-panel">
+                        <div class="panel-heading"><div><p class="eyebrow">Community role</p><h2>Assign rank</h2></div></div>
+                        <form id="rankForm" class="password-reset-form">
+                            <label>Username or email<input id="rankIdentifier" name="identifier" type="text" required placeholder="sakurasupport" autocomplete="off"></label>
+                            <label>Rank<select name="rank" id="rankSelect" required></select></label>
+                            <button class="button button-primary" type="submit">Save rank</button>
+                        </form>
+                        <div class="rank-badges-label">
+                            <span>Badges</span>
+                            <div id="badgeSelect" class="badge-toggle-list" role="group" aria-label="Badges"></div>
+                            <small>Enter a username or email to load its current rank and badges. Click a badge to toggle it.</small>
+                        </div>
+                        <p id="rankStatus" class="balance-status" role="status"></p>
+                    </div>
+                    <div class="panel reset-panel">
+                        <div class="panel-heading"><div><p class="eyebrow">Giveaways</p><h2>Generate rank keys</h2></div></div>
+                        <form id="giveawayKeyForm" class="password-reset-form">
+                            <label>Rank<select name="rank" required><option value="vip">VIP</option><option value="mvp">MVP</option><option value="donator">Donator</option></select></label>
+                            <label>Quantity<input name="count" type="number" min="1" max="100" value="1" required></label>
+                            <button class="button button-primary" type="submit">Generate keys</button>
+                        </form>
+                        <p id="giveawayKeyStatus" class="balance-status" role="status"></p>
+                        <pre id="giveawayKeyOutput" class="giveaway-key-output" hidden></pre>
+                    </div>
+                </section>
+
+                <section class="view-panel" data-panel="shop">
+                    <div class="section-toolbar">
+                        <div><p class="eyebrow">Shop management</p><h2>Shop rotation</h2><p class="subheading">Create items and let the shop automatically rotate active items by period.</p></div>
+                    </div>
+                    <div class="panel balance-panel">
+                        <form id="shopItemForm" class="password-reset-form">
+                            <label>Name<input name="name" required maxlength="80" placeholder="Cherry Blossom Frame"></label>
+                            <label>Type<select name="type" required><option value="Avatar cosmetics" selected>Avatar cosmetics</option><option value="Backgrounds">Backgrounds</option><option value="Themes">Themes</option></select></label>
+                            <label>Period<select name="period"><option value="daily">Daily</option><option value="weekly" selected>Weekly</option><option value="monthly">Monthly</option><option value="seasonal">Seasonal</option><option value="permanent">Permanent</option></select></label>
+                            <label>Price<input name="price" type="number" min="0" step="1" placeholder="250"></label>
+                            <label>Icon<input name="icon" maxlength="8" value="✦"></label>
+                            <label>Color<input name="color" type="text" value="#f4c2d7" pattern="#[0-9a-fA-F]{6}"></label>
+                            <label>Rotation slots<input name="rotationLimit" type="number" min="1" max="20" value="3"></label>
+                            <label>Cosmetic ID (blank = automatic)<input name="cosmeticId" maxlength="50" placeholder="Leave blank to make one"></label>
+                            <button class="button button-primary" type="submit">Create item</button>
+                        </form>
+                        <p id="shopItemStatus" class="balance-status" role="status"></p>
+                        <div class="balance-table-wrap">
+                            <table class="balance-table">
+                                <thead><tr><th>Item</th><th>Period</th><th>Price</th><th>Slots</th><th>Status</th><th>Actions</th></tr></thead>
+                                <tbody id="shopItemRows"><tr><td colspan="6">Loading shop items...</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
             </div>
             <footer class="footer"><span>© 2026 Sakura</span><span>Admin workspace · <a href="/privacy">Privacy</a></span></footer>
         </main>
     </div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="/js/csrf-fetch.js"></script>
-    <script src="/admin-assets/adminPanel.js" defer></script>
+    <script src="/admin-assets/adminPanel.js?v=20261218a" defer></script>
 </body>
 </html>

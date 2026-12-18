@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const { getAccountCollection } = require('./accountStore');
-const { getBadges, getRank, normalizeBadges, normalizeRank } = require('./ranks');
+const { RANKS, getBadges, getRank, normalizeBadges, normalizeRank } = require('./ranks');
 const { hasCosmetic } = require('./shopPurchase');
 const { AVATAR_COSMETICS, SLOT_GROUPS, resolveCosmetic } = require('./cosmetics');
 
@@ -135,17 +135,41 @@ async function releaseRankUpgrade(username, fromRank, toRank) {
   );
 }
 
+async function findAccountAdmin(identifier) {
+  const login = String(identifier || '').trim().toLowerCase();
+  if (!login) return null;
+  const account = await (await getAccountCollection()).findOne({
+    $or: [{ username: login }, { email: login }],
+  });
+  if (!account) return null;
+  return {
+    username: account.username,
+    email: account.email,
+    rankId: normalizeRank(account.rank),
+    rank: getRank(account.rank),
+    badges: normalizeBadges(account.badges),
+  };
+}
+
 async function updateAccountRank(identifier, rank, badges) {
   const login = String(identifier || '').trim().toLowerCase();
+  if (!login) throw new Error('Username or email is required.');
+  const rankId = String(rank || '').trim().toLowerCase();
+  if (!RANKS[rankId]) throw new Error('That rank does not exist.');
   const account = await (await getAccountCollection()).findOne({
     $or: [{ username: login }, { email: login }],
   });
   if (!account) return null;
 
-  const changes = { rank: normalizeRank(rank), updatedAt: new Date() };
+  const changes = { rank: rankId, updatedAt: new Date() };
   if (badges !== undefined) changes.badges = normalizeBadges(badges);
   await (await getAccountCollection()).updateOne({ _id: account._id }, { $set: changes });
-  return { username: account.username, rank: getRank(changes.rank), badges: changes.badges || normalizeBadges(account.badges) };
+  return {
+    username: account.username,
+    rankId,
+    rank: getRank(rankId),
+    badges: getBadges(changes.badges || account.badges),
+  };
 }
 
 async function getAccountById(id) {
@@ -339,4 +363,4 @@ async function getPublicProfile(username) {
   };
 }
 
-module.exports = { AVATAR_COSMETICS, authenticateAccount, claimRankUpgrade, countPackFavorites, getAccountById, getPublicProfile, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank };
+module.exports = { AVATAR_COSMETICS, authenticateAccount, claimRankUpgrade, countPackFavorites, findAccountAdmin, getAccountById, getPublicProfile, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank };

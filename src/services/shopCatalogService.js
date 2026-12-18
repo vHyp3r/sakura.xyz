@@ -180,7 +180,23 @@ async function createShopItem(input) {
 async function updateShopItem(id, input) {
   if (!ObjectId.isValid(id)) throw new Error('Shop item not found.');
   const collection = await getCollection();
-  const item = normalizeItem({ ...input, cosmeticId: cosmeticIdFor(id, input.cosmeticId) });
+  const existing = await collection.findOne({ _id: new ObjectId(id) });
+  if (!existing) throw new Error('Shop item not found.');
+  // A partial update, such as an active toggle, keeps the rest of the item.
+  const merged = {
+    name: existing.name,
+    type: existing.type,
+    period: existing.period,
+    price: existing.price,
+    icon: existing.icon,
+    color: existing.color,
+    benefits: existing.benefits,
+    active: existing.active,
+    rotationLimit: existing.rotationLimit,
+    cosmeticId: existing.cosmeticId || null,
+    ...input,
+  };
+  const item = normalizeItem({ ...merged, cosmeticId: cosmeticIdFor(id, merged.cosmeticId) });
   await assertCosmeticIdAvailable(collection, item.cosmeticId, id);
   const result = await collection.findOneAndUpdate(
     { _id: new ObjectId(id) },
@@ -188,7 +204,8 @@ async function updateShopItem(id, input) {
     { returnDocument: 'after' },
   );
   if (!result) throw new Error('Shop item not found.');
-  return { ...result, id: result._id.toString() };
+  const updated = result.value || result;
+  return { ...updated, id: updated._id.toString() };
 }
 
 async function deleteShopItem(id) {
