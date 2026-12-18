@@ -215,6 +215,16 @@
 			tile: { size: 'auto', position: 'top left', repeat: 'repeat' },
 			center: { size: 'auto', position: 'center', repeat: 'no-repeat' },
 		};
+		const BACKGROUND_PRESETS = [
+			{ id: 'mint-burst', name: 'Mint Burst', image: '/images/themes/mint-burst.webp' },
+			{ id: 'ocean-blue', name: 'Ocean Blue', image: '/images/themes/ocean-blue.webp' },
+			{ id: 'violet-haze', name: 'Violet Haze', image: '/images/themes/violet-haze.webp' },
+			{ id: 'coral-red', name: 'Coral Red', image: '/images/themes/coral-red.webp' },
+			{ id: 'amber-sun', name: 'Amber Sun', image: '/images/themes/amber-sun.webp' },
+			{ id: 'blush-pink', name: 'Blush Pink', image: '/images/themes/blush-pink.webp' },
+			{ id: 'lemon-drop', name: 'Electric Shine', image: '/images/themes/lemon-drop.webp' },
+			{ id: 'snow-white', name: 'Snow White', image: '/images/themes/snow-white.webp' },
+		];
 		const BACKGROUND_DIM_DEFAULTS = { 'mint-burst': 42, 'blush-pink': 46, 'snow-white': 58 };
 		const themeDefaultDim = (themeId) => Object.prototype.hasOwnProperty.call(BACKGROUND_DIM_DEFAULTS, themeId) ? BACKGROUND_DIM_DEFAULTS[themeId] : 32;
 		const normalizeBackgroundSettings = (value) => {
@@ -287,6 +297,32 @@
 			});
 			const imageRow = document.querySelector('#bgImageRow');
 			if (imageRow) imageRow.hidden = settings.mode !== 'image';
+			const presetRow = document.querySelector('#bgPresetRow');
+			if (presetRow) presetRow.hidden = settings.mode !== 'image';
+			const presets = document.querySelector('#bgPresets');
+			if (presets) {
+				if (!presets.dataset.built) {
+					presets.dataset.built = '1';
+					BACKGROUND_PRESETS.forEach(preset => {
+						const button = document.createElement('button');
+						button.type = 'button';
+						button.className = 'bg-preset';
+						button.dataset.bgPreset = preset.image;
+						button.title = preset.name;
+						button.setAttribute('aria-label', `${preset.name} background`);
+						const thumb = document.createElement('img');
+						thumb.src = preset.image;
+						thumb.alt = '';
+						button.appendChild(thumb);
+						presets.appendChild(button);
+					});
+				}
+				presets.querySelectorAll('[data-bg-preset]').forEach(button => {
+					const active = settings.mode === 'image' && settings.image === button.dataset.bgPreset;
+					button.classList.toggle('active', active);
+					button.setAttribute('aria-pressed', active ? 'true' : 'false');
+				});
+			}
 			const preview = document.querySelector('#bgPreview');
 			if (preview) {
 				const source = settings.mode === 'image' && settings.image ? settings.image : themeImage;
@@ -384,6 +420,14 @@
 				if (mode === (backgroundSettings && backgroundSettings.mode)) return;
 				updateBackground({ mode }, mode === 'off' ? 'Background turned off.' : mode === 'image' ? 'Custom image selected.' : 'Theme background restored.');
 			}));
+			const presets = document.querySelector('#bgPresets');
+			presets?.addEventListener('click', (event) => {
+				const button = event.target.closest('[data-bg-preset]');
+				if (!button) return;
+				const preset = BACKGROUND_PRESETS.find(entry => entry.image === button.dataset.bgPreset);
+				if (!preset) return;
+				updateBackground({ mode: 'image', image: preset.image }, `${preset.name} background saved.`);
+			});
 			panel.querySelectorAll('[data-bg-fit]').forEach(button => button.addEventListener('click', () => {
 				const fit = button.dataset.bgFit;
 				if (fit === ((backgroundSettings && backgroundSettings.fit) || 'fill')) return;

@@ -27,7 +27,7 @@ const BACKGROUND_FITS = {
 function safeBackgroundImage(value) {
   const image = String(value || '').trim();
   if (!image) return '';
-  return /^(?:https?:\/\/\S+|\/api\/profile-backgrounds\/[a-f0-9]{24})$/i.test(image) ? image : '';
+  return /^(?:https?:\/\/\S+|\/api\/profile-backgrounds\/[a-f0-9]{24}|\/images\/themes\/[a-z0-9-]+\.webp)$/i.test(image) ? image : '';
 }
 
 // Turn the saved background controls into CSS variables. `themeImage` is the

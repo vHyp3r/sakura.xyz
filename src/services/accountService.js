@@ -172,7 +172,7 @@ async function updateAccount(id, updates) {
     } else if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
       const mode = ['theme', 'image', 'off'].includes(raw.mode) ? raw.mode : 'theme';
       const image = String(raw.image || '').trim();
-      if (image && !/^(?:https?:\/\/\S+|\/api\/profile-backgrounds\/[a-f0-9]{24})$/i.test(image)) {
+      if (image && !/^(?:https?:\/\/\S+|\/api\/profile-backgrounds\/[a-f0-9]{24}|\/images\/themes\/[a-z0-9-]+\.webp)$/i.test(image)) {
         const error = new Error('Background image must be a link or an uploaded image.');
         error.status = 400;
         throw error;
