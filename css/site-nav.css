@@ -84,11 +84,16 @@
   transition: color 150ms, background-color 150ms;
 }
 
-.site-nav .nav-tab:hover,
+.site-nav .nav-tab:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
 .site-nav .nav-tab:focus-visible {
   background-color: rgba(255, 255, 255, 0.1);
   color: #fff;
-  outline: none;
+  outline: 2px solid #f472b6;
+  outline-offset: 2px;
 }
 
 .site-nav .nav-tab[aria-current="page"] {
@@ -133,11 +138,16 @@
   transition: color 150ms, background-color 150ms;
 }
 
-.site-nav .nav-menu-link:hover,
+.site-nav .nav-menu-link:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
 .site-nav .nav-menu-link:focus-visible {
   background-color: rgba(255, 255, 255, 0.1);
   color: #fff;
-  outline: none;
+  outline: 2px solid #f472b6;
+  outline-offset: 2px;
 }
 
 .site-nav .nav-menu-link[aria-current="page"] {
@@ -169,6 +179,14 @@
 .site-nav .nav-signin-link:hover {
   border-color: rgba(255, 255, 255, 0.2);
   color: #fff;
+}
+
+.site-nav .nav-search-link:focus-visible,
+.site-nav .nav-signin-link:focus-visible {
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  outline: 2px solid #f472b6;
+  outline-offset: 2px;
 }
 
 .site-nav .nav-search-link kbd {
@@ -214,6 +232,11 @@
 .site-nav-menu-toggle:hover {
   background-color: rgba(255, 255, 255, 0.05);
   color: #fff;
+}
+
+.site-nav-menu-toggle:focus-visible {
+  outline: 2px solid #f472b6;
+  outline-offset: 2px;
 }
 
 .site-nav-menu-toggle svg {

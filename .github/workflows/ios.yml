@@ -15,7 +15,7 @@ on:
       - '.github/workflows/ios.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -117,3 +117,12 @@ jobs:
           name: Sakura-ipa
           path: out/Sakura.ipa
           if-no-files-found: error
+
+      - name: Publish the IPA to a release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-build-${{ github.run_number }}
+          name: iOS build ${{ github.run_number }}
+          prerelease: true
+          files: out/Sakura.ipa
+          fail_on_unmatched_files: true

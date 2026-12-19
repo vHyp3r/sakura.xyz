@@ -29,11 +29,6 @@ body.has-theme-background::before {
   transform: scale(var(--bg-blur-scale, 1));
 }
 
-/* The fixed top bar keeps a dark surface of its own, so its links stay easy to read. */
-body.has-theme-background .site-topbar {
-  background: rgba(9, 9, 13, .9);
-}
-
 /* Public profile pages use the shared Tailwind pieces. */
 body.has-theme-background .site-nav {
   background-color: rgba(9, 9, 13, .9);

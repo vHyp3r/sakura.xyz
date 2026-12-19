@@ -885,14 +885,6 @@ h1, h2, h3, h4, .brand-wordmark {
   border-color: rgba(255, 255, 255, 0.05);
 }
 
-.bg-nav {
-  background-color: rgba(9, 9, 13, 0.8);
-}
-
-.bg-nav-solid {
-  background-color: rgba(9, 9, 13, 0.95);
-}
-
 .bg-surface {
   background-color: #09090d;
 }
@@ -915,10 +907,6 @@ h1, h2, h3, h4, .brand-wordmark {
 
 .hover-bg-glass-light:hover {
   background-color: rgba(255, 255, 255, 0.05);
-}
-
-.shadow-sakura {
-  box-shadow: 0 10px 25px rgba(236, 72, 153, 0.2);
 }
 
 /* Shared page + form primitives so every page uses one visual language. */
@@ -1402,10 +1390,6 @@ h1, h2, h3, h4, .brand-wordmark {
   top: 0.75rem;
 }
 
-.top-11 {
-  top: 2.75rem;
-}
-
 .right-0 {
   right: 0px;
 }
@@ -1481,10 +1465,6 @@ h1, h2, h3, h4, .brand-wordmark {
 
 .-mt-14 {
   margin-top: -3.5rem;
-}
-
-.mb-1 {
-  margin-bottom: 0.25rem;
 }
 
 .mb-2 {
@@ -1699,6 +1679,17 @@ h1, h2, h3, h4, .brand-wordmark {
   flex-shrink: 0;
 }
 
+.transform {
+  --tw-translate-x: 0;
+  --tw-translate-y: 0;
+  --tw-rotate: 0;
+  --tw-skew-x: 0;
+  --tw-skew-y: 0;
+  --tw-scale-x: 1;
+  --tw-scale-y: 1;
+  transform: translateX(var(--tw-translate-x)) translateY(var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
+}
+
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -1734,16 +1725,8 @@ h1, h2, h3, h4, .brand-wordmark {
   animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
-.cursor-pointer {
-  cursor: pointer;
-}
-
 .resize {
   resize: both;
-}
-
-.list-none {
-  list-style-type: none;
 }
 
 .grid-cols-2 {
@@ -2001,10 +1984,6 @@ h1, h2, h3, h4, .brand-wordmark {
 .object-cover {
   -o-object-fit: cover;
      object-fit: cover;
-}
-
-.p-1 {
-  padding: 0.25rem;
 }
 
 .p-2 {
@@ -2372,6 +2351,10 @@ h1, h2, h3, h4, .brand-wordmark {
   filter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow);
 }
 
+.blur {
+  --tw-blur: blur(8px);
+}
+
 .backdrop-blur {
   --tw-backdrop-blur: blur(8px);
 }
@@ -2613,14 +2596,6 @@ select option:checked {
     margin-top: 2rem;
   }
 
-  .sm\:mt-10 {
-    margin-top: 2.5rem;
-  }
-
-  .sm\:block {
-    display: block;
-  }
-
   .sm\:flex-1 {
     flex: 1 1 0%;
   }
@@ -2641,10 +2616,6 @@ select option:checked {
     flex-wrap: wrap;
   }
 
-  .sm\:items-start {
-    align-items: flex-start;
-  }
-
   .sm\:items-end {
     align-items: flex-end;
   }
@@ -2661,21 +2632,12 @@ select option:checked {
     justify-content: space-between;
   }
 
-  .sm\:self-end {
-    align-self: flex-end;
-  }
-
   .sm\:p-5 {
     padding: 1.25rem;
   }
 
   .sm\:p-8 {
     padding: 2rem;
-  }
-
-  .sm\:px-5 {
-    padding-left: 1.25rem;
-    padding-right: 1.25rem;
   }
 
   .sm\:px-6 {
@@ -2726,24 +2688,12 @@ select option:checked {
     grid-column: span 2 / span 2;
   }
 
-  .md\:flex {
-    display: flex;
-  }
-
-  .md\:hidden {
-    display: none;
-  }
-
   .md\:grid-cols-4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
 @media (min-width: 1024px) {
-  .lg\:flex {
-    display: flex;
-  }
-
   .lg\:grid-cols-2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2779,9 +2729,6 @@ select option:checked {
 }
 
 @media (min-width: 1280px) {
-  .xl\:inline {
-    display: inline;
-  }
 }
 
 @media (min-width: 1536px) {

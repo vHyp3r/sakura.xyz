@@ -89,29 +89,23 @@ body[data-theme][style] {
 
 /* ----- Top bar and nav ----- */
 
-html[data-theme] .site-topbar,
 html[data-theme] .site-nav {
   background: rgba(9,9,13,0.92);
   backdrop-filter: blur(18px);
 }
 
-html[data-theme="blush-pink"] .site-topbar,
 html[data-theme="blush-pink"] .site-nav,
-html[data-theme="lemon-drop"] .site-topbar,
 html[data-theme="lemon-drop"] .site-nav,
-html[data-theme="snow-white"] .site-topbar,
 html[data-theme="snow-white"] .site-nav {
   background: rgba(26,20,24,0.88);
   backdrop-filter: blur(18px);
 }
 
-html[data-theme="lemon-drop"] .site-topbar,
 html[data-theme="lemon-drop"] .site-nav {
   background: rgba(26,22,12,0.88);
   backdrop-filter: blur(18px);
 }
 
-html[data-theme="snow-white"] .site-topbar,
 html[data-theme="snow-white"] .site-nav {
   background: rgba(16,16,18,0.88);
   backdrop-filter: blur(18px);

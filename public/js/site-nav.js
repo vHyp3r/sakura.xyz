@@ -7,17 +7,32 @@
     const menu = document.getElementById('mobile-menu');
     if (!toggle || !menu) return;
 
-    toggle.addEventListener('click', () => {
-      const isOpen = menu.hidden;
+    function setOpen(isOpen) {
       menu.hidden = !isOpen;
       toggle.setAttribute('aria-expanded', String(isOpen));
+      toggle.setAttribute('aria-label', isOpen ? 'Close menu' : 'Open menu');
+      if (isOpen) {
+        const firstLink = menu.querySelector('a');
+        if (firstLink) firstLink.focus();
+      } else {
+        toggle.focus();
+      }
+    }
+
+    toggle.addEventListener('click', () => {
+      setOpen(menu.hidden);
     });
 
     menu.querySelectorAll('a').forEach((link) => {
       link.addEventListener('click', () => {
-        menu.hidden = true;
-        toggle.setAttribute('aria-expanded', 'false');
+        setOpen(false);
       });
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !menu.hidden) {
+        setOpen(false);
+      }
     });
   }
 
@@ -35,6 +50,7 @@
         link.href = '/profile';
         if (link.classList.contains('nav-signin-link')) {
           link.textContent = '♙ Profile';
+          link.setAttribute('aria-label', 'Profile');
         } else {
           link.textContent = 'Profile';
         }

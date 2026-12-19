@@ -50,6 +50,16 @@ jobs:
           TEST_MONGODB_URI: mongodb://127.0.0.1:27017/sakura_ci_test
         run: npm test
 
+      - name: Install the Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the UI checks
+        env:
+          TEST_MONGODB_URI: mongodb://127.0.0.1:27017/sakura_ci_test
+          ACCOUNT_SESSION_SECRET: test-account-secret-0123456789abcdef
+          ADMIN_SESSION_SECRET: test-admin-secret-0123456789abcdef
+        run: npm run test:ui
+
       - name: Build the stylesheet
         run: npm run build-css
 
