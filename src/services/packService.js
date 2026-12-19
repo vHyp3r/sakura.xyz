@@ -270,41 +270,89 @@ async function setPackStatus(id, status, reviewedBy) {
   ).lean();
 }
 
-async function searchPacks(query, options = {}) {
-  const { limit = 50, skip = 0, sort = { createdAt: -1 } } = options;
-  if (!query || !query.trim()) return [];
+// A tag is stored as lower case with spaces turned into hyphens. A query that
+// is a tag must match that tag as written, because the text index splits
+// punctuation and stems words. The text query stays for names, descriptions
+// and categories; a hyphenated query is quoted so MongoDB does not read the
+// hyphen as negation.
+//
+// MongoDB does not allow $text inside $or, so the two queries run apart: the
+// text search first, then a $unionWith of the exact tag match. The result is
+// grouped by _id, so a pack that matches both ways appears once.
+function searchParts(query) {
+  const searchTerm = String(query || '').trim();
+  if (!searchTerm) return null;
 
-  const searchTerm = String(query).trim();
+  const lower = searchTerm.toLowerCase();
+  const tagValues = [...new Set([
+    lower,
+    lower.replace(/\s+/g, '-'),
+    lower.replace(/-/g, ' '),
+  ])].filter(Boolean);
 
-  return Pack.find({ ...PUBLIC_PACK_FILTER, $text: { $search: searchTerm } })
-    .select(CARD_PROJECTION)
-    .sort(sort)
-    .skip(Math.max(0, Number(skip) || 0))
-    .limit(Math.max(1, Number(limit) || 50))
-    .lean();
+  // Quote any term with punctuation, such as a hyphen or the dots of a version
+  // number, so MongoDB reads it as one phrase.
+  const textQuery = /[^a-z0-9\s]/i.test(searchTerm)
+    ? `"${searchTerm.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+    : searchTerm;
+
+  return {
+    textFilter: { ...PUBLIC_PACK_FILTER, $text: { $search: textQuery } },
+    tagFilter: { ...PUBLIC_PACK_FILTER, tags: { $in: tagValues } },
+  };
 }
 
-// Same query as searchPacks, so the page count matches the rows it lists. The
-// text index answers it; a regular expression over six fields could not use an
-// index and read every pack on each search.
+function unionPipeline(parts, rest = []) {
+  return [
+    { $match: parts.textFilter },
+    {
+      $unionWith: {
+        coll: Pack.collection.name,
+        pipeline: [{ $match: parts.tagFilter }],
+      },
+    },
+    { $group: { _id: '$_id', doc: { $first: '$$ROOT' } } },
+    { $replaceRoot: { newRoot: '$doc' } },
+    ...rest,
+  ];
+}
+
+async function searchPacks(query, options = {}) {
+  const { limit = 50, skip = 0, sort = { createdAt: -1 } } = options;
+  const parts = searchParts(query);
+  if (!parts) return [];
+
+  return Pack.aggregate(unionPipeline(parts, [
+    { $project: { ratings: 0 } },
+    { $sort: sort },
+    { $skip: Math.max(0, Number(skip) || 0) },
+    { $limit: Math.max(1, Number(limit) || 50) },
+  ]));
+}
+
+// Same match as searchPacks, grouped by _id, so a pack that matches both the
+// text search and the tag match counts once.
 async function countSearchResults(query) {
-  if (!query || !String(query).trim()) return 0;
-  return Pack.countDocuments({ ...PUBLIC_PACK_FILTER, $text: { $search: String(query).trim() } });
+  const parts = searchParts(query);
+  if (!parts) return 0;
+  const [row] = await Pack.aggregate(unionPipeline(parts, [{ $count: 'total' }]));
+  return row ? row.total : 0;
 }
 
 async function getSearchSuggestions(query, limit = 18) {
   if (!query || query.trim().length < 2) return [];
   const searchTerm = String(query).trim().toLowerCase();
+  const parts = searchParts(searchTerm);
+  if (!parts) return [];
   const escapedTerm = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const regex = new RegExp(escapedTerm, 'i');
 
-  // Aggregate unique search terms from packs using text search
   // Suggestions only need a sample of the matches; the cap keeps a very common
   // term from pulling the whole collection into memory.
-  const packs = await Pack.find(
-    { ...PUBLIC_PACK_FILTER, $text: { $search: searchTerm } },
-    { score: { $meta: 'textScore' } }
-  ).select('category resolution tags').limit(200).lean();
+  const packs = await Pack.aggregate(unionPipeline(parts, [
+    { $project: { category: 1, resolution: 1, tags: 1 } },
+    { $limit: 200 },
+  ]));
 
   const terms = new Set();
   packs.forEach(pack => {
