@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/studio.css?v=20261219a">
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'studio' }) %>
+  <main class="studio-page">
+    <div class="studio-top">
+      <div>
+        <p class="studio-kicker">Collection · by <%= collection.ownerName || 'a Sakura user' %></p>
+        <h1 class="studio-title"><%= collection.name %></h1>
+        <% if (collection.description) { %><p class="studio-sub"><%= collection.description %></p><% } %>
+        <div class="st-meta" style="margin-top:0.65rem;">
+          <span class="st-chip <%= collection.isPublic ? 'green' : '' %>"><%= collection.isPublic ? 'Public link' : 'Private' %></span>
+          <span class="st-chip"><%= packs.length %> pack<%= packs.length === 1 ? '' : 's' %></span>
+          <% if (packs.length) { %><a class="st-chip pink" href="/studio/compare?ids=<%= packs.map(function (pack) { return pack._id; }).join(',') %>">Compare these packs</a><% } %>
+        </div>
+      </div>
+      <div class="st-meta">
+        <button class="st-btn" type="button" data-copy-link="/studio/collections/<%= collection.slug %>">Copy link</button>
+        <% if (isOwner) { %>
+          <button class="st-btn" type="button" data-studio-publish-collection="<%= collection._id %>" data-public="<%= collection.isPublic %>"><%= collection.isPublic ? 'Make private' : 'Make public' %></button>
+          <a class="st-btn" href="/studio/collections">All collections</a>
+        <% } %>
+      </div>
+    </div>
+    <p class="st-status" data-studio-status role="status" aria-live="polite"></p>
+
+    <% if (!packs.length) { %>
+      <div class="studio-empty">
+        <strong>This collection is empty</strong>
+        <p>Open any pack page and use “Add to collection” to put it in this loadout.</p>
+        <a class="st-btn primary" href="/packs">Browse packs</a>
+      </div>
+    <% } else { %>
+      <div class="studio-grid three">
+        <% packs.forEach(function (pack) { %>
+          <div>
+            <%- include('../partials/pack-card', { pack: pack, myVote: myRatings.get(String(pack._id)) }) %>
+            <div class="st-meta" style="margin-top:0.5rem;">
+              <a class="st-btn small" href="/packs/<%= pack._id %>">Pack page</a>
+              <button class="st-btn small" type="button" data-add-bundle="<%= pack._id %>" data-pack-name="<%= pack.name %>" data-pack-image="<%= thumbnailUrl(pack) %>" data-pack-resolution="<%= pack.resolution || '' %>">+ Bundle</button>
+              <% if (isOwner) { %><button class="st-btn small danger" type="button" data-studio-remove-pack="<%= pack._id %>" data-collection-id="<%= collection._id %>">Remove</button><% } %>
+            </div>
+          </div>
+        <% }); %>
+      </div>
+    <% } %>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+  <script src="/js/csrf-fetch.js"></script>
+  <script>window.studioCsrf = '<%= csrfToken %>'; window.collectionId = '<%= collection._id %>';</script>
+  <script src="/js/studio.js?v=20261219a"></script>
+</body>
+</html>

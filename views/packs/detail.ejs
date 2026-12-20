@@ -2,6 +2,7 @@
 <html lang="en" class="dark"<% if (typeof themeId !== 'undefined' && themeId) { %> data-theme="<%= themeId %>"<% } %>>
 <head>
   <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/studio.css?v=20261219a">
   <% if (typeof noindex !== 'undefined' && noindex) { %><meta name="robots" content="noindex, nofollow"><% } %>
   <meta name="description" content="<%= share.description %>">
   <link rel="canonical" href="<%= share.url %>">
@@ -20,7 +21,7 @@
 <body class="pb-20">
   <%- include('../partials/nav', { active: 'packs' }) %>
 
-  <main class="mx-auto mt-6 max-w-6xl px-4 sm:mt-8 sm:px-6">
+  <main class="mx-auto mt-6 max-w-6xl px-4 sm:mt-8 sm:px-6" data-pack-detail="true" data-pack-id="<%= pack._id %>">
     <nav class="flex flex-wrap items-center gap-1 text-sm text-gray-500" aria-label="Breadcrumb">
       <a href="/packs" class="rounded-full px-1 transition-colors hover:text-pink-300">‹ Library</a>
       <span aria-hidden="true">/</span>
@@ -136,6 +137,18 @@
           <button class="btn-secondary whitespace-nowrap rounded-full py-3" id="sharePackButton" type="button">Share</button>
         </div>
 
+        <div class="pack-studio-tools">
+          <a class="st-btn small primary" href="/studio/preview/<%= pack._id %>">▶ Open 3D preview</a>
+          <button class="st-btn small" type="button" data-add-bundle="<%= pack._id %>" data-pack-name="<%= pack.name %>" data-pack-image="<%= thumbnailUrl(pack) %>" data-pack-resolution="<%= pack.resolution || '' %>">+ Add to bundle</button>
+          <a class="st-btn small" href="/studio/compare?ids=<%= pack._id %>">⇄ Compare</a>
+        </div>
+        <div class="collection-add">
+          <label class="sr-only" for="collectionSelect">Choose a collection</label>
+          <select class="st-select" id="collectionSelect" aria-label="Choose a collection"><option value="">Loading collections…</option></select>
+          <button class="st-btn small" type="button" data-add-to-collection="<%= pack._id %>">+ Add to collection</button>
+        </div>
+        <p class="st-status" data-studio-status role="status" aria-live="polite"></p>
+
         <div class="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4">
           <div class="flex flex-wrap gap-2" role="group" aria-label="Edition">
             <button type="button" class="chip active" data-edition="bedrock" aria-pressed="true">◈ Bedrock</button>
@@ -153,8 +166,18 @@
           <div class="min-w-0">
             <p class="text-xs uppercase tracking-wider text-gray-500">Created by</p>
             <p class="truncate text-sm font-semibold text-white"><strong><%= pack.uploader || 'Anonymous' %></strong></p>
+            <% if (typeof creator !== 'undefined' && creator) { %><p class="text-xs text-gray-500"><span data-follower-count><%= creator.followers %></span> follower<%= creator.followers === 1 ? '' : 's' %> · <%= creator.packCount %> pack<%= creator.packCount === 1 ? '' : 's' %></p><% } %>
           </div>
-          <a href="/search?q=<%= encodeURIComponent(pack.uploader || '') %>" class="badge badge-neutral ml-auto">More by author</a>
+          <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+            <% if (typeof creator !== 'undefined' && creator && !isOwner) { %>
+              <% if (signedIn) { %>
+                <button class="st-btn small <%= creator.following ? 'on' : 'primary' %>" type="button" data-follow-toggle data-creator="<%= creator.creator %>" data-following="<%= creator.following %>"><%= creator.following ? 'Following' : '+ Follow' %></button>
+              <% } else { %>
+                <a class="st-btn small primary" href="/login?returnTo=<%= encodeURIComponent('/packs/' + pack._id) %>">+ Follow</a>
+              <% } %>
+            <% } %>
+            <a href="/search?q=<%= encodeURIComponent(pack.uploader || '') %>" class="badge badge-neutral">More by author</a>
+          </div>
         </div>
 
         <div class="mt-4 grid grid-cols-4 gap-2" aria-label="Pack actions">
@@ -205,6 +228,85 @@
             <p class="text-sm text-pink-300" id="packEditStatus" aria-live="polite"></p>
           </form>
         <% } %>
+
+        <% const updateList = (typeof updates !== 'undefined' && Array.isArray(updates)) ? updates : []; %>
+        <% const latestUpdate = updateList.length ? updateList[0] : null; %>
+        <% const reportList = (typeof reports !== 'undefined' && Array.isArray(reports)) ? reports : []; %>
+        <% const showReports = (typeof canViewReports !== 'undefined') && canViewReports; %>
+        <div class="detail-extra">
+          <div class="studio-card" id="packCheckCard" data-pack-id="<%= pack._id %>">
+            <div class="studio-card-head" style="margin-bottom:0.35rem;">
+              <div><h2>Version &amp; pack check</h2><p data-check-extra>Scanning the pack file…</p></div>
+              <span class="st-chip" data-check-pill>Scanning</span>
+            </div>
+            <ul class="check-list" data-check-list><li><span>Reading the archive</span><span>…</span></li></ul>
+          </div>
+
+          <div class="studio-card" id="changelogCard">
+            <div class="studio-card-head">
+              <div><h3>Updates &amp; changelog</h3><p>What changed in each version of this pack.</p></div>
+              <% if (latestUpdate) { %><span class="st-chip green">Latest v<%= latestUpdate.version %></span><% } %>
+            </div>
+            <% if (updateList.length) { %>
+              <ul class="timeline">
+                <% updateList.forEach(function (update) { %>
+                  <li>
+                    <div class="ver">v<%= update.version %><span><%= new Date(update.createdAt).toLocaleDateString() %></span></div>
+                    <div class="note"><%= update.notes %></div>
+                  </li>
+                <% }); %>
+              </ul>
+            <% } else { %>
+              <p>No updates posted yet. The changelog starts when the owner posts the first version note.</p>
+            <% } %>
+            <p class="installed-note" data-installed-note data-latest-version="<%= latestUpdate ? latestUpdate.version : '' %>"></p>
+            <% if (isOwner) { %>
+              <details<%= updateList.length ? '' : ' open' %>>
+                <summary>Post an update</summary>
+                <form class="inline-form" data-studio-form="pack-update" data-pack-id="<%= pack._id %>">
+                  <label class="st-field">Version<input class="st-input" name="version" maxlength="30" required placeholder="e.g. 1.2" value="<%= latestUpdate ? '' : (pack.bedrockVersion || '') %>"></label>
+                  <label class="st-field">What changed<textarea class="st-textarea" name="notes" maxlength="1000" required placeholder="New sword textures and a fixed GUI."></textarea></label>
+                  <div class="st-meta"><button class="st-btn small primary" type="submit">Post update</button></div>
+                </form>
+                <p class="st-status" data-studio-status role="status" aria-live="polite"></p>
+              </details>
+            <% } %>
+          </div>
+
+          <div class="studio-card" id="reportCard">
+            <div class="studio-card-head" style="margin-bottom:0.35rem;">
+              <div><h3>Report an issue</h3><p>Broken texture, wrong version, stolen work or a broken file. Reports go to the pack owner and moderators.</p></div>
+            </div>
+            <% if (showReports && reportList.length) { %>
+              <div style="margin-bottom:0.75rem;">
+                <p class="st-muted" style="margin-bottom:0.25rem;"><%= reportList.length %> open report<%= reportList.length === 1 ? '' : 's' %> on this pack</p>
+                <% reportList.forEach(function (report) { %>
+                  <div class="report-item" data-report-item="<%= report._id %>">
+                    <div>
+                      <strong><%= report.category %></strong>
+                      <% if (report.body) { %><p><%= report.body %></p><% } %>
+                      <div class="meta">by <%= report.reporterName || 'Guest' %> · <%= new Date(report.createdAt).toLocaleDateString() %></div>
+                    </div>
+                    <button class="st-btn small" type="button" data-report-resolve="<%= report._id %>">Resolve</button>
+                  </div>
+                <% }); %>
+              </div>
+            <% } %>
+            <form data-studio-form="pack-report" data-pack-id="<%= pack._id %>">
+              <input type="hidden" name="category" value="broken-texture">
+              <div class="report-chips" role="group" aria-label="Report reason">
+                <button class="report-chip active" type="button" data-category="broken-texture">Broken texture</button>
+                <button class="report-chip" type="button" data-category="wrong-version">Wrong version</button>
+                <button class="report-chip" type="button" data-category="stolen-work">Stolen work</button>
+                <button class="report-chip" type="button" data-category="broken-file">Broken file</button>
+                <button class="report-chip" type="button" data-category="other">Other</button>
+              </div>
+              <label class="st-field" style="margin-top:0.55rem;">Details<textarea class="st-textarea" name="body" maxlength="800" placeholder="Add the texture name or version if you can."></textarea></label>
+              <div class="st-meta" style="margin-top:0.55rem;"><button class="st-btn small primary" type="submit">Send report</button><span class="st-muted">Goes to the pack owner and moderators.</span></div>
+            </form>
+            <p class="st-status" data-studio-status role="status" aria-live="polite"></p>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -225,6 +327,7 @@
   <%- include('../partials/footer') %>
   <script src="/js/main.js"></script>
   <script src="/js/csrf-fetch.js"></script>
+  <script src="/js/studio.js?v=20261219a"></script>
   <script>window.packId = '<%= pack._id %>';</script>
   <script>window.packJavaAvailable = <%= Boolean(pack.javaFileStorageId) %>; window.packIsOwner = <%= Boolean(isOwner) %>; window.packBedrockVersion = <%- JSON.stringify(pack.bedrockVersion || '') %>; window.packJavaVersion = <%- JSON.stringify(pack.javaVersion || '') %>; window.packRatingValue = <%= Number(rating.value) || 0 %>;</script>
   <script src="/js/pack-detail.js?v=20261212"></script>

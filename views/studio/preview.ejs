@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/preview.css?v=20261220a">
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'studio' }) %>
+  <%
+    const sizeText = !pack.fileSize ? 'Unknown' : (pack.fileSize >= 1024 * 1024 ? (pack.fileSize / (1024 * 1024)).toFixed(1) + ' MB' : Math.max(1, Math.round(pack.fileSize / 1024)) + ' KB');
+    const created = new Date(pack.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  %>
+  <main class="pv-page" id="previewPage" data-pack-id="<%= pack._id %>" data-thumb="<%= previewThumb %>">
+    <div class="pv-shell">
+      <aside class="pv-side">
+        <div class="pv-icon"><img src="<%= previewThumb %>" alt="<%= pack.name %> thumbnail"></div>
+        <div>
+          <h1><%= pack.name %></h1>
+          <p class="pv-by"><%= pack.originalFileName || 'Texture pack' %> · by <%= pack.uploader || 'Anonymous' %></p>
+        </div>
+        <dl class="pv-facts">
+          <div><dt>Textures</dt><dd id="pvTextureCount">Scanning…</dd></div>
+          <div><dt>Resolution</dt><dd id="pvResolution"><%= pack.resolution || '—' %></dd></div>
+          <div><dt>Pack version</dt><dd id="pvPackVersion">—</dd></div>
+          <div><dt>Game version</dt><dd id="pvGameVersion">—</dd></div>
+          <div><dt>Pack check</dt><dd id="pvCheckState">Scanning…</dd></div>
+          <div><dt>Size</dt><dd><%= sizeText %></dd></div>
+          <div><dt>Created</dt><dd><%= created %></dd></div>
+        </dl>
+        <p class="pv-side-note">This viewer reads the pack's own zip. It maps the real PNG files from the archive onto 3D models. Where the pack has no texture for a part, a sample texture fills the gap.</p>
+        <div class="pv-side-foot">
+          <% if (typeof uploaderProfileExists !== 'undefined' && uploaderProfileExists) { %>
+            <a href="/u/<%= String(pack.uploader || '').toLowerCase() %>">Creator profile →</a>
+          <% } %>
+          <a class="pv-back" href="/packs/<%= pack._id %>">← Back to pack page</a>
+        </div>
+      </aside>
+
+      <section class="pv-main" aria-label="3D pack preview">
+        <div class="pv-head">
+          <span class="pv-head-label">Scene</span>
+          <div class="pv-scenes" role="tablist" aria-label="Preview scene">
+            <button class="pv-pill" type="button" role="tab" data-scene="hotbar" aria-selected="true">Hotbar</button>
+            <button class="pv-pill" type="button" role="tab" data-scene="armour" aria-selected="false">Armour</button>
+            <button class="pv-pill" type="button" role="tab" data-scene="items" aria-selected="false">Items</button>
+            <button class="pv-pill" type="button" role="tab" data-scene="blocks" aria-selected="false">Blocks</button>
+            <button class="pv-pill" type="button" role="tab" data-scene="squad" aria-selected="false">Squad</button>
+          </div>
+        </div>
+
+        <div class="pv-stage" id="previewStage" data-scene="hotbar">
+          <canvas id="previewCanvas" aria-label="3D preview of <%= pack.name %> textures on models"></canvas>
+          <div class="pv-items" id="previewItems" aria-hidden="true">
+            <div class="row top" data-item-row="top"></div>
+            <div class="row bottom" data-item-row="bottom"></div>
+          </div>
+          <div class="pv-model-label" id="previewModelLabel"><b></b><span></span></div>
+          <div class="pv-loading" id="previewLoading" role="status">Reading pack textures…</div>
+          <div class="pv-error" id="previewError" hidden>
+            <strong>Preview is not available for this file</strong>
+            <p id="previewErrorMessage">The pack file could not be read. You can still download it from the pack page.</p>
+          </div>
+        </div>
+
+        <div class="pv-controls">
+          <div class="pv-control-sets">
+          <div class="pv-models" role="group" aria-label="Player skin">
+            <span class="group-label">Skin</span>
+            <button class="pv-pill on" type="button" data-skin="steve" aria-pressed="true">Steve</button>
+            <button class="pv-pill" type="button" data-skin="alex" aria-pressed="false">Alex</button>
+          </div>
+          <div class="pv-models" role="group" aria-label="Armour material">
+            <span class="group-label">Armour</span>
+            <button class="pv-pill on" type="button" data-armour="diamond" aria-pressed="true">Diamond</button>
+            <button class="pv-pill" type="button" data-armour="netherite" aria-pressed="false">Netherite</button>
+            <button class="pv-pill" type="button" data-armour="iron" aria-pressed="false">Iron</button>
+            <button class="pv-pill" type="button" data-armour="gold" aria-pressed="false">Gold</button>
+            <button class="pv-pill" type="button" data-armour="chain" aria-pressed="false">Chain</button>
+            <button class="pv-pill" type="button" data-armour="leather" aria-pressed="false">Leather</button>
+            <button class="pv-pill" type="button" data-armour="turtle" aria-pressed="false">Turtle</button>
+            <button class="pv-pill" type="button" data-armour="block" aria-pressed="false">Block</button>
+          </div>
+          <div class="pv-models" role="group" aria-label="Held items">
+            <span class="group-label">Held</span>
+            <button class="pv-pill on" type="button" data-held="swords" aria-pressed="true">Swords</button>
+            <button class="pv-pill" type="button" data-held="tools" aria-pressed="false">Tools</button>
+            <button class="pv-pill" type="button" data-held="utility" aria-pressed="false">Utility</button>
+            <button class="pv-pill" type="button" data-held="more" aria-pressed="false">More</button>
+          </div>
+          </div>
+          <button class="pv-rotate on" type="button" id="pvRotate" aria-pressed="true">Auto-rotate on</button>
+        </div>
+
+        <div class="pv-caption">
+          <strong id="pvCaption">Loading the pack…</strong>
+          <p id="pvCaptionText">The scene builds from the real texture files inside this pack.</p>
+        </div>
+
+        <div class="pv-actions">
+          <button class="pv-cta" type="button" id="pvSavePicture">Save picture ↓</button>
+          <a class="pv-ghost" href="/packs/<%= pack._id %>/download">Download .mcpack</a>
+          <button class="pv-ghost" type="button" id="pvBundle" data-pack-id="<%= pack._id %>" data-pack-name="<%= pack.name %>" data-pack-image="<%= previewThumb %>" data-pack-resolution="<%= pack.resolution || '' %>">+ Add to bundle</button>
+          <button class="pv-ghost" type="button" id="pvCopy">Copy link</button>
+          <span class="pv-status" id="pvStatus" role="status" aria-live="polite"></span>
+        </div>
+
+        <div class="pv-tech" id="pvTech" aria-label="Textures used in this scene"></div>
+      </section>
+    </div>
+  </main>
+
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+  <script src="/js/csrf-fetch.js"></script>
+  <script>window.studioCsrf = '<%= csrfToken %>';</script>
+  <script src="/js/studio.js?v=20261219a"></script>
+  <script src="/js/pack-preview.js?v=20261220q"></script>
+</body>
+</html>

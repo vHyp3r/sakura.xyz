@@ -15,6 +15,7 @@
 <html lang="en" class="dark"<% if (typeof themeId !== 'undefined' && themeId) { %> data-theme="<%= themeId %>"<% } %>>
 <head>
   <%- include('../partials/head', { themeStyles: themeStyles || '' }) %>
+  <link rel="stylesheet" href="/css/studio.css?v=20261219a">
   <style>
     .profile-edit-link { width: 100%; text-align: center; }
     @media (min-width: 640px) { .profile-edit-link { width: auto; margin-left: auto; } }
@@ -65,6 +66,20 @@
           <% }); %>
         </div>
 
+        <% if (typeof creator !== 'undefined' && creator) { %>
+          <div class="profile-follow-row">
+            <% if (!isOwner) { %>
+              <% if (typeof signedIn !== 'undefined' && signedIn) { %>
+                <button class="st-btn small <%= creator.following ? 'on' : 'primary' %>" type="button" data-follow-toggle data-creator="<%= creator.creator %>" data-following="<%= creator.following %>"><%= creator.following ? 'Following' : '+ Follow' %></button>
+              <% } else { %>
+                <a class="st-btn small primary" href="/login?returnTo=<%= encodeURIComponent('/u/' + profile.username) %>">+ Follow</a>
+              <% } %>
+            <% } %>
+            <span class="st-muted"><span data-follower-count><%= creator.followers %></span> follower<%= creator.followers === 1 ? '' : 's' %> · <%= creator.packCount %> pack<%= creator.packCount === 1 ? '' : 's' %></span>
+            <span class="st-status" data-studio-status role="status" aria-live="polite"></span>
+          </div>
+        <% } %>
+
         <% if (profile.bio) { %>
           <p class="mt-6 max-w-2xl text-sm leading-relaxed text-gray-300"><%= profile.bio %></p>
         <% } %>
@@ -110,5 +125,7 @@
 
   <%- include('../partials/footer') %>
   <script src="/js/main.js"></script>
+  <script src="/js/csrf-fetch.js"></script>
+  <script src="/js/studio.js?v=20261219a"></script>
 </body>
 </html>

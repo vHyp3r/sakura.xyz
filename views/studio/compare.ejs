@@ -1,0 +1,215 @@
+  <%
+    const fmtBytes = function (bytes) {
+      const n = Number(bytes) || 0;
+      if (!n) return '—';
+      if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + ' MB';
+      return Math.max(1, Math.round(n / 1024)) + ' KB';
+    };
+    const colCount = rows.length;
+    const numeric = {
+      size: rows.map(function (row) { return Number(row.pack.fileSize) || 0; }),
+      downloads: rows.map(function (row) { return Number(row.pack.downloads) || 0; }),
+      rating: rows.map(function (row) { return Number(row.pack.ratingAverage) || 0; }),
+      textures: rows.map(function (row) { return Number(row.check.textureCount) || 0; }),
+    };
+    const bestIndex = function (key, mode) {
+      if (colCount < 2) return -1;
+      let best = -1;
+      numeric[key].forEach(function (value, index) {
+        if (!value) return;
+        if (best === -1) { best = index; return; }
+        if (mode === 'max' ? value > numeric[key][best] : value < numeric[key][best]) best = index;
+      });
+      const first = numeric[key][best];
+      return numeric[key].filter(function (value) { return value && value === first; }).length > 1 ? -1 : best;
+    };
+    const bestSize = bestIndex('size', 'min');
+    const bestDownloads = bestIndex('downloads', 'max');
+    const bestRating = bestIndex('rating', 'max');
+    const bestTextures = bestIndex('textures', 'max');
+  %>
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/studio.css?v=20261220d">
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'studio' }) %>
+  <main class="studio-page">
+    <div class="studio-top">
+      <div>
+        <p class="studio-kicker">Studio · Side-by-side</p>
+        <h1 class="studio-title">Compare packs</h1>
+        <p class="studio-sub">Pick up to four packs. The table reads each pack's real archive for its version and texture count.</p>
+      </div>
+      <% if (rows.length > 1) { %><button class="st-btn" type="button" data-add-bundle-many="<%= rows.map(function (row) { return row.pack._id; }).join(',') %>">Add all to bundle</button><% } %>
+    </div>
+    <%- include('../partials/studio-nav', { studioTab: 'compare' }) %>
+
+    <% if (rows.length > 1) {
+         const leftPack = rows[0].pack;
+         const rightPack = rows[1].pack;
+    %>
+    <section class="studio-card compare-visual" id="compareVisual" data-pack-left="<%= leftPack._id %>" data-pack-right="<%= rightPack._id %>" data-pack-left-name="<%= leftPack.name %>" data-pack-right-name="<%= rightPack.name %>">
+      <div class="studio-card-head">
+        <div>
+          <h2>3D scene comparison</h2>
+          <p>Same scene, same angle, with each pack's real textures where the archive has them. Pick a scene, then change the skin, armour material, or held items for both sides. Drag the slider to reveal each side.<% if (rows.length > 2) { %> Showing the first two packs in your list. Remove a pack above or below to change the pair.<% } %></p>
+        </div>
+      </div>
+      <div class="compare-controls">
+        <div class="compare-control" role="group" aria-label="Compare scene">
+          <span class="compare-control-label">Scene</span>
+          <button class="st-btn small on" type="button" data-compare-scene="hotbar" aria-pressed="true">Hotbar</button>
+          <button class="st-btn small" type="button" data-compare-scene="armour" aria-pressed="false">Armour</button>
+          <button class="st-btn small" type="button" data-compare-scene="items" aria-pressed="false">Items</button>
+          <button class="st-btn small" type="button" data-compare-scene="blocks" aria-pressed="false">Blocks</button>
+          <button class="st-btn small" type="button" data-compare-scene="squad" aria-pressed="false">Squad</button>
+        </div>
+        <div class="compare-control" role="group" aria-label="Compare skin">
+          <span class="compare-control-label">Skin</span>
+          <button class="st-btn small on" type="button" data-compare-skin="steve" aria-pressed="true">Steve</button>
+          <button class="st-btn small" type="button" data-compare-skin="alex" aria-pressed="false">Alex</button>
+        </div>
+        <div class="compare-control" role="group" aria-label="Compare armour material">
+          <span class="compare-control-label">Armour</span>
+          <button class="st-btn small on" type="button" data-compare-armour="diamond" aria-pressed="true">Diamond</button>
+          <button class="st-btn small" type="button" data-compare-armour="netherite" aria-pressed="false">Netherite</button>
+          <button class="st-btn small" type="button" data-compare-armour="iron" aria-pressed="false">Iron</button>
+          <button class="st-btn small" type="button" data-compare-armour="gold" aria-pressed="false">Gold</button>
+          <button class="st-btn small" type="button" data-compare-armour="chain" aria-pressed="false">Chain</button>
+          <button class="st-btn small" type="button" data-compare-armour="leather" aria-pressed="false">Leather</button>
+          <button class="st-btn small" type="button" data-compare-armour="turtle" aria-pressed="false">Turtle</button>
+          <button class="st-btn small" type="button" data-compare-armour="block" aria-pressed="false">Block</button>
+        </div>
+        <div class="compare-control" role="group" aria-label="Compare held items">
+          <span class="compare-control-label">Held</span>
+          <button class="st-btn small on" type="button" data-compare-held="swords" aria-pressed="true">Swords</button>
+          <button class="st-btn small" type="button" data-compare-held="tools" aria-pressed="false">Tools</button>
+          <button class="st-btn small" type="button" data-compare-held="utility" aria-pressed="false">Utility</button>
+          <button class="st-btn small" type="button" data-compare-held="more" aria-pressed="false">More</button>
+        </div>
+      </div>
+      <div class="compare-visual-stage" id="compareVisualStage" style="--compare-split: 50%;">
+        <canvas id="compareLeftCanvas" aria-label="3D scene with <%= leftPack.name %> textures"></canvas>
+        <canvas id="compareRightCanvas" aria-label="3D scene with <%= rightPack.name %> textures"></canvas>
+        <div class="compare-visual-divider" aria-hidden="true"></div>
+      </div>
+      <div class="compare-visual-legend">
+        <span><b><%= leftPack.name %></b> · left pack</span>
+        <span>right pack · <b><%= rightPack.name %></b></span>
+      </div>
+      <div class="compare-reveal">
+        <label for="compareReveal">Reveal</label>
+        <input id="compareReveal" type="range" min="0" max="100" step="1" value="50" aria-label="Reveal left or right pack">
+        <output id="compareRevealValue" for="compareReveal">50%</output>
+      </div>
+      <p class="compare-visual-status" id="compareVisualStatus" role="status" aria-live="polite">Loading both pack textures…</p>
+    </section>
+    <% } %>
+
+    <form class="compare-picker" method="GET" action="/studio/compare">
+      <label class="st-field" style="flex:1;min-width:240px;">Pack links or ids, separated by commas
+        <input class="st-input" name="ids" value="<%= ids.join(',') %>" placeholder="Paste up to four pack links or ids">
+      </label>
+      <button class="st-btn primary" type="submit" style="margin-top:1.15rem;">Compare</button>
+      <% if (rows.length) { %><a class="st-btn" href="/studio/compare" style="margin-top:1.15rem;">Clear</a><% } %>
+    </form>
+    <p class="st-status" data-studio-status role="status" aria-live="polite"></p>
+
+    <% if (!rows.length) { %>
+      <div class="studio-empty">
+        <strong>No packs selected yet</strong>
+        <p>Paste one or more pack ids above, or add packs from the list below. You can also press “Compare” on any pack page.</p>
+        <div class="st-meta" style="justify-content:center;"><a class="st-btn" href="/packs">Browse the library</a></div>
+      </div>
+    <% } else { %>
+      <div class="compare-scroll">
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>Pack</th>
+              <% rows.forEach(function (row) { %>
+                <th>
+                  <div class="compare-pack">
+                    <img src="<%= thumbnailUrl(row.pack) %>" alt="<%= row.pack.name %> preview">
+                    <a href="/packs/<%= row.pack._id %>"><%= row.pack.name %></a>
+                    <span class="st-muted">by <%= row.pack.uploader || 'Anonymous' %></span>
+                    <div class="compare-actions">
+                      <a class="st-btn small" href="/studio/preview/<%= row.pack._id %>">Preview</a>
+                      <button class="st-btn small" type="button" data-add-bundle="<%= row.pack._id %>" data-pack-name="<%= row.pack.name %>" data-pack-image="<%= thumbnailUrl(row.pack) %>" data-pack-resolution="<%= row.pack.resolution || '' %>">+ Bundle</button>
+                      <a class="st-btn small" href="/studio/compare?ids=<%= ids.filter(function (id) { return id !== String(row.pack._id); }).join(',') %>" aria-label="Remove <%= row.pack.name %> from compare">×</a>
+                    </div>
+                  </div>
+                </th>
+              <% }); %>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Resolution</td>
+              <% rows.forEach(function (row) { %><td><%= row.pack.resolution || (row.check.resolutions || [])[0] || 'Not set' %></td><% }); %>
+            </tr>
+            <tr>
+              <td>File size</td>
+              <% rows.forEach(function (row, index) { %><td class="<%= index === bestSize ? 'best' : '' %>"><%= fmtBytes(row.pack.fileSize) %></td><% }); %>
+            </tr>
+            <tr>
+              <td>Downloads</td>
+              <% rows.forEach(function (row, index) { %><td class="<%= index === bestDownloads ? 'best' : '' %>"><%= (Number(row.pack.downloads) || 0).toLocaleString() %></td><% }); %>
+            </tr>
+            <tr>
+              <td>Rating</td>
+              <% rows.forEach(function (row, index) { %><td class="<%= index === bestRating ? 'best' : '' %>"><%= row.pack.ratingCount ? Number(row.pack.ratingAverage).toFixed(1) + ' (' + row.pack.ratingCount + ')' : 'No ratings yet' %></td><% }); %>
+            </tr>
+            <tr>
+              <td>Pack version</td>
+              <% rows.forEach(function (row) { %><td><%= row.check.manifest.version || 'Not set' %></td><% }); %>
+            </tr>
+            <tr>
+              <td>Game version</td>
+              <% rows.forEach(function (row) { %><td><%= row.check.manifest.minEngine ? row.check.manifest.minEngine + '+' : 'Not set' %></td><% }); %>
+            </tr>
+            <tr>
+              <td>Textures</td>
+              <% rows.forEach(function (row, index) { %><td class="<%= index === bestTextures ? 'best' : '' %>"><%= row.check.textureCount || 0 %> files</td><% }); %>
+            </tr>
+            <tr>
+              <td>Pack type</td>
+              <% rows.forEach(function (row) { %><td><%= row.check.manifest.packType || 'Unknown' %></td><% }); %>
+            </tr>
+            <tr>
+              <td>Pack check</td>
+              <% rows.forEach(function (row) { %>
+                <% const failed = (row.check.checks || []).filter(function (item) { return !item.ok; }); %>
+                <td class="<%= failed.length ? 'bad' : 'ok' %>"><%= failed.length ? failed.length + ' item' + (failed.length === 1 ? '' : 's') + ' need attention' : '✓ Compatible' %></td>
+              <% }); %>
+            </tr>
+            <tr>
+              <td>Categories</td>
+              <% rows.forEach(function (row) { %><td><%= row.pack.category || '—' %></td><% }); %>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+
+    <section class="studio-card" style="margin-top:1.2rem;">
+      <div class="studio-card-head">
+        <div><h2>Add packs to the table</h2><p>Approved packs from the library. Select one to add it to the comparison.</p></div>
+      </div>
+      <div id="compareSuggestions" data-compare-ids="<%= ids.join(',') %>" class="st-meta"><span class="st-muted">Loading packs…</span></div>
+    </section>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+  <script src="/js/csrf-fetch.js"></script>
+  <script>window.studioCsrf = '<%= csrfToken %>';</script>
+  <% if (rows.length > 1) { %>
+  <script src="/js/pack-preview.js?v=20261220q"></script>
+  <script src="/js/compare-visual.js?v=20261220g"></script>
+  <% } %>
+  <script src="/js/studio.js?v=20261219a"></script>
+</body>
+</html>

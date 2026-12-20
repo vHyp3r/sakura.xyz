@@ -1,0 +1,12 @@
+<% const currentStudioTab = (typeof studioTab !== 'undefined') ? studioTab : 'overview'; %>
+<nav class="studio-tabs" aria-label="Studio tools">
+  <a href="/studio"<%= currentStudioTab === 'overview' ? ' aria-current="page"' : '' %>>Overview</a>
+  <a href="/studio/collections"<%= currentStudioTab === 'collections' ? ' aria-current="page"' : '' %>>Collections</a>
+  <a href="/studio/compare"<%= currentStudioTab === 'compare' ? ' aria-current="page"' : '' %>>Compare</a>
+  <a href="/studio/analytics"<%= currentStudioTab === 'analytics' ? ' aria-current="page"' : '' %>>Analytics</a>
+  <a href="/studio/following"<%= currentStudioTab === 'following' ? ' aria-current="page"' : '' %>>Following</a>
+  <a href="/studio/alerts"<%= currentStudioTab === 'alerts' ? ' aria-current="page"' : '' %>>Alerts</a>
+  <a href="/studio/requests"<%= currentStudioTab === 'requests' ? ' aria-current="page"' : '' %>>Requests</a>
+  <a href="/studio/download-list"<%= currentStudioTab === 'downloads' ? ' aria-current="page"' : '' %>>Bundle</a>
+  <a href="/studio/cover"<%= currentStudioTab === 'cover' ? ' aria-current="page"' : '' %>>Cover studio</a>
+</nav>

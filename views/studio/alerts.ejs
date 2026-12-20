@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/studio.css?v=20261219a">
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'studio' }) %>
+  <main class="studio-page">
+    <div class="studio-top">
+      <div>
+        <p class="studio-kicker">Studio · Search alerts</p>
+        <h1 class="studio-title">Saved searches &amp; alerts</h1>
+        <p class="studio-sub">Save a search you care about. Each time you open this page, Sakura checks which approved packs match and which ones went live since your last visit.</p>
+      </div>
+    </div>
+    <%- include('../partials/studio-nav', { studioTab: 'alerts' }) %>
+
+    <section class="studio-card" style="margin-bottom:1.1rem;" aria-labelledby="saveSearchTitle">
+      <div class="studio-card-head"><div><h2 id="saveSearchTitle">Save a search</h2><p>Use words, tags or a version, such as “pvp 1.21” or “low-fire”.</p></div></div>
+      <form class="st-form-row" data-studio-form="search-save">
+        <label class="st-field" style="grid-column:span 2;">Search<input class="st-input" name="query" maxlength="100" required placeholder="pvp 1.21"></label>
+        <button class="st-btn primary" type="submit">Save search</button>
+      </form>
+      <p class="st-status" data-studio-status role="status" aria-live="polite"></p>
+    </section>
+
+    <% if (!searches.length) { %>
+      <div class="studio-empty">
+        <strong>No saved searches yet</strong>
+        <p>Save one above, or run a search and press “Save this search” on the results page.</p>
+        <a class="st-btn primary" href="/search">Open search</a>
+      </div>
+    <% } else { %>
+      <div class="studio-grid two">
+        <% searches.forEach(function (search) { %>
+          <article class="studio-card search-card" data-search-card="<%= search._id %>">
+            <div class="query">
+              <span aria-hidden="true">⌕</span>
+              <strong><%= search.query %></strong>
+              <% if (search.newCount) { %><span class="st-chip pink"><%= search.newCount %> new</span><% } %>
+              <% if (!search.alertsOn) { %><span class="st-chip">Alerts off</span><% } %>
+            </div>
+            <p><%= search.total %> pack<%= search.total === 1 ? '' : 's' %> match this search. Last checked for new packs from <%= new Date(search.lastSeenAt).toLocaleDateString() %>.</p>
+            <% if (search.newPacks.length) { %>
+              <div>
+                <% search.newPacks.forEach(function (pack) { %>
+                  <div class="match-row">
+                    <img src="<%= thumbnailUrl(pack) %>" alt="">
+                    <a href="/packs/<%= pack._id %>"><%= pack.name %></a>
+                    <span class="st-chip green">new</span>
+                  </div>
+                <% }); %>
+              </div>
+            <% } %>
+            <div class="st-meta" style="margin-top:auto;">
+              <a class="st-btn small primary" href="/search?q=<%= encodeURIComponent(search.query) %>">Open search</a>
+              <% if (search.newCount) { %><button class="st-btn small" type="button" data-search-seen="<%= search._id %>">Mark as seen</button><% } %>
+              <button class="st-btn small danger" type="button" data-search-delete="<%= search._id %>">Delete</button>
+            </div>
+          </article>
+        <% }); %>
+      </div>
+    <% } %>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+  <script src="/js/csrf-fetch.js"></script>
+  <script>window.studioCsrf = '<%= csrfToken %>';</script>
+  <script src="/js/studio.js?v=20261219a"></script>
+</body>
+</html>

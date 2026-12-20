@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/studio.css?v=20261219a">
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'studio' }) %>
+  <main class="studio-page">
+    <div class="studio-top">
+      <div>
+        <p class="studio-kicker">Studio · Community board</p>
+        <h1 class="studio-title">Pack request board</h1>
+        <p class="studio-sub">Ask for the pack you want to see. Vote on other ideas. A creator can claim a request and mark it fulfilled with the finished pack.</p>
+      </div>
+      <% if (!signedIn) { %><a class="st-btn primary" href="/login?returnTo=/studio/requests">Sign in to post or vote</a><% } %>
+    </div>
+    <%- include('../partials/studio-nav', { studioTab: 'requests' }) %>
+    <p class="st-status" data-studio-status role="status" aria-live="polite"></p>
+
+    <% if (signedIn) { %>
+      <section class="studio-card" style="margin-bottom:1rem;" aria-labelledby="requestFormTitle">
+        <div class="studio-card-head"><div><h2 id="requestFormTitle">Post a request</h2><p>Say what you want in the title. Add details so a creator can build it.</p></div></div>
+        <form data-studio-form="request-create">
+          <div class="st-form-row">
+            <label class="st-field" style="grid-column:span 2;">Title<input class="st-input" name="title" maxlength="90" required placeholder="Low-fire modern sword pack"></label>
+            <label class="st-field">Resolution<input class="st-input" name="resolution" maxlength="20" placeholder="32x"></label>
+            <label class="st-field">Tags<input class="st-input" name="tags" maxlength="80" placeholder="pvp, swords"></label>
+          </div>
+          <label class="st-field" style="margin-top:0.6rem;">Details<textarea class="st-textarea" name="description" maxlength="800" placeholder="What should it look like? Which game version?"></textarea></label>
+          <div class="st-meta" style="margin-top:0.65rem;"><button class="st-btn primary" type="submit">Post request</button></div>
+        </form>
+      </section>
+    <% } %>
+
+    <div class="filter-row">
+      <span class="st-muted">Show:</span>
+      <% [['all', 'All'], ['open', 'Open'], ['claimed', 'In progress'], ['fulfilled', 'Fulfilled']].forEach(function (item) { %>
+        <a class="st-chip <%= filters.status === item[0] ? 'pink' : '' %>" href="/studio/requests?status=<%= item[0] %>&sort=<%= filters.sort %>"><%= item[1] %></a>
+      <% }); %>
+      <span class="st-muted" style="margin-left:0.4rem;">Sort:</span>
+      <% [['votes', 'Most votes'], ['new', 'Newest']].forEach(function (item) { %>
+        <a class="st-chip <%= filters.sort === item[0] ? 'pink' : '' %>" href="/studio/requests?status=<%= filters.status %>&sort=<%= item[0] %>"><%= item[1] %></a>
+      <% }); %>
+    </div>
+
+    <% if (!requests.length) { %>
+      <div class="studio-empty">
+        <strong>No requests here yet</strong>
+        <p><%= signedIn ? 'Be the first to post an idea above.' : 'Sign in and post the pack idea you want to see.' %></p>
+      </div>
+    <% } else { %>
+      <div class="studio-grid">
+        <% requests.forEach(function (request) { %>
+          <article class="studio-card request-card" data-request-card="<%= request._id %>">
+            <button class="vote-btn <%= request.votedByViewer ? 'on' : '' %>" type="button" data-request-vote="<%= request._id %>" aria-pressed="<%= request.votedByViewer ? 'true' : 'false' %>" <%= signedIn ? '' : 'disabled' %> title="<%= signedIn ? 'Vote for this request' : 'Sign in to vote' %>">
+              <span aria-hidden="true">▲</span><b data-vote-count><%= request.voteCount %></b><span>votes</span>
+            </button>
+            <div class="request-body">
+              <div class="st-meta" style="margin-bottom:0.3rem;">
+                <span class="st-chip <%= request.status === 'fulfilled' ? 'green' : (request.status === 'claimed' ? 'amber' : 'pink') %>"><%= request.status === 'claimed' ? 'In progress' : request.status %></span>
+                <% if (request.resolution) { %><span class="st-chip"><%= request.resolution %></span><% } %>
+                <% if (request.status === 'claimed' && request.claimerName) { %><span class="st-chip">Claimed by <%= request.claimerName %></span><% } %>
+              </div>
+              <h3><%= request.title %></h3>
+              <% if (request.description) { %><p><%= request.description %></p><% } %>
+              <p class="st-muted" style="margin-top:0.35rem;">Posted by <%= request.authorName || 'Guest' %> · <%= new Date(request.createdAt).toLocaleDateString() %><% if (request.tags && request.tags.length) { %> · <%= request.tags.map(function (tag) { return '#' + tag; }).join(' ') %><% } %></p>
+              <% if (request.status === 'fulfilled' && request.packId) { %>
+                <p style="margin-top:0.45rem;"><a class="st-btn small primary" href="/packs/<%= request.packId %>">Open the finished pack<%= request.linkedPackName ? ': ' + request.linkedPackName : '' %></a></p>
+              <% } %>
+              <% if (signedIn) { %>
+                <div class="request-actions">
+                  <% if (request.status === 'open') { %>
+                    <button class="st-btn small" type="button" data-request-claim="<%= request._id %>">Claim this request</button>
+                  <% } %>
+                  <% if (request.status !== 'fulfilled' && (request.authorId === viewerId || request.claimedBy === viewerId)) { %>
+                    <% if (request.status === 'claimed' || request.authorId === viewerId) { %>
+                      <select class="st-select" data-request-pack aria-label="Finished pack to link">
+                        <option value="">No pack link</option>
+                        <% ownedPacks.forEach(function (pack) { %><option value="<%= pack._id %>"><%= pack.name %></option><% }); %>
+                      </select>
+                      <button class="st-btn small primary" type="button" data-request-fulfill="<%= request._id %>">Mark fulfilled</button>
+                    <% } %>
+                  <% } %>
+                </div>
+              <% } %>
+            </div>
+          </article>
+        <% }); %>
+      </div>
+    <% } %>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+  <script src="/js/csrf-fetch.js"></script>
+  <script>window.studioCsrf = '<%= csrfToken %>'; window.studioViewerId = '<%= signedIn && typeof viewerId !== "undefined" ? viewerId : "" %>';</script>
+  <script src="/js/studio.js?v=20261219a"></script>
+</body>
+</html>

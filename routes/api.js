@@ -27,6 +27,7 @@ const { clearAccountSession, getAccountSession, setAccountSession } = require('.
 const { authenticateAccount, claimRankUpgrade, countPackFavorites, findAccountAdmin, getAccountById, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank } = require('../src/services/accountService');
 const { getDiscordLinks, unlinkDiscordAccount } = require('../src/services/discordLink');
 const { addPackComment, getPackById, getPacksByIds, getUploaderRatingSummary, recordPackView, setPackRating, storePackBuffer, thumbnailUrl, togglePackList, isPackApproved } = require('../src/services/packService');
+const { logPackEvent } = require('../src/services/studioService');
 const Pack = require('../models/Pack');
 const { BADGES, RANKS } = require('../src/services/ranks');
 const {
@@ -579,6 +580,7 @@ router.post('/packs/:id/view', async (req, res, next) => {
     const visitorKey = crypto.createHash('sha256').update(visitorSource).digest('hex');
     const pack = await recordPackView(req.params.id, visitorKey);
     if (!pack) return res.status(404).json({ error: 'Pack not found.' });
+    if (pack.counted) await logPackEvent(existing, 'view');
     res.json({ views: pack.views, counted: pack.counted });
   } catch (error) {
     next(error);

@@ -1,6 +1,7 @@
 const express = require('express');
 const { getPublicProfile } = require('../src/services/accountService');
 const { getAccountSession } = require('../src/services/accountAuth');
+const { creatorStats } = require('../src/services/studioService');
 const { describeAppearance } = require('../src/services/cosmetics');
 const { cssVariablesForCosmetic, backgroundCssForSettings } = require('../src/services/themeSite');
 
@@ -25,6 +26,7 @@ router.get('/:username', async (req, res, next) => {
 
     const session = getAccountSession(req);
     const isOwner = Boolean(session && session.username === profile.username);
+    const creator = await creatorStats(profile.username, session && session.accountId).catch(() => null);
 
     let appearance = null;
     let themePalette = null;
@@ -75,6 +77,8 @@ router.get('/:username', async (req, res, next) => {
       profile,
       appearance,
       isOwner,
+      creator,
+      signedIn: Boolean(session),
       themeStyles,
       themePalette,
       themeId: appearance && appearance.theme ? String(profile.profileTheme || '') : '',

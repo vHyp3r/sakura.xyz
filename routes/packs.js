@@ -22,6 +22,7 @@ const { getAccountSession } = require('../src/services/accountAuth');
 const { getAdminSession } = require('../src/services/adminAuth');
 const { countPackFavorites, getAccountById } = require('../src/services/accountService');
 const { PAGE_SIZE, buildPagination, readPage } = require('../src/lib/pagination');
+const { creatorStats, listPackUpdates, listPackReports, logPackEvent } = require('../src/services/studioService');
 const router = express.Router();
 
 // Pending and rejected packs are visible only to their uploader and to admins
@@ -125,6 +126,13 @@ router.get('/:id', csrfProtection, async (req, res, next) => {
     const favorited = Boolean(viewer && Array.isArray(viewer.savedPacks)
         && viewer.savedPacks.map(String).includes(String(pack._id)));
     const favoriteCount = await countPackFavorites(pack._id).catch(() => 0);
+    const creatorUsername = owner && owner.username ? owner.username : '';
+    const creator = creatorUsername
+        ? await creatorStats(creatorUsername, session && session.accountId).catch(() => null)
+        : null;
+    const updates = await listPackUpdates(pack._id).catch(() => []);
+    const canViewReports = Boolean(isOwner || getAdminSession(req));
+    const reports = canViewReports ? await listPackReports(pack._id).catch(() => []) : [];
 
     res.render('packs/detail', {
         title: pack.name,
@@ -132,6 +140,10 @@ router.get('/:id', csrfProtection, async (req, res, next) => {
         pack,
         owner,
         isOwner,
+        creator,
+        updates,
+        reports,
+        canViewReports,
         rating,
         favorited,
         favoriteCount,
@@ -197,6 +209,7 @@ router.get('/:id/download', async (req, res, next) => {
             : null;
         if (filePath && fs.existsSync(filePath)) {
             await incrementDownloads(pack._id);
+            await logPackEvent(pack, 'download');
             return res.download(filePath, path.basename(filePath), (error) => {
                 if (error && !res.headersSent) next(error);
             });
@@ -211,6 +224,7 @@ router.get('/:id/download', async (req, res, next) => {
         }
 
         await incrementDownloads(pack._id);
+        await logPackEvent(pack, 'download');
         res.setHeader('Content-Type', storedFile.file.contentType || 'application/octet-stream');
         res.setHeader('Content-Disposition', `attachment; filename="${path.basename(originalFileName || storedFile.file.filename)}"`);
         storedFile.bucket.openDownloadStream(storedFile.file._id).on('error', next).pipe(res);

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/studio.css?v=20261219a">
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'studio' }) %>
+  <main class="studio-page">
+    <div class="studio-top">
+      <div>
+        <p class="studio-kicker">Studio · Loadout library</p>
+        <h1 class="studio-title">Loadout Collections</h1>
+        <p class="studio-sub">Group packs into a full set. Collections are private by default. Make one public to share it with a link.</p>
+      </div>
+    </div>
+    <%- include('../partials/studio-nav', { studioTab: 'collections' }) %>
+
+    <section class="studio-card" aria-labelledby="newCollectionTitle" style="margin-bottom:1.1rem;">
+      <div class="studio-card-head"><div><h2 id="newCollectionTitle">New collection</h2><p>Give it a clear name, such as “PvP Essentials”.</p></div></div>
+      <form class="st-form-row" data-studio-form="collection-create">
+        <label class="st-field">Name<input class="st-input" name="name" maxlength="60" required placeholder="PvP Essentials"></label>
+        <label class="st-field">Description<input class="st-input" name="description" maxlength="240" placeholder="Packs for low-fire sword fights"></label>
+        <label class="st-check" style="padding-bottom:0.65rem;"><input type="checkbox" name="isPublic"> Public link</label>
+        <button class="st-btn primary" type="submit">Create collection</button>
+      </form>
+      <p class="st-status" data-studio-status role="status" aria-live="polite"></p>
+    </section>
+
+    <% if (!cards.length) { %>
+      <div class="studio-empty">
+        <strong>No collections yet</strong>
+        <p>Create your first collection above. Then open any pack and use “Add to collection”.</p>
+        <a class="st-btn" href="/packs">Browse packs</a>
+      </div>
+    <% } else { %>
+      <div class="studio-grid three">
+        <% cards.forEach(function (collection) { %>
+          <article class="studio-card collection-card" data-collection-card="<%= collection._id %>">
+            <div class="studio-card-head" style="margin-bottom:0;">
+              <div>
+                <h2><a href="/studio/collections/<%= collection.slug %>" style="color:#fff;text-decoration:none;"><%= collection.name %></a></h2>
+                <p style="margin-top:0.2rem;"><%= collection.packCount %> pack<%= collection.packCount === 1 ? '' : 's' %> · <%= collection.isPublic ? 'Public link' : 'Private' %></p>
+              </div>
+              <span class="st-chip <%= collection.isPublic ? 'green' : '' %>"><%= collection.isPublic ? 'Public' : 'Private' %></span>
+            </div>
+            <div class="thumbs" aria-hidden="true">
+              <% for (let i = 0; i < 4; i += 1) { %>
+                <% if (collection.packs[i]) { %>
+                  <img src="<%= thumbnailUrl(collection.packs[i]) %>" alt="">
+                <% } else { %><span class="blank">+</span><% } %>
+              <% } %>
+            </div>
+            <% if (collection.description) { %><p><%= collection.description %></p><% } %>
+            <div class="st-meta" style="margin-top:auto;">
+              <a class="st-btn small primary" href="/studio/collections/<%= collection.slug %>">Open</a>
+              <button class="st-btn small" type="button" data-copy-link="/studio/collections/<%= collection.slug %>">Copy link</button>
+              <button class="st-btn small danger" type="button" data-studio-delete-collection="<%= collection._id %>">Delete</button>
+            </div>
+          </article>
+        <% }); %>
+      </div>
+    <% } %>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+  <script src="/js/csrf-fetch.js"></script>
+  <script>window.studioCsrf = '<%= csrfToken %>';</script>
+  <script src="/js/studio.js?v=20261219a"></script>
+</body>
+</html>

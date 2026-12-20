@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/studio.css?v=20261219a">
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'studio' }) %>
+  <main class="studio-page">
+    <div class="studio-top">
+      <div>
+        <p class="studio-kicker">Sakura Studio</p>
+        <h1 class="studio-title">Tools for players and creators</h1>
+        <p class="studio-sub">Preview a pack with its real textures on 3D models, check it before download, keep a loadout, compare packs, follow creators and make covers. Everything here uses real pack files and your Sakura account.</p>
+      </div>
+      <div class="st-meta">
+        <% if (signedIn) { %><span class="st-chip green">✓ Signed in</span><% } else { %><a class="st-btn primary" href="/login?returnTo=/studio">Sign in</a><% } %>
+      </div>
+    </div>
+
+    <%- include('../partials/studio-nav', { studioTab: 'overview' }) %>
+
+    <div class="hub-grid">
+      <a class="hub-card" href="/packs">
+        <span class="tag">Start here</span>
+        <span class="num"><b>01</b> Preview</span>
+        <h2>Pack Preview Studio</h2>
+        <p>Open any pack page and press “Open 3D preview”. The viewer reads the pack's PNG files and maps them onto real player, armour, item and block models in WebGL.</p>
+        <span class="go">Pick a pack to preview →</span>
+      </a>
+      <a class="hub-card" href="/packs">
+        <span class="tag">Start here</span>
+        <span class="num"><b>02</b> Compatibility</span>
+        <h2>Version &amp; Pack Check</h2>
+        <p>Every pack page scans its zip and shows the manifest, resources module, minimum game version, texture count and resolution.</p>
+        <span class="go">Open a pack to see its check →</span>
+      </a>
+      <a class="hub-card" href="/studio/collections">
+        <span class="tag">Start here</span>
+        <span class="num"><b>03</b> Library</span>
+        <h2>Loadout Collections</h2>
+        <p>Group packs into named collections such as PvP or Building. Keep them private or share a public link.</p>
+        <span class="go">Open collections →</span>
+      </a>
+      <a class="hub-card" href="/studio/compare">
+        <span class="num"><b>04</b> Discover</span>
+        <h2>Side-by-Side Compare</h2>
+        <p>Put up to four packs in one table and compare resolution, size, downloads, rating, versions and checks.</p>
+        <span class="go">Compare packs →</span>
+      </a>
+      <a class="hub-card" href="/studio/analytics">
+        <span class="num"><b>05</b> Creators</span>
+        <h2>Creator Analytics</h2>
+        <p>A private dashboard for your packs: views, downloads, saves, likes and rating, with a seven-day chart.</p>
+        <span class="go">Open analytics →</span>
+      </a>
+      <a class="hub-card" href="/studio/following">
+        <span class="num"><b>06</b> Community</span>
+        <h2>Follow Creators</h2>
+        <p>Follow uploaders and see their newest packs in a personal feed. Follow buttons sit on pack pages and creator profiles.</p>
+        <span class="go">Open your feed →</span>
+      </a>
+      <a class="hub-card" href="/studio/alerts">
+        <span class="num"><b>07</b> Search</span>
+        <h2>Saved Searches &amp; Alerts</h2>
+        <p>Save a search such as “pvp 1.21” and see new matching packs when you open your alerts page.</p>
+        <span class="go">Open alerts →</span>
+      </a>
+      <a class="hub-card" href="/packs">
+        <span class="num"><b>08</b> Library</span>
+        <h2>Pack Updates &amp; Changelog</h2>
+        <p>Pack owners post versions and notes. Visitors see the changelog and an update button when a newer version exists.</p>
+        <span class="go">Open a pack page →</span>
+      </a>
+      <a class="hub-card" href="/packs">
+        <span class="num"><b>09</b> Trust</span>
+        <h2>Pack Issue Reports</h2>
+        <p>Report a broken texture, wrong version, stolen work or broken file from the pack page. Owners can resolve open reports.</p>
+        <span class="go">Open a pack page →</span>
+      </a>
+      <a class="hub-card" href="/studio/requests">
+        <span class="num"><b>10</b> Community</span>
+        <h2>Pack Request Board</h2>
+        <p>Post what you want to see. Vote on ideas. Creators claim a request and mark it fulfilled with a finished pack.</p>
+        <span class="go">Open the board →</span>
+      </a>
+      <a class="hub-card" href="/studio/download-list">
+        <span class="num"><b>11</b> Utility</span>
+        <h2>Multi-Pack Download</h2>
+        <p>Add several packs to your bundle and download them as one zip file. Each .mcpack stays a separate file inside.</p>
+        <span class="go">Open your bundle →</span>
+      </a>
+      <a class="hub-card" href="/studio/cover">
+        <span class="tag">Creators</span>
+        <span class="num"><b>12</b> Create</span>
+        <h2>Thumbnail &amp; Cover Studio</h2>
+        <p>Make a cover for your pack with your thumbnail, title, colour theme and layout. Export a PNG or save it as the pack thumbnail.</p>
+        <span class="go">Open cover studio →</span>
+      </a>
+    </div>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+</body>
+</html>

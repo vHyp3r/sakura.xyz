@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/studio.css?v=20261219a">
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'studio' }) %>
+  <main class="studio-page">
+    <div class="studio-top">
+      <div>
+        <p class="studio-kicker">Studio · Thumbnail maker</p>
+        <h1 class="studio-title">Thumbnail &amp; Cover Studio</h1>
+        <p class="studio-sub">Make a 1280 × 720 cover for your pack with its current thumbnail, title and a colour theme. Download the PNG or save it as the pack thumbnail on Sakura.</p>
+      </div>
+    </div>
+    <%- include('../partials/studio-nav', { studioTab: 'cover' }) %>
+
+    <% if (!selected) { %>
+      <div class="studio-empty">
+        <strong>No pack to design yet</strong>
+        <p>Upload a pack first. Then come back to make its cover.</p>
+        <a class="st-btn primary" href="/upload">Upload a pack</a>
+      </div>
+    <% } else { %>
+      <div class="cover-layout">
+        <div class="cover-stage">
+          <canvas id="coverCanvas" width="1280" height="720" aria-label="Cover preview for <%= selected.name %>"></canvas>
+        </div>
+        <section class="studio-card cover-controls" aria-labelledby="coverSettingsTitle">
+          <div class="studio-card-head" style="margin-bottom:0;">
+            <div><h2 id="coverSettingsTitle">Cover settings</h2><p>Changes show on the canvas at once.</p></div>
+          </div>
+          <% if (owned.length > 1) { %>
+            <label class="st-field">Pack
+              <select class="st-select" id="coverPack" data-image-base="">
+                <% owned.forEach(function (pack) { %>
+                  <option value="<%= pack._id %>" data-image="/packs/<%= pack._id %>/thumbnail" <%= String(pack._id) === String(selected._id) ? 'selected' : '' %>><%= pack.name %></option>
+                <% }); %>
+              </select>
+            </label>
+          <% } %>
+          <label class="st-field">Title
+            <input class="st-input" id="coverTitle" maxlength="34" value="<%= selected.name %>">
+          </label>
+          <label class="st-field">Small line
+            <input class="st-input" id="coverSubtitle" maxlength="60" value="<%= selected.resolution ? selected.resolution + ' texture pack' : 'Minecraft texture pack' %>">
+          </label>
+          <div>
+            <span class="st-field" style="margin-bottom:0.4rem;">Template</span>
+            <div class="template-row" role="group" aria-label="Cover template">
+              <button class="st-btn small on" type="button" data-cover-template="split">Split</button>
+              <button class="st-btn small" type="button" data-cover-template="banner">Banner</button>
+              <button class="st-btn small" type="button" data-cover-template="frame">Frame</button>
+            </div>
+          </div>
+          <div>
+            <span class="st-field" style="margin-bottom:0.4rem;">Colour theme</span>
+            <div class="swatches" role="group" aria-label="Cover colour">
+              <button class="swatch active" type="button" data-cover-accent="#ec4899" style="background:#ec4899" aria-label="Sakura pink"></button>
+              <button class="swatch" type="button" data-cover-accent="#6366f1" style="background:#6366f1" aria-label="Indigo"></button>
+              <button class="swatch" type="button" data-cover-accent="#22c55e" style="background:#22c55e" aria-label="Green"></button>
+              <button class="swatch" type="button" data-cover-accent="#f59e0b" style="background:#f59e0b" aria-label="Amber"></button>
+              <button class="swatch" type="button" data-cover-accent="#06b6d4" style="background:#06b6d4" aria-label="Cyan"></button>
+              <button class="swatch" type="button" data-cover-accent="#f43f5e" style="background:#f43f5e" aria-label="Rose"></button>
+            </div>
+          </div>
+          <div class="st-meta">
+            <button class="st-btn primary" type="button" id="coverExport">Export PNG ↓</button>
+            <button class="st-btn lime" type="button" id="coverSave" data-pack-id="<%= selected._id %>">Save as pack thumbnail</button>
+          </div>
+          <p class="st-muted">The export is 1280 × 720. Saving replaces the pack's current thumbnail. The cover uses the pack's current thumbnail image.</p>
+          <p class="st-status" id="coverStatus" role="status" aria-live="polite"></p>
+        </section>
+      </div>
+    <% } %>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+  <script src="/js/csrf-fetch.js"></script>
+  <script src="/js/studio.js?v=20261219a"></script>
+  <script>window.studioCsrf = '<%= csrfToken %>'; window.coverInitialImage = '<%= imageUrl %>';</script>
+  <script src="/js/cover-studio.js?v=20261219a"></script>
+</body>
+</html>

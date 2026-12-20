@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/studio.css?v=20261219a">
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'studio' }) %>
+  <main class="studio-page">
+    <div class="studio-top">
+      <div>
+        <p class="studio-kicker">Studio · Your creator feed</p>
+        <h1 class="studio-title">Following</h1>
+        <p class="studio-sub">New packs from creators you follow appear here first. Follow a creator from any pack page or profile.</p>
+      </div>
+      <a class="st-btn" href="/packs">Find creators</a>
+    </div>
+    <%- include('../partials/studio-nav', { studioTab: 'following' }) %>
+    <p class="st-status" data-studio-status role="status" aria-live="polite"></p>
+
+    <div class="studio-grid" style="grid-template-columns:minmax(0, 1.7fr) minmax(240px, 0.8fr);align-items:start;" id="followingLayout">
+      <section aria-labelledby="feedTitle">
+        <h2 id="feedTitle" style="color:#fff;font-family:'Space Grotesk',sans-serif;font-size:1.15rem;margin-bottom:0.7rem;">Latest from your creators</h2>
+        <% if (!packs.length) { %>
+          <div class="studio-empty">
+            <strong><%= following.length ? 'No packs from them yet' : 'You are not following anyone' %></strong>
+            <p><%= following.length ? 'When a creator you follow posts a new pack, it shows up here.' : 'Open a pack page or a creator profile and press Follow. Their newest packs show up here.' %></p>
+            <a class="st-btn primary" href="/packs">Browse packs</a>
+          </div>
+        <% } else { %>
+          <div class="studio-grid two">
+            <% packs.forEach(function (pack) { %>
+              <%- include('../partials/pack-card', { pack: pack, myVote: myRatings.get(String(pack._id)) }) %>
+            <% }); %>
+          </div>
+        <% } %>
+      </section>
+
+      <aside class="studio-card" aria-labelledby="followedTitle">
+        <div class="studio-card-head">
+          <div><h2 id="followedTitle">Creators you follow</h2><p><%= following.length %> creator<%= following.length === 1 ? '' : 's' %></p></div>
+        </div>
+        <% if (!following.length) { %>
+          <p>No creators yet.</p>
+        <% } else { %>
+          <% following.forEach(function (creator) { %>
+            <div class="creator-row">
+              <span class="creator-avatar" aria-hidden="true"><%= String(creator.displayName || creator.creator).slice(0, 1) %></span>
+              <div class="who">
+                <strong><%= creator.displayName || creator.creator %></strong>
+                <span><%= creator.packCount %> pack<%= creator.packCount === 1 ? '' : 's' %> · <%= (creator.downloads || 0).toLocaleString() %> downloads</span>
+              </div>
+              <button class="st-btn small on" type="button" data-follow-toggle data-creator="<%= creator.creator %>" data-following="true">Following</button>
+            </div>
+          <% }); %>
+        <% } %>
+      </aside>
+    </div>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+  <script src="/js/csrf-fetch.js"></script>
+  <script>window.studioCsrf = '<%= csrfToken %>';</script>
+  <script src="/js/studio.js?v=20261219a"></script>
+  <script>
+    // On a narrow screen the feed and the creator list stack.
+    (function () {
+      var layout = document.getElementById('followingLayout');
+      if (!layout) return;
+      function fit() { layout.style.gridTemplateColumns = window.innerWidth < 820 ? '1fr' : 'minmax(0, 1.7fr) minmax(240px, 0.8fr)'; }
+      fit();
+      window.addEventListener('resize', fit);
+    })();
+  </script>
+</body>
+</html>

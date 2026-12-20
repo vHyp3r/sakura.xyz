@@ -343,6 +343,7 @@ const converterRouter = require('./routes/converter');
 const publicProfileRouter = require('./routes/publicProfile');
 const favoritesRouter = require('./routes/favorites');
 const discordAuthRouter = require('./routes/discordAuth');
+const studioRouter = require('./routes/studio');
 
 // Absolute origin used for canonical and social-preview URLs. Crawlers reject
 // relative og:image paths, and behind Render's proxy req.protocol needs trust proxy.
@@ -367,6 +368,9 @@ app.use('/favorites', favoritesRouter);
 app.use('/auth', discordAuthRouter);
 // The dashboard hosts the moderation queue, whose approve/reject forms need CSRF.
 app.use('/dashboard', csrfProtection, dashboardRouter);
+// Studio pages and JSON routes bring their own CSRF middleware, so the token
+// is available on both the rendered page and every JSON write.
+app.use('/studio', studioRouter);
 app.use('/api', converterRouter);
 // Apply CSRF to API routes that need it (csrf-token, login, register), but skip webhook
 app.use('/api', apiCsrfProtection, apiRouter);

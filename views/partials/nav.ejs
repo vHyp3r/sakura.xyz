@@ -9,6 +9,7 @@
     <div class="site-nav-tabs">
       <a href="/packs" class="nav-tab"<%= currentPage === 'packs' ? ' aria-current="page"' : '' %>><span aria-hidden="true">▣</span>Library</a>
       <a href="/discover" class="nav-tab"<%= currentPage === 'discover' ? ' aria-current="page"' : '' %>><span aria-hidden="true">♧</span>Discover</a>
+      <a href="/studio" class="nav-tab"<%= currentPage === 'studio' ? ' aria-current="page"' : '' %>><span aria-hidden="true">✦</span>Studio</a>
       <a href="/validate" class="nav-tab"<%= currentPage === 'validate' ? ' aria-current="page"' : '' %>><span aria-hidden="true">↔</span>Converter</a>
       <a href="/shop" class="nav-tab"<%= currentPage === 'shop' ? ' aria-current="page"' : '' %>><span aria-hidden="true">♛</span>Shop</a>
       <details class="site-nav-more">
@@ -16,6 +17,14 @@
         <div class="site-nav-menu">
           <a href="/upload" class="nav-menu-link"<%= currentPage === 'upload' ? ' aria-current="page"' : '' %>>Upload</a>
           <a href="/favorites" class="nav-menu-link"<%= currentPage === 'favorites' ? ' aria-current="page"' : '' %>>Favorites</a>
+          <a href="/studio/collections" class="nav-menu-link">Collections</a>
+          <a href="/studio/compare" class="nav-menu-link">Compare packs</a>
+          <a href="/studio/following" class="nav-menu-link">Following</a>
+          <a href="/studio/alerts" class="nav-menu-link">Saved searches</a>
+          <a href="/studio/requests" class="nav-menu-link">Pack requests</a>
+          <a href="/studio/download-list" class="nav-menu-link">Download list</a>
+          <a href="/studio/cover" class="nav-menu-link">Cover studio</a>
+          <a href="/studio/analytics" class="nav-menu-link">Creator analytics</a>
           <a href="/banner-maker" class="nav-menu-link"<%= currentPage === 'banner-maker' ? ' aria-current="page"' : '' %>>Banner maker</a>
           <a href="/redeem" class="nav-menu-link"<%= currentPage === 'redeem' ? ' aria-current="page"' : '' %>>Redeem</a>
           <a href="/donate" class="nav-menu-link"<%= currentPage === 'donate' ? ' aria-current="page"' : '' %>>Donate</a>
@@ -50,6 +59,11 @@
   <div id="mobile-menu" class="site-nav-mobile" hidden>
     <a href="/packs" class="nav-menu-link"<%= currentPage === 'packs' ? ' aria-current="page"' : '' %>>Library</a>
     <a href="/discover" class="nav-menu-link"<%= currentPage === 'discover' ? ' aria-current="page"' : '' %>>Discover</a>
+    <a href="/studio" class="nav-menu-link"<%= currentPage === 'studio' ? ' aria-current="page"' : '' %>>Studio</a>
+    <a href="/studio/collections" class="nav-menu-link">Collections</a>
+    <a href="/studio/compare" class="nav-menu-link">Compare packs</a>
+    <a href="/studio/requests" class="nav-menu-link">Pack requests</a>
+    <a href="/studio/download-list" class="nav-menu-link">Download list</a>
     <a href="/validate" class="nav-menu-link"<%= currentPage === 'validate' ? ' aria-current="page"' : '' %>>Converter</a>
     <a href="/shop" class="nav-menu-link"<%= currentPage === 'shop' ? ' aria-current="page"' : '' %>>Shop</a>
     <a href="/search" class="nav-menu-link">Search</a>

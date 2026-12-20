@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/studio.css?v=20261219a">
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'studio' }) %>
+  <%
+    const maxDay = Math.max(1, ...data.daily.map(function (day) { return Math.max(day.views || 0, day.downloads || 0); }));
+    const dayLabel = function (date) { return new Date(date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short' }); };
+    const fmt = function (value) { return (Number(value) || 0).toLocaleString(); };
+  %>
+  <main class="studio-page">
+    <div class="studio-top">
+      <div>
+        <p class="studio-kicker">Studio · Private creator view</p>
+        <h1 class="studio-title">Creator analytics</h1>
+        <p class="studio-sub">Only you see this page. Lifetime numbers come from your pack records. The seven-day chart reads the new view and download log.</p>
+      </div>
+      <div class="st-meta">
+        <a class="st-btn" href="/studio/cover">Cover studio</a>
+        <a class="st-btn primary" href="/upload">Upload a pack</a>
+      </div>
+    </div>
+    <%- include('../partials/studio-nav', { studioTab: 'analytics' }) %>
+
+    <div class="stat-grid">
+      <div class="stat-box"><div class="k">Views</div><div class="v"><%= fmt(data.totals.views) %></div><div class="d">all time</div></div>
+      <div class="stat-box"><div class="k">Downloads</div><div class="v"><%= fmt(data.totals.downloads) %></div><div class="d">all time</div></div>
+      <div class="stat-box"><div class="k">Favorites</div><div class="v"><%= fmt(data.totals.favorites) %></div><div class="d">saved by players</div></div>
+      <div class="stat-box"><div class="k">Likes</div><div class="v"><%= fmt(data.totals.likes) %></div><div class="d">pack likes</div></div>
+      <div class="stat-box"><div class="k">Average rating</div><div class="v"><%= data.totals.ratings ? data.totals.averageRating.toFixed(1) : '—' %></div><div class="d"><%= fmt(data.totals.ratings) %> vote<%= data.totals.ratings === 1 ? '' : 's' %></div></div>
+    </div>
+
+    <% if (!data.packs.length) { %>
+      <div class="studio-empty" style="margin-top:1.1rem;">
+        <strong>No packs to measure yet</strong>
+        <p>Upload a pack. Its views, downloads, favorites and ratings show up here.</p>
+        <a class="st-btn primary" href="/upload">Upload a pack</a>
+      </div>
+    <% } else { %>
+      <div class="studio-grid two" style="margin-top:1rem;">
+        <section class="studio-card" aria-labelledby="chartTitle">
+          <div class="studio-card-head">
+            <div><h2 id="chartTitle">Last <%= data.days %> days</h2><p>Views and downloads recorded on each day.</p></div>
+            <span class="st-chip">7-day log</span>
+          </div>
+          <div class="chart" role="img" aria-label="Bar chart of views and downloads for the last <%= data.days %> days">
+            <% data.daily.forEach(function (day) { %>
+              <div class="chart-bar" title="<%= day.date %>: <%= day.views %> views, <%= day.downloads %> downloads">
+                <div class="bars">
+                  <i style="height:<%= Math.max(3, Math.round(((day.views || 0) / maxDay) * 100)) %>%"></i>
+                  <i class="dl" style="height:<%= Math.max(3, Math.round(((day.downloads || 0) / maxDay) * 100)) %>%"></i>
+                </div>
+                <span><%= dayLabel(day.date) %></span>
+              </div>
+            <% }); %>
+          </div>
+          <div class="legend"><span><i></i>Views</span><span><i class="dl"></i>Downloads</span><span>Peak: <%= maxDay %></span></div>
+        </section>
+
+        <section class="studio-card" aria-labelledby="topTitle">
+          <div class="studio-card-head">
+            <div><h2 id="topTitle">Top pack</h2><p>The pack that brings the most downloads.</p></div>
+          </div>
+          <% if (data.topPack) { %>
+            <div class="collection-row" style="border-bottom:0;padding-top:0;">
+              <img src="<%= data.topPack.thumbnail %>" alt="<%= data.topPack.name %> preview">
+              <div class="name">
+                <strong><%= data.topPack.name %></strong>
+                <span><%= fmt(data.topPack.downloads) %> downloads · <%= fmt(data.topPack.views) %> views · <%= fmt(data.topPack.favorites) %> favorites</span>
+              </div>
+              <a class="st-btn small" href="/packs/<%= data.topPack.id %>">Open</a>
+            </div>
+            <p style="margin-top:0.8rem;">Share rate: <strong style="color:#fff;"><%= data.topPack.views ? Math.round((data.topPack.downloads / data.topPack.views) * 100) : 0 %>%</strong> of views lead to a download.</p>
+          <% } %>
+        </section>
+      </div>
+
+      <section class="studio-card" style="margin-top:1rem;" aria-labelledby="packsTableTitle">
+        <div class="studio-card-head"><div><h2 id="packsTableTitle">All your packs</h2><p>Lifetime numbers for each pack.</p></div></div>
+        <div style="overflow-x:auto;">
+          <table class="analytics-table">
+            <thead>
+              <tr><th>Pack</th><th>Status</th><th>Views</th><th>Downloads</th><th>Favorites</th><th>Likes</th><th>Rating</th><th></th></tr>
+            </thead>
+            <tbody>
+              <% data.packs.forEach(function (pack) { %>
+                <tr>
+                  <td><div class="pack-cell"><img src="<%= pack.thumbnail %>" alt=""><a href="/packs/<%= pack.id %>" style="color:#fff;text-decoration:none;"><%= pack.name %></a></div></td>
+                  <td><span class="st-chip <%= pack.status === 'approved' ? 'green' : (pack.status === 'pending' ? 'amber' : 'red') %>"><%= pack.status %></span></td>
+                  <td><%= fmt(pack.views) %></td>
+                  <td><%= fmt(pack.downloads) %></td>
+                  <td><%= fmt(pack.favorites) %></td>
+                  <td><%= fmt(pack.likes) %></td>
+                  <td><%= pack.ratingCount ? pack.ratingAverage.toFixed(1) + ' (' + pack.ratingCount + ')' : '—' %></td>
+                  <td><a class="st-btn small" href="/studio/preview/<%= pack.id %>">Preview</a></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    <% } %>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+</body>
+</html>

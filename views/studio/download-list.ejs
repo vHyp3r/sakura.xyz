@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/studio.css?v=20261219a">
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'studio' }) %>
+  <main class="studio-page">
+    <div class="studio-top">
+      <div>
+        <p class="studio-kicker">Studio · Download utility</p>
+        <h1 class="studio-title">Multi-pack download</h1>
+        <p class="studio-sub">Your list is kept in this browser. Download up to 12 approved packs as one zip. Each pack stays a normal .mcpack file inside, so Minecraft can import it.</p>
+      </div>
+      <a class="st-btn" href="/packs">Add more packs</a>
+    </div>
+    <%- include('../partials/studio-nav', { studioTab: 'downloads' }) %>
+    <p class="st-status" data-studio-status role="status" aria-live="polite"></p>
+
+    <section class="studio-card" aria-labelledby="bundleTitle">
+      <div class="studio-card-head">
+        <div><h2 id="bundleTitle">Your download list</h2><p><span id="bundleCount">0</span> of 12 packs selected.</p></div>
+        <button class="st-btn small danger" type="button" id="bundleClear">Clear list</button>
+      </div>
+      <div class="bundle-list" id="bundleList" aria-live="polite"></div>
+      <div class="studio-empty" id="bundleEmpty" hidden>
+        <strong>Your bundle is empty</strong>
+        <p>Open any pack page and press “Add to bundle”. Or use the button on a collection or compare page. Your picks show up here.</p>
+        <a class="st-btn primary" href="/packs">Browse packs</a>
+      </div>
+      <div class="bundle-foot">
+        <span class="bundle-total"><b id="bundleSize">0 MB</b> total · saved as one .zip file</span>
+        <button class="st-btn lime" type="button" id="bundleDownload">Download bundle .zip ↓</button>
+      </div>
+    </section>
+
+    <section class="studio-card" style="margin-top:1rem;">
+      <h2>Quick add by pack id</h2>
+      <p>Paste a pack id to add it to this browser's list.</p>
+      <form class="st-form-row" id="bundleQuickAdd" style="margin-top:0.6rem;">
+        <label class="st-field" style="grid-column:span 2;">Pack id<input class="st-input" name="packId" placeholder="65f1a2b3c4d5e6f708192a3b" required></label>
+        <button class="st-btn" type="submit">Add pack</button>
+      </form>
+    </section>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+  <script src="/js/csrf-fetch.js"></script>
+  <script>window.studioCsrf = '<%= csrfToken %>'; window.bundleInitialPacks = <%- JSON.stringify(initialPacks).replace(/</g, '\\u003c') %>;</script>
+  <script src="/js/studio.js?v=20261219a"></script>
+</body>
+</html>
