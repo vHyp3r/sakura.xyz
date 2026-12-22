@@ -26,17 +26,71 @@ function isPackApproved(pack) {
 // thousands of documents to show six.
 const PAGE_SIZE = 24;
 
-// A card needs the stored summary, not the votes, so the rating array stays in
-// the database and one query still serves the page.
-const CARD_PROJECTION = '-ratings';
+// A card needs only a small set of fields. The query returns exactly these, so
+// large fields stay in the database: the votes, the comments, the like lists,
+// and the old inline `thumbnailData` images that predate GridFS. Pulling those
+// into the app for a list made the home page and the library very slow.
+const CARD_FIELDS = Object.freeze({
+  name: 1,
+  description: 1,
+  resolution: 1,
+  category: 1,
+  tags: 1,
+  uploader: 1,
+  uploaderId: 1,
+  thumbnail: 1,
+  thumbnailStorageId: 1,
+  file: 1,
+  fileStorageId: 1,
+  javaFile: 1,
+  javaFileStorageId: 1,
+  originalFileName: 1,
+  originalJavaFileName: 1,
+  bedrockVersion: 1,
+  javaVersion: 1,
+  downloads: 1,
+  views: 1,
+  fileSize: 1,
+  ratingAverage: 1,
+  ratingCount: 1,
+  isPort: 1,
+  isRecolor: 1,
+  status: 1,
+  reviewedBy: 1,
+  reviewedAt: 1,
+  createdAt: 1,
+  updatedAt: 1,
+});
+
+// The fields a find query projects for a list row. It leaves out the same
+// large fields as CARD_FIELDS.
+const CARD_SELECT = Object.keys(CARD_FIELDS).join(' ');
+
+// An old pack can still have its thumbnail inline in `thumbnailData`. The list
+// query does not send that string, only a true/false flag, so the card still
+// asks the thumbnail route for the image.
+const LEGACY_THUMBNAIL_FIELD = {
+  hasLegacyThumbnail: {
+    $cond: [
+      { $eq: [{ $type: '$thumbnailData' }, 'string'] },
+      { $gt: [{ $strLenCP: '$thumbnailData' }, 0] },
+      false,
+    ],
+  },
+};
+
+function cardProjectionStage() {
+  return { $project: { ...CARD_FIELDS, ...LEGACY_THUMBNAIL_FIELD } };
+}
 
 async function getPacks({ limit = PAGE_SIZE, skip = 0 } = {}) {
-  return Pack.find(PUBLIC_PACK_FILTER)
-    .select(CARD_PROJECTION)
-    .sort({ createdAt: -1 })
-    .skip(Math.max(0, Number(skip) || 0))
-    .limit(Math.max(1, Number(limit) || PAGE_SIZE))
-    .lean();
+  return Pack.aggregate([
+    { $match: PUBLIC_PACK_FILTER },
+    { $sort: { createdAt: -1, _id: -1 } },
+    { $skip: Math.max(0, Number(skip) || 0) },
+    { $limit: Math.max(1, Number(limit) || PAGE_SIZE) },
+    cardProjectionStage(),
+  ]);
 }
 
 // The "Top rated" list: a pack needs a few votes before it can lead, so one
@@ -44,12 +98,13 @@ async function getPacks({ limit = PAGE_SIZE, skip = 0 } = {}) {
 const TOP_RATED_MIN_VOTES = 3;
 
 async function getTopRatedPacks({ limit = PAGE_SIZE, skip = 0, minVotes = TOP_RATED_MIN_VOTES } = {}) {
-  return Pack.find({ ...PUBLIC_PACK_FILTER, ratingCount: { $gte: Math.max(1, Number(minVotes) || 1) } })
-    .select(CARD_PROJECTION)
-    .sort({ ratingAverage: -1, ratingCount: -1, createdAt: -1 })
-    .skip(Math.max(0, Number(skip) || 0))
-    .limit(Math.max(1, Number(limit) || PAGE_SIZE))
-    .lean();
+  return Pack.aggregate([
+    { $match: { ...PUBLIC_PACK_FILTER, ratingCount: { $gte: Math.max(1, Number(minVotes) || 1) } } },
+    { $sort: { ratingAverage: -1, ratingCount: -1, createdAt: -1, _id: -1 } },
+    { $skip: Math.max(0, Number(skip) || 0) },
+    { $limit: Math.max(1, Number(limit) || PAGE_SIZE) },
+    cardProjectionStage(),
+  ]);
 }
 
 async function countTopRatedPacks(minVotes = TOP_RATED_MIN_VOTES) {
@@ -68,14 +123,52 @@ async function getPackById(id) {
     return null;
   }
 
-  return Pack.findById(id).lean();
+  // The detail page never shows the old inline thumbnail string: the image is
+  // served by /packs/:id/thumbnail. Leaving it out keeps a pack with a large
+  // old thumbnail from loading slowly.
+  const [pack] = await Pack.aggregate([
+    { $match: { _id: new mongoose.Types.ObjectId(String(id)) } },
+    { $set: LEGACY_THUMBNAIL_FIELD },
+    { $unset: 'thumbnailData' },
+  ]);
+  return pack || null;
+}
+
+// The thumbnail route is the one caller that needs the old inline image bytes.
+async function getPackThumbnailSource(id) {
+  if (!mongoose.isValidObjectId(id)) {
+    return null;
+  }
+
+  const [pack] = await Pack.aggregate([
+    { $match: { _id: new mongoose.Types.ObjectId(String(id)) } },
+    {
+      $project: {
+        status: 1,
+        uploaderId: 1,
+        thumbnail: 1,
+        thumbnailStorageId: 1,
+        thumbnailData: 1,
+      },
+    },
+  ]);
+  return pack || null;
 }
 
 async function getPacksByIds(ids) {
   const validIds = (Array.isArray(ids) ? ids : [])
     .filter((id) => mongoose.isValidObjectId(id));
   if (!validIds.length) return [];
-  return Pack.find({ ...PUBLIC_PACK_FILTER, _id: { $in: validIds } }).sort({ createdAt: -1 }).lean();
+  return Pack.aggregate([
+    {
+      $match: {
+        ...PUBLIC_PACK_FILTER,
+        _id: { $in: validIds.map((id) => new mongoose.Types.ObjectId(String(id))) },
+      },
+    },
+    { $sort: { createdAt: -1, _id: -1 } },
+    cardProjectionStage(),
+  ]);
 }
 
 async function createPack(packData) {
@@ -163,8 +256,9 @@ async function deleteThumbnail(thumbnailStorageId) {
 
 function hasStoredThumbnail(pack) {
   // thumbnailData is the pre-GridFS inline field; it is only read until
-  // scripts/migrate-thumbnails.js has moved it into the thumbnail bucket.
-  return Boolean(pack && (pack.thumbnailStorageId || pack.thumbnailData));
+  // scripts/migrate-thumbnails.js has moved it into the thumbnail bucket. List
+  // queries do not send that string, so they carry the hasLegacyThumbnail flag.
+  return Boolean(pack && (pack.thumbnailStorageId || pack.thumbnailData || pack.hasLegacyThumbnail));
 }
 
 function thumbnailFallback(pack) {
@@ -217,12 +311,13 @@ async function getThumbnailStream(thumbnailStorageId) {
 }
 
 async function getPopularPacks({ limit = PAGE_SIZE, skip = 0 } = {}) {
-  return Pack.find(PUBLIC_PACK_FILTER)
-    .select(CARD_PROJECTION)
-    .sort({ downloads: -1, createdAt: -1 })
-    .skip(Math.max(0, Number(skip) || 0))
-    .limit(Math.max(1, Number(limit) || PAGE_SIZE))
-    .lean();
+  return Pack.aggregate([
+    { $match: PUBLIC_PACK_FILTER },
+    { $sort: { downloads: -1, createdAt: -1, _id: -1 } },
+    { $skip: Math.max(0, Number(skip) || 0) },
+    { $limit: Math.max(1, Number(limit) || PAGE_SIZE) },
+    cardProjectionStage(),
+  ]);
 }
 
 // Random discovery used to load every pack just to pick one. $sample only
@@ -233,6 +328,7 @@ async function getRandomPack() {
   const total = await countPacks();
   if (!total) return null;
   const [pack] = await Pack.find(PUBLIC_PACK_FILTER)
+    .select('_id')
     .skip(Math.floor(Math.random() * total))
     .limit(1)
     .lean();
@@ -240,11 +336,12 @@ async function getRandomPack() {
 }
 
 async function getPendingPacks(limit = 100) {
-  return Pack.find({ status: 'pending' }).sort({ createdAt: 1 }).limit(limit).lean();
+  return Pack.find({ status: 'pending' }).select(CARD_SELECT).sort({ createdAt: 1 }).limit(limit).lean();
 }
 
 async function getRecentlyReviewedPacks(limit = 10) {
   return Pack.find({ status: { $in: ['approved', 'rejected'] }, reviewedAt: { $ne: null } })
+    .select(CARD_SELECT)
     .sort({ reviewedAt: -1 })
     .limit(limit)
     .lean();
@@ -322,11 +419,16 @@ async function searchPacks(query, options = {}) {
   const parts = searchParts(query);
   if (!parts) return [];
 
+  // A second sort key makes the page order stable when two packs have the same
+  // date, so page two never repeats a row from page one.
+  const order = { ...sort };
+  if (order._id === undefined) order._id = -1;
+
   return Pack.aggregate(unionPipeline(parts, [
-    { $project: { ratings: 0 } },
-    { $sort: sort },
+    { $sort: order },
     { $skip: Math.max(0, Number(skip) || 0) },
     { $limit: Math.max(1, Number(limit) || 50) },
+    cardProjectionStage(),
   ]));
 }
 
@@ -724,6 +826,7 @@ module.exports = {
   getPackStatusCounts,
   setPackStatus,
   getPackById,
+  getPackThumbnailSource,
   getPacksByIds,
   storePackFile,
   storePackBuffer,

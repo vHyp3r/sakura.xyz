@@ -7,6 +7,7 @@ const {
     countPacks,
     countTopRatedPacks,
     getPackById,
+    getPackThumbnailSource,
     getPackFileStream,
     getThumbnailStream,
     getMyRatings,
@@ -237,7 +238,9 @@ router.get('/:id/download', async (req, res, next) => {
 // route instead of embedding image bytes in every list of packs.
 router.get('/:id/thumbnail', async (req, res, next) => {
     try {
-        const pack = await getPackById(req.params.id);
+        // The thumbnail route needs the old inline image bytes; every other
+        // page skips that large field.
+        const pack = await getPackThumbnailSource(req.params.id);
         if (!pack) return res.status(404).end();
         if (!isPackApproved(pack) && !canViewUnapproved(pack, req)) return res.status(404).end();
 
