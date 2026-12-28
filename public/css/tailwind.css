@@ -1282,6 +1282,15 @@ h1, h2, h3, h4, .brand-wordmark {
   background-color: #f472b6;
 }
 
+.home-kicker {
+  color: #f472b6;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  line-height: 1rem;
+  text-transform: uppercase;
+}
+
 .site-nav {
   left: auto;
   width: calc(100% - 2rem);
@@ -1289,6 +1298,20 @@ h1, h2, h3, h4, .brand-wordmark {
   margin-left: auto;
   margin-right: auto;
   transform: none;
+}
+
+.home-hero input {
+  background-color: rgba(12, 15, 18, 0.82) !important;
+  color: #fff !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+.home-hero input::-moz-placeholder {
+  color: rgba(209, 213, 219, 0.65) !important;
+}
+
+.home-hero input::placeholder {
+  color: rgba(209, 213, 219, 0.65) !important;
 }
 
 @media (max-width: 1100px) {
@@ -1487,10 +1510,6 @@ h1, h2, h3, h4, .brand-wordmark {
   display: block;
 }
 
-.inline-block {
-  display: inline-block;
-}
-
 .flex {
   display: flex;
 }
@@ -1559,10 +1578,6 @@ h1, h2, h3, h4, .brand-wordmark {
   height: 13rem;
 }
 
-.h-1\.5 {
-  height: 0.375rem;
-}
-
 .h-3\.5 {
   height: 0.875rem;
 }
@@ -1573,10 +1588,6 @@ h1, h2, h3, h4, .brand-wordmark {
 
 .min-h-screen {
   min-height: 100vh;
-}
-
-.w-1 {
-  width: 0.25rem;
 }
 
 .w-2 {
@@ -1617,10 +1628,6 @@ h1, h2, h3, h4, .brand-wordmark {
 
 .w-28 {
   width: 7rem;
-}
-
-.w-1\.5 {
-  width: 0.375rem;
 }
 
 .w-3\.5 {
@@ -1749,10 +1756,6 @@ h1, h2, h3, h4, .brand-wordmark {
   align-items: flex-start;
 }
 
-.items-end {
-  align-items: flex-end;
-}
-
 .items-center {
   align-items: center;
 }
@@ -1763,6 +1766,10 @@ h1, h2, h3, h4, .brand-wordmark {
 
 .items-stretch {
   align-items: stretch;
+}
+
+.justify-end {
+  justify-content: flex-end;
 }
 
 .justify-center {
@@ -1908,10 +1915,6 @@ h1, h2, h3, h4, .brand-wordmark {
   border-left-width: 4px;
 }
 
-.border-dashed {
-  border-style: dashed;
-}
-
 .border-pink-400 {
   --tw-border-opacity: 1;
   border-color: rgba(244, 114, 182, var(--tw-border-opacity));
@@ -1920,11 +1923,6 @@ h1, h2, h3, h4, .brand-wordmark {
 .hover\:border-pink-300:hover {
   --tw-border-opacity: 1;
   border-color: rgba(249, 168, 212, var(--tw-border-opacity));
-}
-
-.focus\:border-pink-400:focus {
-  --tw-border-opacity: 1;
-  border-color: rgba(244, 114, 182, var(--tw-border-opacity));
 }
 
 .bg-black {
@@ -1937,17 +1935,8 @@ h1, h2, h3, h4, .brand-wordmark {
   background-color: rgba(52, 211, 153, var(--tw-bg-opacity));
 }
 
-.bg-pink-400 {
-  --tw-bg-opacity: 1;
-  background-color: rgba(244, 114, 182, var(--tw-bg-opacity));
-}
-
 .bg-opacity-60 {
   --tw-bg-opacity: 0.6;
-}
-
-.bg-gradient-to-r {
-  background-image: linear-gradient(to right, var(--tw-gradient-stops));
 }
 
 .bg-gradient-to-br {
@@ -1959,35 +1948,13 @@ h1, h2, h3, h4, .brand-wordmark {
   --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to, rgba(244, 114, 182, 0));
 }
 
-.from-pink-500 {
-  --tw-gradient-from: #ec4899;
-  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to, rgba(236, 72, 153, 0));
-}
-
-.to-pink-200 {
-  --tw-gradient-to: #fbcfe8;
-}
-
-.to-pink-400 {
-  --tw-gradient-to: #f472b6;
-}
-
 .to-pink-600 {
   --tw-gradient-to: #db2777;
-}
-
-.bg-clip-text {
-  -webkit-background-clip: text;
-          background-clip: text;
 }
 
 .object-cover {
   -o-object-fit: cover;
      object-fit: cover;
-}
-
-.p-2 {
-  padding: 0.5rem;
 }
 
 .p-3 {
@@ -2084,11 +2051,6 @@ h1, h2, h3, h4, .brand-wordmark {
   padding-bottom: 1rem;
 }
 
-.py-12 {
-  padding-top: 3rem;
-  padding-bottom: 3rem;
-}
-
 .py-16 {
   padding-top: 4rem;
   padding-bottom: 4rem;
@@ -2119,16 +2081,8 @@ h1, h2, h3, h4, .brand-wordmark {
   padding-bottom: 0.75rem;
 }
 
-.pb-4 {
-  padding-bottom: 1rem;
-}
-
 .pb-8 {
   padding-bottom: 2rem;
-}
-
-.pb-12 {
-  padding-bottom: 3rem;
 }
 
 .pb-16 {
@@ -2240,10 +2194,6 @@ h1, h2, h3, h4, .brand-wordmark {
   letter-spacing: 0.05em;
 }
 
-.text-transparent {
-  color: transparent;
-}
-
 .text-white {
   --tw-text-opacity: 1;
   color: rgba(255, 255, 255, var(--tw-text-opacity));
@@ -2274,11 +2224,6 @@ h1, h2, h3, h4, .brand-wordmark {
   color: rgba(252, 165, 165, var(--tw-text-opacity));
 }
 
-.text-pink-200 {
-  --tw-text-opacity: 1;
-  color: rgba(251, 207, 232, var(--tw-text-opacity));
-}
-
 .text-pink-300 {
   --tw-text-opacity: 1;
   color: rgba(249, 168, 212, var(--tw-text-opacity));
@@ -2287,11 +2232,6 @@ h1, h2, h3, h4, .brand-wordmark {
 .text-pink-400 {
   --tw-text-opacity: 1;
   color: rgba(244, 114, 182, var(--tw-text-opacity));
-}
-
-.hover\:text-white:hover {
-  --tw-text-opacity: 1;
-  color: rgba(255, 255, 255, var(--tw-text-opacity));
 }
 
 .hover\:text-pink-200:hover {
@@ -2313,11 +2253,6 @@ h1, h2, h3, h4, .brand-wordmark {
   box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
-.outline-none {
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-}
-
 *, ::before, ::after {
   --tw-ring-inset: var(--tw-empty,/*!*/ /*!*/);
   --tw-ring-offset-width: 0px;
@@ -2325,17 +2260,6 @@ h1, h2, h3, h4, .brand-wordmark {
   --tw-ring-color: rgba(59, 130, 246, 0.5);
   --tw-ring-offset-shadow: 0 0 #0000;
   --tw-ring-shadow: 0 0 #0000;
-}
-
-.focus\:ring-2:focus {
-  --tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);
-  --tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);
-  box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
-}
-
-.focus\:ring-pink-400:focus {
-  --tw-ring-opacity: 1;
-  --tw-ring-color: rgba(244, 114, 182, var(--tw-ring-opacity));
 }
 
 .filter {
@@ -2353,10 +2277,6 @@ h1, h2, h3, h4, .brand-wordmark {
 
 .blur {
   --tw-blur: blur(8px);
-}
-
-.backdrop-blur {
-  --tw-backdrop-blur: blur(8px);
 }
 
 .transition {
@@ -2654,19 +2574,6 @@ select option:checked {
     padding-top: 5rem;
   }
 
-  .sm\:pt-28 {
-    padding-top: 7rem;
-  }
-
-  .sm\:pb-20 {
-    padding-bottom: 5rem;
-  }
-
-  .sm\:text-lg {
-    font-size: 1.125rem;
-    line-height: 1.75rem;
-  }
-
   .sm\:text-4xl {
     font-size: 2.25rem;
     line-height: 2.5rem;
@@ -2674,11 +2581,6 @@ select option:checked {
 
   .sm\:text-5xl {
     font-size: 3rem;
-    line-height: 1;
-  }
-
-  .sm\:text-6xl {
-    font-size: 3.75rem;
     line-height: 1;
   }
 }
@@ -2700,10 +2602,6 @@ select option:checked {
 
   .lg\:grid-cols-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .lg\:grid-cols-4 {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .lg\:flex-row {

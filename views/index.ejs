@@ -1,122 +1,135 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en" class="dark"<% if (typeof themeId !== 'undefined' && themeId) { %> data-theme="<%= themeId %>"<% } %>>
 <head>
   <%- include('partials/head', { themeStyles: themeStyles || '' }) %>
+  <link rel="stylesheet" href="/css/home-redesign.css?v=20261228a">
 </head>
-<body>
+<body class="home-redesign">
   <%- include('partials/nav') %>
 
-  <section class="relative overflow-hidden pt-24 pb-16 sm:pt-28 sm:pb-20">
-    <div class="mx-auto max-w-6xl px-4 sm:px-6">
-      <div class="text-center">
-        <span class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-pink-200">
-          <span class="h-1.5 w-1.5 rounded-full bg-pink-400"></span>
-          Sakura texture library
-        </span>
-        <h1 class="mt-6 font-display text-4xl font-bold tracking-tight text-white sm:text-6xl">
-          Find your next <span class="bg-gradient-to-r from-pink-400 to-pink-200 bg-clip-text text-transparent">look</span>
-        </h1>
-        <p class="mx-auto mt-4 max-w-2xl text-base text-gray-400 sm:text-lg">
-          Fast, cached, and tuned for mobile. Browse, favorite, and download in one tap.
-        </p>
+  <main>
+    <section class="home-hero">
+      <div class="home-hero-glow" aria-hidden="true"></div>
+      <div class="home-hero-inner">
+        <div class="home-hero-copy">
+          <span class="home-kicker"><span class="home-kicker-dot"></span> YOUR NEXT WORLD STARTS HERE</span>
+          <h1>Make Minecraft<br>feel <span>like yours.</span></h1>
+          <p class="home-hero-description">Find the textures, details, and little touches that make a world your own.</p>
 
-        <form action="/search" method="GET" class="mx-auto mt-8 flex w-full max-w-2xl flex-col gap-2 rounded-2xl border border-white/10 bg-black/40 p-2 backdrop-blur sm:flex-row">
-          <label for="home-search" class="sr-only">Search texture packs</label>
-          <input id="home-search" name="q" type="search" placeholder="Search packs, tags, or creators..." class="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white outline-none placeholder:text-gray-500 focus:border-pink-400 focus:ring-2 focus:ring-pink-400">
-          <button type="submit" class="rounded-xl bg-gradient-to-r from-pink-500 to-pink-400 px-6 py-3 font-semibold text-white">Search</button>
-        </form>
+          <form action="/search" method="GET" class="home-search">
+            <label for="home-search" class="sr-only">Search packs, tags, or creators</label>
+            <span class="home-search-icon" aria-hidden="true">⌕</span>
+            <input id="home-search" name="q" type="search" placeholder="Search packs, tags, creators..." autocomplete="off">
+            <button type="submit">Find a pack <span aria-hidden="true">↗</span></button>
+          </form>
 
-        <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-gray-400">
-          <span>Popular:</span>
-          <a href="/search?q=pvp" class="rounded-full border border-white/10 bg-white/5 px-3 py-1 hover:border-pink-400/40 hover:text-pink-200">PvP</a>
-          <a href="/search?q=bedwars" class="rounded-full border border-white/10 bg-white/5 px-3 py-1 hover:border-pink-400/40 hover:text-pink-200">Bedwars</a>
-          <a href="/search?q=faithful" class="rounded-full border border-white/10 bg-white/5 px-3 py-1 hover:border-pink-400/40 hover:text-pink-200">Faithful</a>
-          <a href="/search?q=1.21" class="rounded-full border border-white/10 bg-white/5 px-3 py-1 hover:border-pink-400/40 hover:text-pink-200">1.21</a>
+          <div class="home-popular">
+            <span>Try</span>
+            <a href="/search?q=pvp">PvP</a>
+            <a href="/search?q=faithful">Faithful</a>
+            <a href="/search?q=realistic">Realistic</a>
+            <a href="/search?q=1.21">1.21</a>
+          </div>
+
+          <div class="home-hero-actions">
+            <a class="home-primary-link" href="/packs">Explore the library <span aria-hidden="true">→</span></a>
+            <a class="home-text-link" href="/upload">Made something? Share it <span aria-hidden="true">↗</span></a>
+          </div>
         </div>
 
-        <div class="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <a href="/packs" class="rounded-full bg-gradient-to-r from-pink-500 to-pink-400 px-6 py-3 font-semibold text-white">Explore packs</a>
-          <a href="/upload" class="rounded-full border border-white/10 bg-white/5 px-6 py-3 font-semibold text-white hover:border-pink-400/40">Create your own</a>
-        </div>
+        <% if (packs.length) { const featured = packs[0]; %>
+          <a class="home-featured" href="/packs/<%= featured._id %>" aria-label="Explore <%= featured.name %>">
+            <img src="<%= thumbnailUrl(featured) %>" alt="<%= featured.name %> pack preview" width="720" height="560" fetchpriority="high" data-fallback="/images/default-thumbnail.svg">
+            <span class="home-featured-shade"></span>
+            <span class="home-featured-topline"><span class="home-live-dot"></span> LATEST UPLOAD</span>
+            <span class="home-featured-caption">
+              <span class="home-featured-meta"><%= featured.category || 'JUST DROPPED' %><% if (featured.resolution) { %> <i>·</i> <%= featured.resolution %><% } %></span>
+              <strong><%= featured.name %></strong>
+              <span class="home-featured-author">by <%= featured.uploader || 'Anonymous creator' %></span>
+            </span>
+            <span class="home-featured-arrow" aria-hidden="true">↗</span>
+          </a>
+        <% } else { %>
+          <div class="home-featured home-featured-empty">
+            <span class="home-empty-flower" aria-hidden="true">✿</span>
+            <strong>Your next favorite<br>is waiting to be made.</strong>
+            <a href="/upload">Upload the first pack <span aria-hidden="true">→</span></a>
+          </div>
+        <% } %>
       </div>
-    </div>
-  </section>
+      <div class="home-hero-bottom" aria-hidden="true"><span>SCROLL TO EXPLORE</span><i></i><span>BUILT BY THE COMMUNITY</span></div>
+    </section>
 
-  <section class="pb-12">
-    <div class="mx-auto max-w-6xl px-4 sm:px-6">
-      <div class="flex items-end justify-between gap-4 border-b border-white/10 pb-4">
+    <section class="home-section home-discover" aria-labelledby="discover-heading">
+      <div class="home-section-heading">
         <div>
-          <p class="text-sm font-medium text-pink-300">From the community</p>
-          <h2 class="mt-1 text-2xl font-bold text-white">Recently uploaded</h2>
+          <span class="home-overline">A LITTLE SOMETHING FOR EVERY WORLD</span>
+          <h2 id="discover-heading">What are you looking for?</h2>
         </div>
-        <a href="/packs" class="text-sm font-medium text-gray-400 hover:text-white">View all packs</a>
+        <a href="/discover" class="home-section-link">Discover more <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="home-category-grid">
+        <a href="/search?q=pvp" class="home-category home-category-pvp"><span class="home-category-art" aria-hidden="true">✳</span><span class="home-category-title">PvP &amp; combat</span><span class="home-category-note">Clean sights, sharp details</span><span class="home-category-arrow" aria-hidden="true">↗</span></a>
+        <a href="/search?q=realistic" class="home-category home-category-real"><span class="home-category-art" aria-hidden="true">◈</span><span class="home-category-title">Realistic</span><span class="home-category-note">A fresh take on every block</span><span class="home-category-arrow" aria-hidden="true">↗</span></a>
+        <a href="/search?q=faithful" class="home-category home-category-faithful"><span class="home-category-art" aria-hidden="true">❋</span><span class="home-category-title">Faithful &amp; vanilla</span><span class="home-category-note">The familiar, with a little more</span><span class="home-category-arrow" aria-hidden="true">↗</span></a>
+        <a href="/search?q=short%20swords" class="home-category home-category-creator"><span class="home-category-art" aria-hidden="true">✦</span><span class="home-category-title">Made by creators</span><span class="home-category-note">Find your next favorite artist</span><span class="home-category-arrow" aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+
+    <section class="home-section home-recent" aria-labelledby="recent-heading">
+      <div class="home-section-heading">
+        <div>
+          <span class="home-overline">STRAIGHT FROM THE COMMUNITY</span>
+          <h2 id="recent-heading">Freshly planted <span aria-hidden="true">✿</span></h2>
+        </div>
+        <a href="/packs" class="home-section-link">See all packs <span aria-hidden="true">↗</span></a>
       </div>
 
-      <% if (packs.length) { %>
-        <div class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <% packs.forEach(function(pack) { %>
-            <article class="overflow-hidden rounded-2xl border border-white/10 bg-white/5">
-              <a href="/packs/<%= pack._id %>" class="block">
-                <img src="<%= thumbnailUrl(pack) %>" alt="<%= pack.name %> thumbnail" class="aspect-square w-full object-cover" width="300" height="300" loading="lazy" data-fallback="/images/default-thumbnail.svg">
+      <% if (packs.length > 1) { %>
+        <div class="home-pack-grid">
+          <% packs.slice(1, 5).forEach(function(pack, index) { %>
+            <article class="home-pack-card">
+              <a href="/packs/<%= pack._id %>" class="home-pack-image">
+                <img src="<%= thumbnailUrl(pack) %>" alt="<%= pack.name %> pack preview" width="480" height="300" loading="lazy" data-fallback="/images/default-thumbnail.svg">
+                <span class="home-pack-resolution"><%= pack.resolution || 'TEXTURE PACK' %></span>
+                <span class="home-pack-index">0<%= index + 1 %></span>
               </a>
-              <div class="p-3">
-                <h3 class="truncate text-sm font-semibold text-white"><a href="/packs/<%= pack._id %>" class="hover:text-pink-300"><%= pack.name %></a></h3>
-                <p class="mt-0.5 truncate text-xs text-gray-400">by <%= pack.uploader || 'Anonymous' %><% if (pack.resolution) { %> · <%= pack.resolution %><% } %></p>
-                <div class="mt-2 flex items-center justify-between text-xs text-gray-500">
-                  <span><%= (pack.downloads || 0).toLocaleString() %> downloads</span>
-                  <% if (pack.resolution) { %><span><%= pack.resolution %></span><% } %>
+              <div class="home-pack-info">
+                <div>
+                  <span class="home-pack-category"><%= pack.category || 'COMMUNITY UPLOAD' %></span>
+                  <h3><a href="/packs/<%= pack._id %>"><%= pack.name %></a></h3>
+                  <p>by <%= pack.uploader || 'Anonymous creator' %></p>
                 </div>
+                <span class="home-pack-downloads" title="Downloads"><span aria-hidden="true">↓</span> <%= (pack.downloads || 0).toLocaleString() %></span>
               </div>
             </article>
           <% }); %>
         </div>
       <% } else { %>
-        <div class="mt-6 rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center">
-          <p class="text-gray-400">No packs have been uploaded yet.</p>
-          <a href="/upload" class="mt-4 inline-block rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm font-semibold text-white hover:border-pink-400/40">Upload the first pack</a>
+        <div class="home-no-packs">
+          <span aria-hidden="true">✿</span>
+          <p>The garden is just getting started.</p>
+          <a href="/upload">Plant the first pack <span aria-hidden="true">→</span></a>
         </div>
       <% } %>
-    </div>
-  </section>
+    </section>
 
-  <section class="border-t border-white/10 py-12">
-    <div class="mx-auto max-w-6xl px-4 sm:px-6">
-      <div class="grid gap-4 sm:grid-cols-3">
-        <div class="rounded-2xl border border-white/10 bg-white/5 p-5">
-          <div class="text-sm font-semibold text-white">Performance</div>
-          <p class="mt-1 text-xs text-gray-400">Cached thumbnails, lazy images, one query per page.</p>
-        </div>
-        <div class="rounded-2xl border border-white/10 bg-white/5 p-5">
-          <div class="text-sm font-semibold text-white">Favorites</div>
-          <p class="mt-1 text-xs text-gray-400">Save packs to your account. Sync across devices.</p>
-        </div>
-        <div class="rounded-2xl border border-white/10 bg-white/5 p-5">
-          <div class="text-sm font-semibold text-white">Ratings</div>
-          <p class="mt-1 text-xs text-gray-400">Rate packs 1 to 5. Sort by top rated.</p>
-        </div>
+    <section class="home-creator-banner">
+      <div class="home-creator-decoration" aria-hidden="true">✳</div>
+      <div>
+        <span class="home-overline">YOUR IDEAS BELONG HERE</span>
+        <h2>Made something<br>you’re proud of?</h2>
+        <p>Share it with the community. Your next pack could be someone’s new favorite.</p>
       </div>
-    </div>
-  </section>
+      <a href="/upload">Bring it to the garden <span aria-hidden="true">↗</span></a>
+    </section>
 
-  <section class="border-t border-white/10 py-16">
-    <div class="mx-auto max-w-6xl px-4 sm:px-6">
-      <h2 class="text-3xl font-bold tracking-tight text-white sm:text-4xl">Everything around the <span class="bg-gradient-to-r from-pink-400 to-pink-200 bg-clip-text text-transparent">pack.</span></h2>
-      <div class="mt-8 grid gap-4 sm:grid-cols-3">
-        <a href="/discover" class="rounded-2xl border border-white/10 bg-white/5 p-5 hover:border-pink-400/40">
-          <div class="text-sm font-semibold text-white">Discover</div>
-          <p class="mt-1 text-xs text-gray-400">Find new uploads and creators.</p>
-        </a>
-        <a href="/validate" class="rounded-2xl border border-white/10 bg-white/5 p-5 hover:border-pink-400/40">
-          <div class="text-sm font-semibold text-white">Pack validator</div>
-          <p class="mt-1 text-xs text-gray-400">Check pack data before sharing.</p>
-        </a>
-        <a href="/shop" class="rounded-2xl border border-white/10 bg-white/5 p-5 hover:border-pink-400/40">
-          <div class="text-sm font-semibold text-white">Sakura Shop</div>
-          <p class="mt-1 text-xs text-gray-400">Profile cosmetics and extras.</p>
-        </a>
-      </div>
-    </div>
-  </section>
+    <section class="home-tools" aria-label="More ways to explore">
+      <a href="/validate"><span aria-hidden="true">⌘</span><span><strong>Check a pack</strong><small>Validate or convert a file</small></span><b aria-hidden="true">↗</b></a>
+      <a href="/studio/collections"><span aria-hidden="true">▤</span><span><strong>Build a collection</strong><small>Keep your favorites together</small></span><b aria-hidden="true">↗</b></a>
+      <a href="/studio/compare"><span aria-hidden="true">⇄</span><span><strong>Compare packs</strong><small>Find the right fit for your world</small></span><b aria-hidden="true">↗</b></a>
+    </section>
+  </main>
 
   <%- include('partials/footer') %>
   <script src="/js/main.js"></script>
