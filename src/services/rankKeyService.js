@@ -167,6 +167,16 @@ async function createDonationRequest(username, amount, transactionId) {
   if (!normalizedTransactionId) throw new Error('Enter the crypto transaction ID.');
 
   const collection = (await getAccountConnection()).db.collection('rankDonations');
+  await collection.createIndex(
+    { transactionId: 1 },
+    {
+      unique: true,
+      partialFilterExpression: {
+        status: { $in: ['processing', 'verified'] },
+        transactionId: { $type: 'string' },
+      },
+    },
+  );
   const existing = await collection.findOne({ transactionId: normalizedTransactionId });
   if (existing) throw new Error('That transaction has already been submitted.');
   const donation = {
@@ -208,30 +218,76 @@ async function verifyDonationPayment({ id, currency, destinationAddress, amountU
   }
 
   const collection = (await getAccountConnection()).db.collection('rankDonations');
+  await collection.createIndex(
+    { transactionId: 1 },
+    {
+      unique: true,
+      partialFilterExpression: {
+        status: { $in: ['processing', 'verified'] },
+        transactionId: { $type: 'string' },
+      },
+    },
+  );
   const donation = await collection.findOne({ _id: new ObjectId(id), status: 'pending' });
   if (!donation) throw new Error('Donation request not found or already processed.');
   if (numericAmount < Number(donation.amount)) throw new Error('The payment is below the requested amount.');
 
   const duplicate = await collection.findOne({
     transactionId: normalizedTransactionId,
-    status: 'verified',
+    status: { $in: ['processing', 'verified'] },
   });
   if (duplicate) throw new Error('That transaction has already been processed.');
 
-  const issued = await issueRankKey(donation.username, 'donator', 'crypto-webhook');
-  await collection.updateOne({ _id: donation._id, status: 'pending' }, {
-    $set: {
-      status: 'verified',
-      currency: normalizedCurrency,
-      destinationAddress: expectedAddresses[normalizedCurrency],
-      paidAmountUsd: numericAmount,
-      transactionId: normalizedTransactionId,
-      confirmations: Number(confirmations),
-      verifiedAt: new Date(),
-      key: issued.key,
-    },
-  });
-  return { id, status: 'verified', key: issued.key };
+  let claimed;
+  try {
+    claimed = await collection.findOneAndUpdate(
+      { _id: donation._id, status: 'pending' },
+      {
+        $set: {
+          status: 'processing',
+          currency: normalizedCurrency,
+          destinationAddress: expectedAddresses[normalizedCurrency],
+          paidAmountUsd: numericAmount,
+          transactionId: normalizedTransactionId,
+          confirmations: Number(confirmations),
+          processingAt: new Date(),
+        },
+      },
+      { returnDocument: 'after' },
+    );
+  } catch (error) {
+    throw error;
+  }
+  if (!claimed) throw new Error('Donation request not found or already processed.');
+
+  try {
+    const issued = await issueRankKey(claimed.username, 'donator', 'crypto-webhook');
+    await collection.updateOne({ _id: claimed._id, status: 'processing' }, {
+      $set: {
+        status: 'verified',
+        key: issued.key,
+        verifiedAt: new Date(),
+      },
+    });
+    return { id, status: 'verified', key: issued.key };
+  } catch (error) {
+    await collection.updateOne({ _id: claimed._id, status: 'processing' }, {
+      $set: { status: 'pending' },
+      $unset: {
+        currency: '',
+        destinationAddress: '',
+        paidAmountUsd: '',
+        transactionId: '',
+        confirmations: '',
+        processingAt: '',
+        key: '',
+      },
+    });
+    if (error && error.code === 11000) {
+      throw new Error('That transaction has already been processed.');
+    }
+    throw error;
+  }
 }
 
 async function getDonationRequest(id, username) {
@@ -248,13 +304,26 @@ async function approveDonation(id, approvedBy) {
   const { ObjectId } = require('mongoose').Types;
   if (!ObjectId.isValid(id)) return null;
   const collection = (await getAccountConnection()).db.collection('rankDonations');
-  const donation = await collection.findOne({ _id: new ObjectId(id), status: 'pending' });
-  if (!donation) return null;
-  const issued = await issueRankKey(donation.username, 'donator', 'crypto-donation');
-  await collection.updateOne({ _id: donation._id, status: 'pending' }, {
-    $set: { status: 'approved', approvedBy, approvedAt: new Date(), key: issued.key },
-  });
-  return { id, status: 'approved', key: issued.key };
+  const claimed = await collection.findOneAndUpdate(
+    { _id: new ObjectId(id), status: 'pending' },
+    { $set: { status: 'processing', processingAt: new Date() } },
+    { returnDocument: 'after' },
+  );
+  if (!claimed) return null;
+
+  try {
+    const issued = await issueRankKey(claimed.username, 'donator', 'crypto-donation');
+    await collection.updateOne({ _id: claimed._id, status: 'processing' }, {
+      $set: { status: 'approved', approvedBy, approvedAt: new Date(), key: issued.key },
+    });
+    return { id, status: 'approved', key: issued.key };
+  } catch (error) {
+    await collection.updateOne({ _id: claimed._id, status: 'processing' }, {
+      $set: { status: 'pending' },
+      $unset: { processingAt: '', key: '' },
+    });
+    throw error;
+  }
 }
 
 module.exports = {
