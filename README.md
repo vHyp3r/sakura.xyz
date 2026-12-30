@@ -354,8 +354,9 @@ ping in milliseconds. When the bot is not connected, `lastError` shows the reaso
 the bot did not start, or `null` if it did not try to start. If a start fails,
 the bot waits 30 seconds and tries again. A start step that runs longer than
 75 seconds counts as a failed start, so a stuck request cannot keep the bot
-offline without a reason in `lastError`. `lastError` clears as soon as a start
-succeeds. Use it to check the hosted bot without the Render logs:
+offline without a reason in `lastError`. If command registration fails, the bot
+still tries the Discord login and retries registration every 5 minutes.
+`lastError` clears as soon as a start succeeds. Use it to check the hosted bot without the Render logs:
 
 ```json
 { "ok": true, "app": "sakura", "discord": { "configured": true, "connected": true, "user": "SakuraBot#0117", "wsStatus": 0, "ping": 42 } }

@@ -718,6 +718,46 @@ async function startBot() {
   }
 }
 
+// Register the slash commands. A slow or rate-limited request must not block
+// the login, so the request carries a signal and a time limit, and the caller
+// gets the error instead of waiting forever.
+async function registerSlashCommands(rest) {
+  const body = commands.map((command) => command.toJSON());
+  const options = { body, signal: AbortSignal.timeout(START_STEP_TIMEOUT_MS) };
+  const guildId = process.env.DISCORD_GUILD_ID;
+  if (guildId) {
+    await withTimeout(
+      rest.put(Routes.applicationGuildCommands(process.env.DISCORD_CLIENT_ID, guildId), options),
+      START_STEP_TIMEOUT_MS,
+      'Registering the Discord commands timed out.'
+    );
+    console.log('Registered guild slash commands.');
+  } else {
+    await withTimeout(
+      rest.put(Routes.applicationCommands(process.env.DISCORD_CLIENT_ID), options),
+      START_STEP_TIMEOUT_MS,
+      'Registering the Discord commands timed out.'
+    );
+    console.log('Registered global slash commands.');
+  }
+}
+
+// When the first registration try failed, keep trying in the background so a
+// temporary Discord problem repairs itself without another deploy.
+async function retryCommandRegistration() {
+  for (;;) {
+    await wait(5 * 60 * 1000);
+    try {
+      const rest = new REST({ version: '10', timeout: 10_000 }).setToken(process.env.DISCORD_TOKEN);
+      await registerSlashCommands(rest);
+      console.warn('Discord command registration succeeded on a later try.');
+      return;
+    } catch (error) {
+      console.warn(`Discord command registration retry failed: ${(error && error.message) || error}`);
+    }
+  }
+}
+
 async function startBotInner() {
   if (!process.env.DISCORD_TOKEN || !process.env.DISCORD_CLIENT_ID) {
     throw new Error('Set DISCORD_TOKEN and DISCORD_CLIENT_ID to run the bot.');
@@ -736,22 +776,12 @@ async function startBotInner() {
   // A 10 second request timeout lets the REST retries finish and report the
   // real error before the start step timeout above.
   const rest = new REST({ version: '10', timeout: 10_000 }).setToken(process.env.DISCORD_TOKEN);
-  const body = commands.map((command) => command.toJSON());
-  const guildId = process.env.DISCORD_GUILD_ID;
-  if (guildId) {
-    await withTimeout(
-      rest.put(Routes.applicationGuildCommands(process.env.DISCORD_CLIENT_ID, guildId), { body }),
-      START_STEP_TIMEOUT_MS,
-      'Registering the Discord commands timed out.'
-    );
-    console.log('Registered guild slash commands.');
-  } else {
-    await withTimeout(
-      rest.put(Routes.applicationCommands(process.env.DISCORD_CLIENT_ID), { body }),
-      START_STEP_TIMEOUT_MS,
-      'Registering the Discord commands timed out.'
-    );
-    console.log('Registered global slash commands.');
+  let registerError = null;
+  try {
+    await registerSlashCommands(rest);
+  } catch (error) {
+    registerError = String((error && error.message) || error || 'Unknown error').slice(0, 300);
+    console.warn(`Discord command registration failed: ${registerError}. Login will continue.`);
   }
 
   await withTimeout(
@@ -759,6 +789,8 @@ async function startBotInner() {
     START_STEP_TIMEOUT_MS,
     'Connecting to Discord timed out.'
   );
+
+  if (registerError) retryCommandRegistration();
 }
 
 // Small status report for /healthz. It shows if the bot is configured and
