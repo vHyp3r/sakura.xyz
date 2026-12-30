@@ -352,7 +352,9 @@ shows if the bot is configured (`DISCORD_TOKEN` and `DISCORD_CLIENT_ID` are set)
 if the bot is connected to Discord, the bot user name, the gateway status and the
 ping in milliseconds. When the bot is not connected, `lastError` shows the reason
 the bot did not start, or `null` if it did not try to start. If a start fails,
-the bot waits 30 seconds and tries again. `lastError` clears as soon as a start
+the bot waits 30 seconds and tries again. A start step that runs longer than
+60 seconds counts as a failed start, so a stuck request cannot keep the bot
+offline without a reason in `lastError`. `lastError` clears as soon as a start
 succeeds. Use it to check the hosted bot without the Render logs:
 
 ```json

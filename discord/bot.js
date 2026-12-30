@@ -682,9 +682,21 @@ client.on('interactionCreate', async (interaction) => {
 
 let lastStartError = null;
 const START_RETRY_MS = 30_000;
+const START_STEP_TIMEOUT_MS = 60_000;
 
 function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// A start step must not hang forever. Without a limit, a stuck request keeps
+// the bot offline and /healthz shows no error. A timeout makes it a failed
+// start: /healthz shows the reason and the retry loop tries again.
+function withTimeout(promise, ms, message) {
+  let timer;
+  const timeout = new Promise((resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
 // Try to start the bot. When a start fails (for example with a bad token or a
@@ -711,7 +723,11 @@ async function startBotInner() {
     throw new Error('Set DISCORD_TOKEN and DISCORD_CLIENT_ID to run the bot.');
   }
 
-  const mongoStatus = await connectMongo();
+  const mongoStatus = await withTimeout(
+    connectMongo(),
+    START_STEP_TIMEOUT_MS,
+    'MongoDB connection timed out.'
+  );
   if (!mongoStatus.connected) {
     throw new Error(mongoStatus.message);
   }
@@ -721,14 +737,26 @@ async function startBotInner() {
   const body = commands.map((command) => command.toJSON());
   const guildId = process.env.DISCORD_GUILD_ID;
   if (guildId) {
-    await rest.put(Routes.applicationGuildCommands(process.env.DISCORD_CLIENT_ID, guildId), { body });
+    await withTimeout(
+      rest.put(Routes.applicationGuildCommands(process.env.DISCORD_CLIENT_ID, guildId), { body }),
+      START_STEP_TIMEOUT_MS,
+      'Registering the Discord commands timed out.'
+    );
     console.log('Registered guild slash commands.');
   } else {
-    await rest.put(Routes.applicationCommands(process.env.DISCORD_CLIENT_ID), { body });
+    await withTimeout(
+      rest.put(Routes.applicationCommands(process.env.DISCORD_CLIENT_ID), { body }),
+      START_STEP_TIMEOUT_MS,
+      'Registering the Discord commands timed out.'
+    );
     console.log('Registered global slash commands.');
   }
 
-  await client.login(process.env.DISCORD_TOKEN);
+  await withTimeout(
+    client.login(process.env.DISCORD_TOKEN),
+    START_STEP_TIMEOUT_MS,
+    'Connecting to Discord timed out.'
+  );
 }
 
 // Small status report for /healthz. It shows if the bot is configured and
