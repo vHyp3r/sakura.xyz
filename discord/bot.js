@@ -25,15 +25,20 @@ const {
   getUploadUsage,
   getPacks,
   getPackById,
+  getPacksByIds,
+  getPacksByUploader,
   searchPacks,
   getRandomPack,
   getTopRatedPacks,
   getPackStatusCounts,
   countPacks,
   isPackApproved,
+  setPackRating,
 } = require('../src/services/packService');
 const { validateMcpack } = require('../src/services/mcpackValidator');
 const { findAccountByDiscordId } = require('../src/services/discordLink');
+const { countPackFavorites, getAccountById, toggleAccountPack } = require('../src/services/accountService');
+const { claimDailyCoins, getBalance } = require('../src/services/coinService');
 const { UPLOAD } = require('../src/config/limits');
 
 const MAX_FILE_SIZE = 100 * 1024 * 1024;
@@ -107,6 +112,30 @@ const commands = [
   new SlashCommandBuilder()
     .setName('account')
     .setDescription('Show the Sakura account linked to this Discord account'),
+  new SlashCommandBuilder()
+    .setName('mypacks')
+    .setDescription('List the packs on your linked Sakura account'),
+  new SlashCommandBuilder()
+    .setName('library')
+    .setDescription('List the packs you saved to your library'),
+  new SlashCommandBuilder()
+    .setName('favorite')
+    .setDescription('Add a pack to your library, or remove it')
+    .addStringOption((option) => option.setName('id').setDescription('Pack id').setRequired(true)),
+  new SlashCommandBuilder()
+    .setName('rate')
+    .setDescription('Rate a pack from 1 to 5 stars')
+    .addStringOption((option) => option.setName('id').setDescription('Pack id').setRequired(true))
+    .addIntegerOption((option) =>
+      option
+        .setName('value')
+        .setDescription('Stars, 1 to 5')
+        .setRequired(true)
+        .setMinValue(1)
+        .setMaxValue(5)
+    ),
+  new SlashCommandBuilder().setName('coins').setDescription('Show your Sakura coin balance'),
+  new SlashCommandBuilder().setName('daily').setDescription('Claim your daily Sakura coins'),
   new SlashCommandBuilder().setName('help').setDescription('Show bot help'),
 ];
 
@@ -281,7 +310,9 @@ async function handleSearch(interaction) {
 
 async function handleRandom(interaction) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  const pack = await getRandomPack();
+  const pick = await getRandomPack();
+  // getRandomPack returns only the id, so load the fields the reply needs.
+  const pack = pick ? await getPackById(pick._id) : null;
   if (!pack) {
     await interaction.editReply('No packs yet.');
     return;
@@ -358,6 +389,202 @@ async function handleAccount(interaction) {
   await interaction.editReply(lines.join('\n'));
 }
 
+async function linkedAccountOrReply(interaction) {
+  const account = await findAccountByDiscordId(interaction.user.id);
+  if (!account) {
+    await interaction.editReply(
+      `This Discord account is not linked to a Sakura account yet.\n` +
+      `Open ${siteBase()}/auth/discord to sign in and link Discord.`
+    );
+    return null;
+  }
+  return account;
+}
+
+// Discord renders this as a live relative time such as "in 5 hours".
+function discordTimestamp(iso) {
+  const ms = new Date(iso).getTime();
+  return Number.isFinite(ms) ? `<t:${Math.floor(ms / 1000)}:R>` : 'later';
+}
+
+const MY_LIST_LIMIT = 10;
+
+function isPackOwner(pack, account) {
+  return Boolean(pack && pack.uploaderId && String(pack.uploaderId) === String(account.accountId));
+}
+
+async function handleMyPacks(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const account = await linkedAccountOrReply(interaction);
+  if (!account) return;
+  const packs = await getPacksByUploader(account.accountId, account.username, { limit: 200 });
+  if (!packs.length) {
+    await interaction.editReply(`@${account.username} has no packs yet. Use /upload to add one.`);
+    return;
+  }
+  const shown = packs.slice(0, MY_LIST_LIMIT);
+  const lines = shown.map((pack) => {
+    const status = pack.status || 'approved';
+    const rating = pack.ratingCount ? `, rating ${pack.ratingAverage}/5 (${pack.ratingCount})` : '';
+    return `• **${pack.name}** (${status}${rating}) — ${siteBase()}/packs/${pack._id}`;
+  });
+  const more = packs.length > shown.length ? `\n…and ${packs.length - shown.length} more.` : '';
+  await interaction.editReply(`Packs from **@${account.username}** (${packs.length}):\n${lines.join('\n')}${more}`);
+}
+
+async function handleLibrary(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const account = await linkedAccountOrReply(interaction);
+  if (!account) return;
+  const full = await getAccountById(account.accountId);
+  if (!full) {
+    await interaction.editReply('Sakura account not found.');
+    return;
+  }
+  // The newest save is at the end of the stored list.
+  const savedIds = (Array.isArray(full.savedPacks) ? full.savedPacks : []).map(String).reverse();
+  if (!savedIds.length) {
+    await interaction.editReply('Your library is empty. Use /favorite id:<pack> to save a pack.');
+    return;
+  }
+  const pageIds = savedIds.slice(0, MY_LIST_LIMIT);
+  const found = await getPacksByIds(pageIds);
+  const byId = new Map(found.map((pack) => [String(pack._id), pack]));
+  const packs = pageIds.map((id) => byId.get(id)).filter(Boolean);
+  if (!packs.length) {
+    await interaction.editReply('No saved packs are public right now.');
+    return;
+  }
+  const more = savedIds.length > pageIds.length ? `\n…and ${savedIds.length - pageIds.length} more saved.` : '';
+  await interaction.editReply(`Your library (${savedIds.length}):\n${packs.map(formatPackLine).join('\n')}${more}`);
+}
+
+async function handleFavorite(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const account = await linkedAccountOrReply(interaction);
+  if (!account) return;
+  const id = String(interaction.options.getString('id') || '').trim();
+  const pack = await getPackById(id);
+  if (!pack || (!isPackApproved(pack) && !isPackOwner(pack, account))) {
+    await interaction.editReply('Pack not found.');
+    return;
+  }
+  const result = await toggleAccountPack(account.accountId, 'savedPacks', pack._id);
+  if (!result) {
+    await interaction.editReply('Sakura account not found.');
+    return;
+  }
+  if (result.active) {
+    const favorites = await countPackFavorites(pack._id).catch(() => result.values.length);
+    const saves = favorites === 1 ? '1 save' : `${favorites} saves`;
+    await interaction.editReply(
+      `Added **${pack.name}** to your library (${saves}).\nUse /library to see your saved packs.`
+    );
+  } else {
+    await interaction.editReply(`Removed **${pack.name}** from your library.`);
+  }
+}
+
+async function handleRate(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const account = await linkedAccountOrReply(interaction);
+  if (!account) return;
+  const id = String(interaction.options.getString('id') || '').trim();
+  const value = interaction.options.getInteger('value');
+  if (!Number.isInteger(value) || value < 1 || value > 5) {
+    throw new Error('Choose a rating from 1 to 5 stars.');
+  }
+  const pack = await getPackById(id);
+  if (!pack || (!isPackApproved(pack) && !isPackOwner(pack, account))) {
+    await interaction.editReply('Pack not found.');
+    return;
+  }
+  // An owner could push their own pack up the list, so their vote is refused.
+  if (isPackOwner(pack, account)) {
+    await interaction.editReply('You cannot rate your own pack.');
+    return;
+  }
+  // The age of the voter sets how much the vote counts, as on the site.
+  const voter = await getAccountById(account.accountId);
+  const rating = await setPackRating(pack._id, account.accountId, value, {
+    voterCreatedAt: voter && voter.createdAt,
+  });
+  if (!rating) {
+    await interaction.editReply('Pack not found.');
+    return;
+  }
+  const votes = rating.count === 1 ? '1 rating' : `${rating.count} ratings`;
+  await interaction.editReply(
+    `You rated **${pack.name}** ${value}/5.\nAverage: ${rating.average}/5 from ${votes}.\n${siteBase()}/packs/${pack._id}`
+  );
+}
+
+async function handleCoins(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const account = await linkedAccountOrReply(interaction);
+  if (!account) return;
+  const balance = await getBalance(account.username);
+  if (!balance) {
+    await interaction.editReply('Your coin balance is not available right now. Try again later.');
+    return;
+  }
+  const next = balance.nextDailyClaimAt ? new Date(balance.nextDailyClaimAt) : null;
+  const claimLine = next && next.getTime() > Date.now()
+    ? `Next daily claim: ${discordTimestamp(next.toISOString())}. Use /daily to claim.`
+    : 'You can claim your daily coins now. Use /daily to claim.';
+  await interaction.editReply(`**@${account.username}** has **${balance.balance}** Sakura coins.\n${claimLine}`);
+}
+
+async function handleDaily(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const account = await linkedAccountOrReply(interaction);
+  if (!account) return;
+  try {
+    const result = await claimDailyCoins(account.username);
+    await interaction.editReply(
+      `You claimed **${result.amount}** Sakura coins.\nBalance: **${result.balance}** coins.\nNext claim: ${discordTimestamp(result.nextClaimAt)}.`
+    );
+  } catch (error) {
+    if (error && error.code === 'CLAIM_COOLDOWN') {
+      const retryAt = new Date(Date.now() + (Number(error.retryAfterSeconds) || 0) * 1000).toISOString();
+      await interaction.editReply(`You already claimed today's coins. Try again ${discordTimestamp(retryAt)}.`);
+      return;
+    }
+    throw error;
+  }
+}
+
+// Send a direct message to the Discord user who uploaded a pack after a
+// moderator approves or rejects it. The pack stores that user's Discord id.
+// A missing id (site upload), a closed DM inbox or an offline bot must never
+// block the moderation action, so failures are only logged.
+async function notifyPackReviewed(pack, dmClient = client) {
+  if (!pack || !['approved', 'rejected'].includes(pack.status)) return false;
+  const discordId = String(pack.discordUserId || '').trim();
+  if (!/^\d{5,25}$/.test(discordId)) return false;
+
+  const line = pack.status === 'approved'
+    ? `Your pack **${pack.name}** was approved and is now public on Sakura.`
+    : `Your pack **${pack.name}** was not approved, so it will not show in the public gallery.`;
+  const content = `${line}\n${siteBase()}/packs/${pack._id}`;
+
+  if (!dmClient || !dmClient.isReady || !dmClient.isReady()) {
+    console.warn(`Skipped review DM for pack ${pack._id}: Discord bot is not connected.`);
+    return false;
+  }
+  try {
+    const user = await dmClient.users.fetch(discordId);
+    await user.send(content);
+    return true;
+  } catch (error) {
+    console.warn(
+      `Could not send review DM for pack ${pack._id} to Discord user ${discordId}: ` +
+      `${(error && error.message) || error}`
+    );
+    return false;
+  }
+}
+
 async function handleHelp(interaction) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   await interaction.editReply(
@@ -365,6 +592,12 @@ async function handleHelp(interaction) {
       '**Sakura bot commands**',
       '`/upload name:<name> pack:<file>` — upload a .mcpack to your linked Sakura account (optional thumbnail, tags, etc.)',
       '`/account` — show the Sakura account linked to your Discord account',
+      '`/mypacks` — list the packs on your linked Sakura account',
+      '`/library` — list the packs you saved',
+      '`/favorite id:<pack>` — add a pack to your library, or remove it',
+      '`/rate id:<pack> value:<1-5>` — rate a pack from 1 to 5 stars',
+      '`/coins` — show your Sakura coin balance and daily claim time',
+      '`/daily` — claim your daily Sakura coins',
       '`/packs` — list recent packs',
       '`/search query:<text>` — search packs',
       '`/random` — random pack',
@@ -407,6 +640,24 @@ client.on('interactionCreate', async (interaction) => {
         break;
       case 'account':
         await handleAccount(interaction);
+        break;
+      case 'mypacks':
+        await handleMyPacks(interaction);
+        break;
+      case 'library':
+        await handleLibrary(interaction);
+        break;
+      case 'favorite':
+        await handleFavorite(interaction);
+        break;
+      case 'rate':
+        await handleRate(interaction);
+        break;
+      case 'coins':
+        await handleCoins(interaction);
+        break;
+      case 'daily':
+        await handleDaily(interaction);
         break;
       case 'help':
         await handleHelp(interaction);
@@ -502,7 +753,7 @@ if (require.main === module) {
   });
 }
 
-module.exports = { startBot, getBotStatus };
+module.exports = { startBot, getBotStatus, notifyPackReviewed };
 
 // Keep mongoose connection stable; no extra handling needed.
 void mongoose;

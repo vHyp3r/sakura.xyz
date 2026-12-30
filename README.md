@@ -305,7 +305,10 @@ content. Admins work the queue at `/dashboard/moderation`, which lists pending
 uploads with a preview and Approve/Reject buttons; the buttons post to
 `/dashboard/moderation/:id/approve|reject` behind the admin session and CSRF token.
 Packs created before moderation existed have no `status` field and are treated as
-approved, so enabling the queue does not empty the existing library.
+approved, so enabling the queue does not empty the existing library. When a pack
+came from a Discord upload, approving or rejecting it sends the uploader a Discord
+direct message with the result and the pack link. A failed message does not block
+the review.
 
 ### Discord bot and account linking
 

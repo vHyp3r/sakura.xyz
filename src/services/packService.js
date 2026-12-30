@@ -171,6 +171,24 @@ async function getPacksByIds(ids) {
   ]);
 }
 
+// The uploader's own packs, in any state, newest first. The account is matched
+// by id and by username so packs uploaded before accounts were linked to
+// uploads still show up. A limit of 0 returns every pack.
+async function getPacksByUploader(accountId, username, { limit = 0 } = {}) {
+  const owner = String(accountId || '');
+  const name = String(username || '');
+  const matches = [];
+  if (owner) matches.push({ uploaderId: owner });
+  if (name) matches.push({ uploader: name });
+  if (!matches.length) return [];
+  let query = Pack.find(matches.length === 1 ? matches[0] : { $or: matches })
+    .select('name uploader uploaderId thumbnail status ratingAverage ratingCount downloads views likedBy createdAt')
+    .sort({ createdAt: -1 });
+  const max = Math.max(0, Number(limit) || 0);
+  if (max) query = query.limit(max);
+  return query.lean();
+}
+
 async function createPack(packData) {
   return Pack.create({ ...packData, tags: normalizeTags(packData.tags) });
 }
@@ -828,6 +846,7 @@ module.exports = {
   getPackById,
   getPackThumbnailSource,
   getPacksByIds,
+  getPacksByUploader,
   storePackFile,
   storePackBuffer,
   storeThumbnailBuffer,

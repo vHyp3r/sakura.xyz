@@ -110,6 +110,12 @@ router.post('/moderation/:id/:action', requireAdmin, async (req, res, next) => {
       });
     }
 
+    // Tell the uploader through Discord when the pack came from a Discord
+    // upload. notifyPackReviewed logs its own errors, so a failed DM does not
+    // stop the review.
+    const { notifyPackReviewed } = require('../discord/bot');
+    await notifyPackReviewed(pack);
+
     const notice = `"${pack.name}" ${status === 'approved' ? 'is now public' : 'was rejected'}.`;
     return res.redirect(`/dashboard/moderation?notice=${encodeURIComponent(notice)}`);
   } catch (error) {

@@ -26,7 +26,7 @@ const { claimDailyCoins, clearPendingRankPurchase, getBalance, getPendingRankPur
 const { clearAccountSession, getAccountSession, setAccountSession } = require('../src/services/accountAuth');
 const { authenticateAccount, claimRankUpgrade, countPackFavorites, findAccountAdmin, getAccountById, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank } = require('../src/services/accountService');
 const { getDiscordLinks, unlinkDiscordAccount } = require('../src/services/discordLink');
-const { addPackComment, getPackById, getPacksByIds, getUploaderRatingSummary, recordPackView, setPackRating, storePackBuffer, thumbnailUrl, togglePackList, isPackApproved } = require('../src/services/packService');
+const { addPackComment, getPackById, getPacksByIds, getPacksByUploader, getUploaderRatingSummary, recordPackView, setPackRating, storePackBuffer, thumbnailUrl, togglePackList, isPackApproved } = require('../src/services/packService');
 const { logPackEvent } = require('../src/services/studioService');
 const Pack = require('../models/Pack');
 const { BADGES, RANKS } = require('../src/services/ranks');
@@ -526,10 +526,7 @@ router.get('/account/summary', async (req, res, next) => {
     if (!account) return res.status(404).json({ error: 'Account not found.' });
 
     const [packs, savedPacks, likedPacks] = await Promise.all([
-      Pack.find({ $or: [{ uploaderId: session.accountId }, { uploader: account.username }] })
-        .select('_id name uploader thumbnail downloads views likedBy')
-        .sort({ createdAt: -1 })
-        .lean(),
+      getPacksByUploader(session.accountId, account.username),
       getPacksByIds(account.savedPacks || []).then((records) => records.map(({ _id, name, uploader, thumbnail }) => ({
         _id,
         name,
