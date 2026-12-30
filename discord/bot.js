@@ -682,7 +682,7 @@ client.on('interactionCreate', async (interaction) => {
 
 let lastStartError = null;
 const START_RETRY_MS = 30_000;
-const START_STEP_TIMEOUT_MS = 60_000;
+const START_STEP_TIMEOUT_MS = 75_000;
 
 function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -733,7 +733,9 @@ async function startBotInner() {
   }
   console.log('MongoDB connected');
 
-  const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_TOKEN);
+  // A 10 second request timeout lets the REST retries finish and report the
+  // real error before the start step timeout above.
+  const rest = new REST({ version: '10', timeout: 10_000 }).setToken(process.env.DISCORD_TOKEN);
   const body = commands.map((command) => command.toJSON());
   const guildId = process.env.DISCORD_GUILD_ID;
   if (guildId) {
