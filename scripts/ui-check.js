@@ -23,9 +23,9 @@ function waitForServer(timeoutMs = 30000) {
 }
 
 async function cleanup(conn) {
-  await conn.client.db('accountInfo').collection('accounts').deleteMany({ username: USER });
-  await conn.client.db('accountInfo').collection('userPurchases').deleteMany({ username: USER });
-  await conn.client.db('sakura').collection('userBalances').deleteMany({ username: USER });
+  await conn.client.db('accountInfo_ci_test').collection('accounts').deleteMany({ username: USER });
+  await conn.client.db('accountInfo_ci_test').collection('userPurchases').deleteMany({ username: USER });
+  await conn.db.collection('userBalances').deleteMany({ username: USER });
 }
 
 (async () => {
@@ -39,7 +39,7 @@ async function cleanup(conn) {
     const mongoUri = process.env.TEST_MONGODB_URI || process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/sakura_ci_test';
     conn = await mongoose.createConnection(mongoUri, { serverSelectionTimeoutMS: 15000 }).asPromise();
     await cleanup(conn);
-    await conn.client.db('sakura').collection('userBalances').updateOne(
+    await conn.db.collection('userBalances').updateOne(
       { username: USER },
       { $set: { username: USER, balance: 6000, updatedAt: new Date() } },
       { upsert: true }
@@ -47,7 +47,14 @@ async function cleanup(conn) {
 
     server = spawn(process.execPath, ['server.js'], {
       cwd: process.cwd(),
-      env: { ...process.env, PORT: String(PORT), ACCOUNT_SESSION_SECRET: 'test-account-secret-0123456789abcdef', ADMIN_SESSION_SECRET: 'test-admin-secret-0123456789abcdef' },
+      env: {
+        ...process.env,
+        MONGODB_URI: mongoUri,
+        ACCOUNTINFO_DB_NAME: 'accountInfo_ci_test',
+        PORT: String(PORT),
+        ACCOUNT_SESSION_SECRET: 'test-account-secret-0123456789abcdef',
+        ADMIN_SESSION_SECRET: 'test-admin-secret-0123456789abcdef',
+      },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let logs = '';
