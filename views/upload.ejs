@@ -15,8 +15,12 @@
     <div class="glass-card mt-6 flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm">
       <span class="text-gray-300">Signed in as <strong class="text-white"><%= account.username %></strong></span>
       <span class="text-gray-400">
-        <%= quota.remainingCount %> of <%= quota.maxCount %> uploads left ·
-        <%= quota.usedMb %> of <%= quota.maxMb %> MB used today
+        <% if (quota.unlimited) { %>
+          Owner account · no upload limit
+        <% } else { %>
+          <%= quota.remainingCount %> of <%= quota.maxCount %> uploads left ·
+          <%= quota.usedMb %> of <%= quota.maxMb %> MB used today
+        <% } %>
       </span>
     </div>
 

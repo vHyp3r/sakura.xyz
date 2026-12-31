@@ -11,6 +11,7 @@ const {
   REST,
   Routes,
   SlashCommandBuilder,
+  ChannelType,
 } = require('discord.js');
 
 const mongoose = require('mongoose');
@@ -23,6 +24,7 @@ const {
   deletePackFile,
   deleteThumbnail,
   getUploadUsage,
+  getImportedDiscordMessageIds,
   getPacks,
   getPackById,
   getPacksByIds,
@@ -39,6 +41,7 @@ const { validateMcpack } = require('../src/services/mcpackValidator');
 const { findAccountByDiscordId } = require('../src/services/discordLink');
 const { countPackFavorites, getAccountById, toggleAccountPack } = require('../src/services/accountService');
 const { claimDailyCoins, getBalance } = require('../src/services/coinService');
+const { isAdminUsername } = require('../src/services/adminAuth');
 const { UPLOAD } = require('../src/config/limits');
 
 const MAX_FILE_SIZE = 100 * 1024 * 1024;
@@ -136,6 +139,26 @@ const commands = [
     ),
   new SlashCommandBuilder().setName('coins').setDescription('Show your Sakura coin balance'),
   new SlashCommandBuilder().setName('daily').setDescription('Claim your daily Sakura coins'),
+  new SlashCommandBuilder()
+    .setName('importchannel')
+    .setDescription('Owner: import .mcpack posts from a Discord channel')
+    .addChannelOption((option) =>
+      option
+        .setName('channel')
+        .setDescription('Text channel with .mcpack posts')
+        .setRequired(true)
+        .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+    )
+    .addIntegerOption((option) =>
+      option
+        .setName('count')
+        .setDescription('How many packs to import in this run (1-50, default 10)')
+        .setMinValue(1)
+        .setMaxValue(50)
+    )
+    .addBooleanOption((option) =>
+      option.setName('publish').setDescription('Publish right away without review')
+    ),
   new SlashCommandBuilder().setName('help').setDescription('Show bot help'),
 ];
 
@@ -192,13 +215,16 @@ async function handleUpload(interaction) {
   const thumbnailAttachment = interaction.options.getAttachment('thumbnail');
 
   const accountId = String(linkedAccount.accountId);
-  const usage = await getUploadUsage(accountId, new Date(Date.now() - UPLOAD.WINDOW_MS));
-  if (usage.count >= UPLOAD.DAILY_COUNT) {
-    throw new Error(`The Sakura account @${linkedAccount.username} has used all ${UPLOAD.DAILY_COUNT} uploads in its 24-hour allowance.`);
-  }
-  const remainingBytes = Math.max(0, UPLOAD.DAILY_BYTES - usage.bytes);
-  if (packAttachment.size > remainingBytes + 64 * 1024) {
-    throw new Error(`That file is larger than the upload allowance left for @${linkedAccount.username} today.`);
+  // Site owners (ADMIN_USERNAMES) upload without the 24-hour allowance.
+  if (!isAdminUsername(linkedAccount.username)) {
+    const usage = await getUploadUsage(accountId, new Date(Date.now() - UPLOAD.WINDOW_MS));
+    if (usage.count >= UPLOAD.DAILY_COUNT) {
+      throw new Error(`The Sakura account @${linkedAccount.username} has used all ${UPLOAD.DAILY_COUNT} uploads in its 24-hour allowance.`);
+    }
+    const remainingBytes = Math.max(0, UPLOAD.DAILY_BYTES - usage.bytes);
+    if (packAttachment.size > remainingBytes + 64 * 1024) {
+      throw new Error(`That file is larger than the upload allowance left for @${linkedAccount.username} today.`);
+    }
   }
 
   if (thumbnailAttachment) {
@@ -383,6 +409,7 @@ async function handleAccount(interaction) {
   const lines = [
     `This Discord account is linked to Sakura account **@${account.username}**.`,
     'Uploads from this Discord account go to this Sakura account and use its upload allowance.',
+    isAdminUsername(account.username) ? 'This account is an admin, so it has no upload limit.' : null,
     linkCount > 1 ? `This Sakura account has ${linkCount} linked Discord accounts.` : null,
     `Manage linked Discord accounts: ${base}/profile#discord-links`,
   ].filter(Boolean);
@@ -585,6 +612,201 @@ async function notifyPackReviewed(pack, dmClient = client) {
   }
 }
 
+// ---- Bulk import from a Discord channel (owner only) ----
+// Each post in the channel should hold a .mcpack attachment. An image in the
+// same message becomes the thumbnail. Discord only sends the text and the
+// attachments of other people's messages when the app has the Message Content
+// intent turned on in the Discord Developer Portal. This check happens on the
+// Discord side, so the bot can read the channel with this REST call without
+// asking for the intent at login.
+const IMPORT_DEFAULT_COUNT = 10;
+const IMPORT_SCAN_MAX = 2000;
+const IMPORT_IMAGE_TYPES = /^image\/(png|jpe?g|webp|gif)$/i;
+
+function plainMessageLine(line) {
+  return String(line || '').replace(/[*_`~>#]+/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function importPackName(content, fileName) {
+  const firstLine = String(content || '').split(/\r?\n/).map(plainMessageLine).find(Boolean) || '';
+  const fallback = String(fileName || 'pack').replace(/\.mcpack$/i, '');
+  return (firstLine || plainMessageLine(fallback)).slice(0, 80);
+}
+
+function importDescription(content, name) {
+  const lines = String(content || '').split(/\r?\n/).map(plainMessageLine).filter(Boolean);
+  const rest = lines.length && lines[0].slice(0, 80) === name ? lines.slice(1) : lines;
+  return rest.join('\n').slice(0, 500);
+}
+
+function messagePackInfo(message) {
+  const attachments = message.attachments ? Array.from(message.attachments.values()) : [];
+  const packAttachment = attachments.find(
+    (file) => /\.mcpack$/i.test(file.name || '') && file.size <= MAX_FILE_SIZE
+  );
+  if (!packAttachment) return null;
+  const thumbAttachment = attachments.find((file) => {
+    if (file === packAttachment) return false;
+    const type = String(file.contentType || '').toLowerCase();
+    return IMPORT_IMAGE_TYPES.test(type)
+      && /\.(png|jpe?g|webp|gif)$/i.test(file.name || '')
+      && file.size <= MAX_THUMBNAIL_BYTES;
+  }) || null;
+  const name = importPackName(message.content, packAttachment.name);
+  return {
+    packAttachment,
+    thumbAttachment,
+    name,
+    description: importDescription(message.content, name),
+  };
+}
+
+async function handleImportChannel(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const account = await linkedAccountOrReply(interaction);
+  if (!account) return;
+  if (!isAdminUsername(account.username)) {
+    await interaction.editReply('Only a site owner (an ADMIN_USERNAMES account) can import from a channel.');
+    return;
+  }
+
+  const channel = interaction.options.getChannel('channel');
+  if (!channel || !channel.guildId || String(channel.guildId) !== String(interaction.guildId)) {
+    await interaction.editReply('Choose a text channel in this server.');
+    return;
+  }
+  const count = interaction.options.getInteger('count') || IMPORT_DEFAULT_COUNT;
+  const publish = Boolean(interaction.options.getBoolean('publish'));
+
+  const candidates = [];
+  let before = null;
+  let scanned = 0;
+  let sawReadableContent = false;
+  try {
+    while (scanned < IMPORT_SCAN_MAX && candidates.length < count) {
+      const batch = await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) });
+      if (!batch.size) break;
+      const infos = [];
+      for (const message of batch.values()) {
+        scanned += 1;
+        if ((message.content || '').trim() || (message.attachments && message.attachments.size)) {
+          sawReadableContent = true;
+        }
+        const info = messagePackInfo(message);
+        if (info) infos.push({ message, ...info });
+      }
+      // One query per page finds the posts that are already on the site.
+      const known = await getImportedDiscordMessageIds(infos.map((item) => item.message.id));
+      for (const item of infos) {
+        if (known.has(String(item.message.id))) continue;
+        candidates.push(item);
+        if (candidates.length >= count) break;
+      }
+      before = batch.last().id;
+      if (batch.size < 100) break;
+    }
+  } catch (error) {
+    await interaction.editReply(
+      `Could not read that channel: ${(error && error.message) || error}`
+    );
+    return;
+  }
+
+  if (!candidates.length && scanned > 0 && !sawReadableContent) {
+    await interaction.editReply(
+      'I can see messages there, but Discord sent no text or attachments. ' +
+      'Turn on Message Content Intent in the Discord Developer Portal (your app -> Bot -> ' +
+      'Privileged Gateway Intents), then run the command again.'
+    );
+    return;
+  }
+  if (!candidates.length) {
+    await interaction.editReply(
+      `No new .mcpack posts found in the last ${scanned} message${scanned === 1 ? '' : 's'} of #${channel.name}.`
+    );
+    return;
+  }
+
+  const imported = [];
+  const failed = [];
+  for (let i = 0; i < candidates.length; i += 1) {
+    const item = candidates[i];
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sakura-import-'));
+    const packPath = path.join(tmpDir, 'pack.mcpack');
+    try {
+      await downloadAttachment(item.packAttachment.url, packPath);
+      const validation = validateMcpack(packPath);
+      if (!validation.valid) throw new Error(`invalid pack file (${validation.error})`);
+
+      let thumbnailBuffer = null;
+      if (item.thumbAttachment) {
+        const response = await fetch(item.thumbAttachment.url);
+        if (response.ok) thumbnailBuffer = Buffer.from(await response.arrayBuffer());
+      }
+
+      const fileStorageId = await storePackFile(
+        packPath,
+        item.packAttachment.name,
+        item.packAttachment.contentType || 'application/octet-stream'
+      );
+      let thumbnailStorageId = null;
+      try {
+        if (thumbnailBuffer && thumbnailBuffer.length) {
+          thumbnailStorageId = await storeThumbnailBuffer(
+            thumbnailBuffer,
+            item.thumbAttachment.name,
+            item.thumbAttachment.contentType || 'image/png'
+          );
+        }
+        const pack = await createPack({
+          name: item.name,
+          description: item.description,
+          uploader: account.username,
+          uploaderId: account.accountId,
+          source: 'discord',
+          discordUserId: interaction.user.id,
+          discordMessageId: item.message.id,
+          discordChannelId: String(channel.id),
+          status: publish ? 'approved' : 'pending',
+          reviewedBy: publish ? account.username : '',
+          reviewedAt: publish ? new Date() : null,
+          file: `gridfs:${fileStorageId}`,
+          fileStorageId,
+          fileSize: item.packAttachment.size,
+          originalFileName: item.packAttachment.name,
+          thumbnail: item.thumbAttachment ? item.thumbAttachment.name : '/images/default-thumbnail.svg',
+          thumbnailStorageId,
+        });
+        imported.push(pack);
+      } catch (error) {
+        await deletePackFile(fileStorageId).catch(() => {});
+        if (thumbnailStorageId) await deleteThumbnail(thumbnailStorageId).catch(() => {});
+        throw error;
+      }
+    } catch (error) {
+      failed.push(`${item.name}: ${(error && error.message) || error}`);
+    } finally {
+      cleanupDir(tmpDir);
+    }
+    await interaction
+      .editReply(`Importing from #${channel.name}: ${i + 1} of ${candidates.length} done...`)
+      .catch(() => {});
+  }
+
+  const base = siteBase();
+  const lines = [
+    `Imported **${imported.length}** pack${imported.length === 1 ? '' : 's'} from #${channel.name} as @${account.username}.`,
+    imported.length
+      ? (publish ? 'They are public now.' : 'They wait for review at /dashboard/moderation.')
+      : null,
+    ...imported.slice(0, 10).map((pack) => `• **${pack.name}** — ${base}/packs/${pack._id}`),
+    imported.length > 10 ? `…and ${imported.length - 10} more.` : null,
+    failed.length ? `Failed: ${failed.length}` : null,
+    ...failed.slice(0, 5).map((line) => `• ${line}`),
+  ].filter(Boolean);
+  await interaction.editReply(lines.join('\n'));
+}
+
 async function handleHelp(interaction) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   await interaction.editReply(
@@ -604,6 +826,7 @@ async function handleHelp(interaction) {
       '`/pack id:<id>` — pack details and download link',
       '`/top` — top rated packs',
       '`/stats` — gallery stats',
+      '`/importchannel channel:<#channel>` — owner only: import .mcpack posts, with their images as thumbnails',
     ].join('\n')
   );
 }
@@ -658,6 +881,9 @@ client.on('interactionCreate', async (interaction) => {
         break;
       case 'daily':
         await handleDaily(interaction);
+        break;
+      case 'importchannel':
+        await handleImportChannel(interaction);
         break;
       case 'help':
         await handleHelp(interaction);
@@ -815,7 +1041,7 @@ if (require.main === module) {
   });
 }
 
-module.exports = { startBot, getBotStatus, notifyPackReviewed };
+module.exports = { startBot, getBotStatus, notifyPackReviewed, handleImportChannel };
 
 // Keep mongoose connection stable; no extra handling needed.
 void mongoose;

@@ -13,6 +13,7 @@ const {
   getUploadUsage,
 } = require('../src/services/packService');
 const { getAccountSession } = require('../src/services/accountAuth');
+const { isAdminUsername } = require('../src/services/adminAuth');
 const { validateMcpack } = require('../src/services/mcpackValidator');
 const { UPLOAD } = require('../src/config/limits');
 const { sendCsrfFailure } = require('../src/lib/csrfFailure');
@@ -108,11 +109,18 @@ async function loadUploadUsage(accountId) {
   return getUploadUsage(accountId, new Date(Date.now() - UPLOAD.WINDOW_MS));
 }
 
-function quotaView(usage) {
+// Site admins (ADMIN_USERNAMES, the same list that opens /admin) are the
+// owners. They upload without the 24-hour allowance.
+function hasUnlimitedUploads(account) {
+  return Boolean(account && isAdminUsername(account.username));
+}
+
+function quotaView(usage, unlimited = false) {
   return {
+    unlimited,
     usedCount: usage.count,
     maxCount: UPLOAD.DAILY_COUNT,
-    remainingCount: Math.max(0, UPLOAD.DAILY_COUNT - usage.count),
+    remainingCount: unlimited ? null : Math.max(0, UPLOAD.DAILY_COUNT - usage.count),
     usedMb: Math.round((usage.bytes / (1024 * 1024)) * 10) / 10,
     maxMb: Math.round(UPLOAD.DAILY_BYTES / (1024 * 1024)),
   };
@@ -142,6 +150,11 @@ function requireUploadAccount(req, res, next) {
 async function enforceUploadAllowance(req, res, next) {
   try {
     const usage = await loadUploadUsage(req.uploadAccount.accountId);
+
+    if (hasUnlimitedUploads(req.uploadAccount)) {
+      req.uploadUsage = usage;
+      return next();
+    }
 
     if (usage.count >= UPLOAD.DAILY_COUNT) {
       return res.status(403).render('error', {
@@ -176,7 +189,7 @@ router.get('/', requireUploadAccount, csrfProtection, async (req, res, next) => 
       title: 'Upload Texture Pack',
       active: 'upload',
       account: req.uploadAccount,
-      quota: quotaView(usage),
+      quota: quotaView(usage, hasUnlimitedUploads(req.uploadAccount)),
       // This router is mounted behind csrfProtection, so the form needs the
       // token here; res.locals does not carry it for /upload.
       csrfToken: req.csrfToken(),
@@ -238,7 +251,8 @@ router.post(
 
       // Re-check with the real file size; the pre-multer check only knows Content-Length.
       const usage = await loadUploadUsage(req.uploadAccount.accountId);
-      if (usage.count >= UPLOAD.DAILY_COUNT || usage.bytes + packFile.size > UPLOAD.DAILY_BYTES) {
+      if (!hasUnlimitedUploads(req.uploadAccount)
+        && (usage.count >= UPLOAD.DAILY_COUNT || usage.bytes + packFile.size > UPLOAD.DAILY_BYTES)) {
         throw uploadError(
           `That upload would exceed your 24-hour allowance of ${UPLOAD.DAILY_COUNT} packs and ${formatMb(UPLOAD.DAILY_BYTES)}.`,
           403,

@@ -283,7 +283,8 @@ allowance controlled by `UPLOAD_DAILY_COUNT` (default `10` packs) and
 `UPLOAD_DAILY_BYTES` (default `1073741824`, 1 GB). Requests over the limit are
 rejected with a themed 403 before multer copies the file to disk, and anonymous
 uploads get a themed 401. Anonymous visitors who open `/upload` are redirected
-to `/login?returnTo=/upload`.
+to `/login?returnTo=/upload`. Accounts listed in `ADMIN_USERNAMES` (the owners)
+are exempt from the allowance on the site and in the bot.
 
 Thumbnails are stored as image blobs in a separate `packThumbnails` GridFS bucket, and
 the pack document only records the blob id. `/packs/:id/thumbnail` streams the image
@@ -315,7 +316,8 @@ the review.
 Run the bot with `npm run bot`. It uses `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`
 and, when set, `DISCORD_GUILD_ID` for instant command updates in one guild.
 Commands are `/upload`, `/account`, `/packs`, `/search`, `/random`, `/pack`,
-`/top`, `/stats` and `/help`.
+`/top`, `/stats`, `/mypacks`, `/library`, `/favorite`, `/rate`, `/coins`,
+`/daily`, `/importchannel` (owner only) and `/help`.
 
 Uploads from Discord belong to a Sakura account instead of a separate Discord
 identity. Sign in on the site, open the **Discord accounts** card on `/profile`
@@ -324,6 +326,24 @@ scope. Set `DISCORD_CLIENT_SECRET` in the environment and add
 `${PUBLIC_BASE_URL}/auth/discord/callback` (or the exact value of the optional
 `DISCORD_REDIRECT_URI`) under **OAuth2 → Redirects** in the Discord Developer
 Portal. If the secret is missing, the profile card says linking is not set up.
+
+### Import a Discord channel (owner)
+
+An owner (a linked account whose username is in `ADMIN_USERNAMES`) can run
+`/importchannel channel:<#channel> [count:10] [publish:false]` in the server.
+The bot reads the channel history, takes each message that has a `.mcpack`
+attachment, and creates a pack owned by the linked Sakura account. The pack
+name comes from the first line of the message text, or from the file name when
+the message has no text. An image attachment in the same message (PNG, JPEG,
+WebP or GIF, up to 2 MB) becomes the thumbnail. Imported packs do not use the
+upload allowance. With `publish:true` they are approved at once; otherwise they
+wait in the moderation queue. A pack records the Discord message id, so the
+same post is never imported twice: run the command again to import the next
+older batch. Discord only sends the text and attachments of other people's
+messages when **Message Content Intent** is on under your app's **Bot** page in
+the Discord Developer Portal. Without it, the command replies with that hint.
+
+### Uploads from Discord
 
 The bot checks the link on `/upload`. An unlinked Discord user gets the
 `/auth/discord` link and no pack is stored. A linked user uploads as the linked

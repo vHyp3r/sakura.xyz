@@ -14,6 +14,10 @@ const packSchema = new mongoose.Schema(
     // so staff can trace it, while uploaderId points at the linked Sakura account.
     source: { type: String, default: '' },
     discordUserId: { type: String, default: '' },
+    // The Discord message a channel import came from, so a second import run
+    // skips a pack that is already on the site.
+    discordMessageId: { type: String, default: '' },
+    discordChannelId: { type: String, default: '' },
     thumbnail: { type: String, default: '/images/default-thumbnail.svg' },
     // Thumbnail bytes live in the packThumbnails GridFS bucket; the document
     // only records which blob belongs to the pack. Documents written before
@@ -95,6 +99,8 @@ packSchema.index({ status: 1, downloads: -1, createdAt: -1 });
 packSchema.index({ status: 1, reviewedAt: -1 });
 // Upload allowance and the profile's "my packs" list.
 packSchema.index({ uploaderId: 1, createdAt: -1 });
+// Channel import duplicate check.
+packSchema.index({ discordMessageId: 1 }, { sparse: true });
 // The account summary looks for a pack with "uploaderId = me OR uploader = my
 // name". The first branch uses the index above; without this one the second
 // branch read every pack on each profile view.
