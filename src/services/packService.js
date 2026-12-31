@@ -1,8 +1,10 @@
 const mongoose = require('mongoose');
 const fs = require('fs');
+const path = require('path');
 const Pack = require('../../models/Pack');
 const PackView = require('../../models/PackView');
 const { rowWeight, voteWeight } = require('../lib/ratingWeight');
+const { getAccountCollection } = require('./accountStore');
 
 function normalizeTags(tags) {
   const values = Array.isArray(tags) ? tags : String(tags || '').split(',');
@@ -282,6 +284,58 @@ async function deletePackFile(fileStorageId) {
 
 async function deleteThumbnail(thumbnailStorageId) {
   return deleteStoredFile(PACK_THUMBNAIL_BUCKET, thumbnailStorageId);
+}
+
+async function deleteLocalPackUpload(filePath) {
+  const value = String(filePath || '').replace(/^\/+/, '');
+  if (!value || value.startsWith('gridfs:')) return;
+
+  const publicRoot = path.resolve(__dirname, '../../public');
+  const uploadRoot = path.join(publicRoot, 'uploads');
+  const resolved = path.resolve(publicRoot, value);
+  if (!resolved.startsWith(`${uploadRoot}${path.sep}`)) return;
+
+  try {
+    await fs.promises.unlink(resolved);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+}
+
+async function deletePack(id, ownerId) {
+  if (!mongoose.isValidObjectId(id) || !ownerId) return null;
+
+  const pack = await Pack.findOneAndDelete({
+    _id: new mongoose.Types.ObjectId(String(id)),
+    uploaderId: String(ownerId),
+  }).lean();
+  if (!pack) return null;
+
+  const { Collection, PackEvent, PackRequest, PackUpdate, IssueReport } = require('../../models/Studio');
+  const packId = String(pack._id);
+
+  await Promise.all([
+    PackView.deleteMany({ packId: pack._id }),
+    PackEvent.deleteMany({ packId: pack._id }),
+    PackUpdate.deleteMany({ packId: pack._id }),
+    IssueReport.deleteMany({ packId: pack._id }),
+    Collection.updateMany({ packIds: packId }, { $pull: { packIds: packId } }),
+    PackRequest.updateMany({ packId }, { $set: { packId: '' } }),
+    deletePackFile(pack.fileStorageId),
+    deletePackFile(pack.javaFileStorageId),
+    deleteThumbnail(pack.thumbnailStorageId),
+    deleteLocalPackUpload(pack.file),
+    deleteLocalPackUpload(pack.javaFile),
+    deleteLocalPackUpload(pack.thumbnail),
+  ]);
+
+  const accountCollection = await getAccountCollection();
+  await accountCollection.updateMany(
+    { $or: [{ savedPacks: packId }, { likedPacks: packId }] },
+    { $pull: { savedPacks: packId, likedPacks: packId } },
+  );
+
+  return { id: packId };
 }
 
 function hasStoredThumbnail(pack) {
@@ -863,6 +917,7 @@ module.exports = {
   storePackFile,
   storePackBuffer,
   storeThumbnailBuffer,
+  deletePack,
   deletePackFile,
   deleteThumbnail,
   getPackFileStream,

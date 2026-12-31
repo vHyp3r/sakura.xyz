@@ -20,6 +20,8 @@
   const versionSelect = document.querySelector('#versionSelect');
   const packEditForm = document.querySelector('#packEditForm');
   const packEditStatus = document.querySelector('#packEditStatus');
+  const deletePackButton = document.querySelector('#deletePackButton');
+  const deletePackStatus = document.querySelector('#deletePackStatus');
   let selectedEdition = 'bedrock';
 
   const escapeHtml = (value) => String(value ?? '').replace(/[&<>'"]/g, (character) => ({
@@ -210,6 +212,19 @@
       packEditStatus.textContent = 'Pack details saved.';
     } catch (error) {
       packEditStatus.textContent = error.message;
+    }
+  });
+
+  deletePackButton?.addEventListener('click', async () => {
+    if (!window.confirm('Delete this pack permanently? Its files and pack-page data will also be removed. This cannot be undone.')) return;
+    deletePackButton.disabled = true;
+    deletePackStatus.textContent = 'Deleting…';
+    try {
+      await request(`/api/packs/${packId}`, { method: 'DELETE' });
+      window.location.assign('/packs');
+    } catch (error) {
+      deletePackStatus.textContent = error.message;
+      deletePackButton.disabled = false;
     }
   });
 

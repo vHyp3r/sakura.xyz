@@ -89,6 +89,19 @@ test('the pack page invites a visitor to sign in and shows no vote', async () =>
   assert.match(html, /0 favorites/);
 });
 
+test('the pack owner sees the permanent deletion control', async () => {
+  const html = await render('packs/detail.ejs', detailLocals({ isOwner: true }));
+
+  assert.match(html, /id="deletePackButton">Delete this pack/);
+  assert.match(html, /This can’t be undone/);
+});
+
+test('visitors do not see the pack deletion control', async () => {
+  const html = await render('packs/detail.ejs', detailLocals({ isOwner: false }));
+
+  assert.doesNotMatch(html, /deletePackButton/);
+});
+
 test('a card shows the average, the count and the viewer vote', async () => {
   const html = await render('partials/rating-line.ejs', {
     pack: makePack({ ratingAverage: 4.9, ratingCount: 12 }),

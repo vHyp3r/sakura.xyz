@@ -26,7 +26,7 @@ const { claimDailyCoins, clearPendingRankPurchase, getBalance, getPendingRankPur
 const { clearAccountSession, getAccountSession, setAccountSession } = require('../src/services/accountAuth');
 const { authenticateAccount, claimRankUpgrade, countPackFavorites, findAccountAdmin, getAccountById, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank } = require('../src/services/accountService');
 const { getDiscordLinks, unlinkDiscordAccount } = require('../src/services/discordLink');
-const { addPackComment, getPackById, getPacksByIds, getPacksByUploader, getUploaderRatingSummary, recordPackView, setPackRating, storePackBuffer, thumbnailUrl, togglePackList, isPackApproved } = require('../src/services/packService');
+const { addPackComment, deletePack, getPackById, getPacksByIds, getPacksByUploader, getUploaderRatingSummary, recordPackView, setPackRating, storePackBuffer, thumbnailUrl, togglePackList, isPackApproved } = require('../src/services/packService');
 const { logPackEvent } = require('../src/services/studioService');
 const Pack = require('../models/Pack');
 const { BADGES, RANKS } = require('../src/services/ranks');
@@ -198,6 +198,17 @@ router.patch('/packs/:id', requirePackOwner, packEditUpload.single('javaFile'), 
     res.json({ pack: updated });
   } catch (error) {
     next(error);
+  }
+});
+
+router.delete('/packs/:id', requirePackOwner, async (req, res, next) => {
+  try {
+    const session = getAccountSession(req);
+    const deleted = await deletePack(req.params.id, session.accountId);
+    if (!deleted) return res.status(404).json({ error: 'Pack not found.' });
+    return res.json({ deleted: true });
+  } catch (error) {
+    return next(error);
   }
 });
 
