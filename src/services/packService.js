@@ -193,15 +193,16 @@ async function createPack(packData) {
   return Pack.create({ ...packData, tags: normalizeTags(packData.tags) });
 }
 
-// The Discord message ids that already have a pack, so a channel import run
-// skips them and can be run again to import the next older batch.
-async function getImportedDiscordMessageIds(ids) {
-  const list = (Array.isArray(ids) ? ids : []).map((id) => String(id || '').trim()).filter(Boolean);
+// The Discord message and attachment pairs that already have a pack, so a
+// channel import run skips them and can be run again to import the next older
+// batch. One message can hold several pack files.
+async function getImportedDiscordAttachments(messageIds) {
+  const list = (Array.isArray(messageIds) ? messageIds : []).map((id) => String(id || '').trim()).filter(Boolean);
   if (!list.length) return new Set();
   const rows = await Pack.find({ discordMessageId: { $in: list } })
-    .select('discordMessageId')
+    .select('discordMessageId discordAttachmentId')
     .lean();
-  return new Set(rows.map((row) => String(row.discordMessageId)));
+  return new Set(rows.map((row) => `${row.discordMessageId}:${row.discordAttachmentId || ''}`));
 }
 
 // Pack archives and thumbnails live in separate GridFS buckets so a thumbnail
@@ -855,7 +856,7 @@ module.exports = {
   getPackStatusCounts,
   setPackStatus,
   getPackById,
-  getImportedDiscordMessageIds,
+  getImportedDiscordAttachments,
   getPackThumbnailSource,
   getPacksByIds,
   getPacksByUploader,

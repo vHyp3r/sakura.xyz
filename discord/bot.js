@@ -24,7 +24,7 @@ const {
   deletePackFile,
   deleteThumbnail,
   getUploadUsage,
-  getImportedDiscordMessageIds,
+  getImportedDiscordAttachments,
   getPacks,
   getPackById,
   getPacksByIds,
@@ -613,12 +613,14 @@ async function notifyPackReviewed(pack, dmClient = client) {
 }
 
 // ---- Bulk import from a Discord channel (owner only) ----
-// Each post in the channel should hold a .mcpack attachment. An image in the
-// same message becomes the thumbnail. Discord only sends the text and the
-// attachments of other people's messages when the app has the Message Content
-// intent turned on in the Discord Developer Portal. This check happens on the
-// Discord side, so the bot can read the channel with this REST call without
-// asking for the intent at login.
+// Each post in the channel holds one or more .mcpack attachments. An image in
+// the same post becomes the thumbnail for the packs in that post. A channel
+// post is often a forwarded message: the files and the text then sit in a
+// message snapshot, not on the top-level message. Discord only sends the text
+// and the attachments of other people's messages when the app has the Message
+// Content intent turned on in the Discord Developer Portal. This check happens
+// on the Discord side, so the bot can read the channel with this REST call
+// without asking for the intent at login.
 const IMPORT_DEFAULT_COUNT = 10;
 const IMPORT_SCAN_MAX = 2000;
 const IMPORT_IMAGE_TYPES = /^image\/(png|jpe?g|webp|gif)$/i;
@@ -627,38 +629,93 @@ function plainMessageLine(line) {
   return String(line || '').replace(/[*_`~>#]+/g, '').replace(/\s+/g, ' ').trim();
 }
 
+// The message text. A forwarded post keeps its text in the snapshot.
+function messageText(message) {
+  const sources = [message];
+  if (message.messageSnapshots) {
+    const snapshots = typeof message.messageSnapshots.values === 'function'
+      ? Array.from(message.messageSnapshots.values())
+      : (Array.isArray(message.messageSnapshots) ? message.messageSnapshots : []);
+    for (const snapshot of snapshots) {
+      const inner = snapshot && snapshot.message ? snapshot.message : snapshot;
+      if (inner) sources.push(inner);
+    }
+  }
+  for (const source of sources) {
+    const text = String(source.content || '').trim();
+    if (text) return text;
+  }
+  return '';
+}
+
+// All attachments of the post, from the message itself and from any forwarded
+// snapshot it carries.
+function messageAttachments(message) {
+  const sources = [message];
+  if (message.messageSnapshots) {
+    const snapshots = typeof message.messageSnapshots.values === 'function'
+      ? Array.from(message.messageSnapshots.values())
+      : (Array.isArray(message.messageSnapshots) ? message.messageSnapshots : []);
+    for (const snapshot of snapshots) {
+      const inner = snapshot && snapshot.message ? snapshot.message : snapshot;
+      if (inner) sources.push(inner);
+    }
+  }
+  const seen = new Set();
+  const files = [];
+  for (const source of sources) {
+    const list = source.attachments
+      ? (typeof source.attachments.values === 'function' ? Array.from(source.attachments.values()) : source.attachments)
+      : [];
+    for (const file of list) {
+      const key = file.id || `${file.name}:${file.size}:${file.url}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      files.push(file);
+    }
+  }
+  return files;
+}
+
+// The pack name comes from the first line of the text, or from the file name
+// when the post has no text. A file name such as "mink_by_Upwqrd_.mcpack"
+// becomes "mink by Upwqrd".
 function importPackName(content, fileName) {
   const firstLine = String(content || '').split(/\r?\n/).map(plainMessageLine).find(Boolean) || '';
-  const fallback = String(fileName || 'pack').replace(/\.mcpack$/i, '');
-  return (firstLine || plainMessageLine(fallback)).slice(0, 80);
+  const fallback = plainMessageLine(String(fileName || 'pack').replace(/\.mcpack$/i, '').replace(/_+/g, ' '));
+  return (firstLine || fallback || 'Untitled pack').slice(0, 80);
 }
 
 function importDescription(content, name) {
   const lines = String(content || '').split(/\r?\n/).map(plainMessageLine).filter(Boolean);
-  const rest = lines.length && lines[0].slice(0, 80) === name ? lines.slice(1) : lines;
+  const rest = lines.length && name && lines[0].slice(0, 80) === name ? lines.slice(1) : lines;
   return rest.join('\n').slice(0, 500);
 }
 
-function messagePackInfo(message) {
-  const attachments = message.attachments ? Array.from(message.attachments.values()) : [];
-  const packAttachment = attachments.find(
+// One post can hold several .mcpack files (a pack batch). Each one becomes a
+// pack of its own. The first image in the post is the thumbnail for all of
+// them; a post without an image gets the default thumbnail.
+function messagePackInfos(message) {
+  const files = messageAttachments(message);
+  const packAttachments = files.filter(
     (file) => /\.mcpack$/i.test(file.name || '') && file.size <= MAX_FILE_SIZE
   );
-  if (!packAttachment) return null;
-  const thumbAttachment = attachments.find((file) => {
-    if (file === packAttachment) return false;
+  if (!packAttachments.length) return [];
+  const thumbAttachment = files.find((file) => {
     const type = String(file.contentType || '').toLowerCase();
     return IMPORT_IMAGE_TYPES.test(type)
       && /\.(png|jpe?g|webp|gif)$/i.test(file.name || '')
       && file.size <= MAX_THUMBNAIL_BYTES;
   }) || null;
-  const name = importPackName(message.content, packAttachment.name);
-  return {
+  const text = messageText(message);
+  const name = importPackName(text, '');
+  const description = importDescription(text, name);
+  return packAttachments.map((packAttachment) => ({
     packAttachment,
     thumbAttachment,
-    name,
-    description: importDescription(message.content, name),
-  };
+    name: importPackName(text, packAttachment.name),
+    description,
+  }));
 }
 
 async function handleImportChannel(interaction) {
@@ -689,16 +746,16 @@ async function handleImportChannel(interaction) {
       const infos = [];
       for (const message of batch.values()) {
         scanned += 1;
-        if ((message.content || '').trim() || (message.attachments && message.attachments.size)) {
+        if (messageText(message) || messageAttachments(message).length) {
           sawReadableContent = true;
         }
-        const info = messagePackInfo(message);
-        if (info) infos.push({ message, ...info });
+        for (const info of messagePackInfos(message)) infos.push({ message, ...info });
       }
       // One query per page finds the posts that are already on the site.
-      const known = await getImportedDiscordMessageIds(infos.map((item) => item.message.id));
+      const known = await getImportedDiscordAttachments(infos.map((item) => item.message.id));
       for (const item of infos) {
-        if (known.has(String(item.message.id))) continue;
+        const key = `${item.message.id}:${item.packAttachment.id || ''}`;
+        if (known.has(key)) continue;
         candidates.push(item);
         if (candidates.length >= count) break;
       }
@@ -766,6 +823,7 @@ async function handleImportChannel(interaction) {
           source: 'discord',
           discordUserId: interaction.user.id,
           discordMessageId: item.message.id,
+          discordAttachmentId: item.packAttachment.id || '',
           discordChannelId: String(channel.id),
           status: publish ? 'approved' : 'pending',
           reviewedBy: publish ? account.username : '',

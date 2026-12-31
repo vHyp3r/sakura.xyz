@@ -331,17 +331,21 @@ Portal. If the secret is missing, the profile card says linking is not set up.
 
 An owner (a linked account whose username is in `ADMIN_USERNAMES`) can run
 `/importchannel channel:<#channel> [count:10] [publish:false]` in the server.
-The bot reads the channel history, takes each message that has a `.mcpack`
-attachment, and creates a pack owned by the linked Sakura account. The pack
-name comes from the first line of the message text, or from the file name when
-the message has no text. An image attachment in the same message (PNG, JPEG,
-WebP or GIF, up to 2 MB) becomes the thumbnail. Imported packs do not use the
-upload allowance. With `publish:true` they are approved at once; otherwise they
-wait in the moderation queue. A pack records the Discord message id, so the
-same post is never imported twice: run the command again to import the next
-older batch. Discord only sends the text and attachments of other people's
-messages when **Message Content Intent** is on under your app's **Bot** page in
-the Discord Developer Portal. Without it, the command replies with that hint.
+The bot reads the channel history and creates one pack for each `.mcpack`
+attachment, owned by the linked Sakura account. A post with several `.mcpack`
+files makes one pack per file. Forwarded posts work too: the bot reads the
+files and text from the forwarded message. The pack name comes from the first
+line of the message text, or from the file name when the post has no text
+(`mink_by_Upwqrd_.mcpack` becomes `mink by Upwqrd`). The first image attachment
+in the same post (PNG, JPEG, WebP or GIF, up to 2 MB) becomes the thumbnail for
+the packs in that post; other posts get the default thumbnail. Imported packs
+do not use the upload allowance. With `publish:true` they are approved at once;
+otherwise they wait in the moderation queue. A pack records the Discord message
+id and attachment id, so the same file is never imported twice: run the command
+again to import the next older batch. Discord only sends the text and
+attachments of other people's messages when **Message Content Intent** is on
+under your app's **Bot** page in the Discord Developer Portal. Without it, the
+command replies with that hint.
 
 ### Uploads from Discord
 

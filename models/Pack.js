@@ -14,9 +14,10 @@ const packSchema = new mongoose.Schema(
     // so staff can trace it, while uploaderId points at the linked Sakura account.
     source: { type: String, default: '' },
     discordUserId: { type: String, default: '' },
-    // The Discord message a channel import came from, so a second import run
-    // skips a pack that is already on the site.
+    // The Discord message and attachment a channel import came from, so a
+    // second import run skips a pack that is already on the site.
     discordMessageId: { type: String, default: '' },
+    discordAttachmentId: { type: String, default: '' },
     discordChannelId: { type: String, default: '' },
     thumbnail: { type: String, default: '/images/default-thumbnail.svg' },
     // Thumbnail bytes live in the packThumbnails GridFS bucket; the document
