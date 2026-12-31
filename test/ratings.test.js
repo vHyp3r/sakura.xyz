@@ -62,6 +62,7 @@ function routeHandler(path) {
 
 const ratingHandler = routeHandler('/packs/:id/rating');
 const favoriteHandler = routeHandler('/packs/:id/library');
+const accountSummaryHandler = routeHandler('/account/summary');
 
 function pageHandler(expressRouter, path) {
   const layer = expressRouter.stack.find((entry) => entry.route && entry.route.path === path);
@@ -442,6 +443,32 @@ test('the rating summary endpoint needs a session and answers the owner', async 
   assert.equal(owner.res.body.totalVotes, 1);
   assert.equal(owner.res.body.packs[0].name, 'Endpoint pack');
   assert.equal(owner.res.body.packs[0].recentVotes, 1);
+});
+
+test('the account summary returns usable thumbnail URLs for each profile pack list', async () => {
+  const account = await createAccount();
+  const pack = await Pack.create({
+    name: 'Profile thumbnail pack',
+    file: 'gridfs:test',
+    uploader: account.username,
+    uploaderId: String(account._id),
+    thumbnail: 'cover-studio.jpg',
+    thumbnailStorageId: new mongoose.Types.ObjectId(),
+    likedBy: ['playerone'],
+  });
+  const accounts = await getAccountCollection();
+  await accounts.updateOne(
+    { _id: account._id },
+    { $set: { savedPacks: [String(pack._id)], likedPacks: [String(pack._id)] } }
+  );
+
+  const result = await callApi(accountSummaryHandler, account, {});
+  assert.equal(result.failure, null);
+  const thumbnail = `/packs/${pack._id}/thumbnail`;
+  assert.equal(result.res.body.packs[0].thumbnail, thumbnail);
+  assert.equal(result.res.body.savedPacks[0].thumbnail, thumbnail);
+  assert.equal(result.res.body.likedPacks[0].thumbnail, thumbnail);
+  assert.equal(result.res.body.stats.likes, 1);
 });
 
 test('a change to one row of the list writes the numbers', async () => {

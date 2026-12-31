@@ -8,6 +8,7 @@ const PORT = 3118;
 const BASE = `http://127.0.0.1:${PORT}`;
 const USER = 'uicheck';
 const PASS = 'uicheck123';
+const UI_PACK_NAME = 'Sakura UI Check Pack';
 
 function waitForServer(timeoutMs = 30000) {
   const started = Date.now();
@@ -26,6 +27,7 @@ async function cleanup(conn) {
   await conn.client.db('accountInfo_ci_test').collection('accounts').deleteMany({ username: USER });
   await conn.client.db('accountInfo_ci_test').collection('userPurchases').deleteMany({ username: USER });
   await conn.db.collection('userBalances').deleteMany({ username: USER });
+  await conn.db.collection('packs').deleteMany({ name: UI_PACK_NAME, uploader: USER });
 }
 
 (async () => {
@@ -37,6 +39,10 @@ async function cleanup(conn) {
   const check = (name, ok, detail = '') => { checks.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ': ' + detail : ''}`); };
   try {
     const mongoUri = process.env.TEST_MONGODB_URI || process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/sakura_ci_test';
+    const databaseName = decodeURIComponent(new URL(mongoUri).pathname.replace(/^\/+/, ''));
+    if (!/test/i.test(databaseName)) {
+      throw new Error(`UI checks require a test database, got "${databaseName}".`);
+    }
     conn = await mongoose.createConnection(mongoUri, { serverSelectionTimeoutMS: 15000 }).asPromise();
     await cleanup(conn);
     await conn.db.collection('userBalances').updateOne(
@@ -88,12 +94,21 @@ async function cleanup(conn) {
     const equip = await api('PATCH', '/api/account/profile', { profileTheme: 'lemon-drop' });
     check('temp account set up with electric theme', reg.status === 201 && buy.status === 200 && equip.status === 200, `${reg.status}/${buy.status}/${equip.status}`);
 
-    // Find a pack page to check.
-    await page.goto(`${BASE}/packs`, { waitUntil: 'domcontentloaded' });
-    const packHref = await page.evaluate(() => {
-      const a = document.querySelector('a[href^="/packs/"]');
-      return a ? a.getAttribute('href') : '/packs';
+    const testAccount = await conn.client.db('accountInfo_ci_test').collection('accounts').findOne({ username: USER });
+    if (!testAccount) throw new Error('The UI-check account was not created.');
+    const testPackId = new mongoose.Types.ObjectId();
+    await conn.db.collection('packs').insertOne({
+      _id: testPackId,
+      name: UI_PACK_NAME,
+      file: 'gridfs:missing',
+      uploader: USER,
+      uploaderId: String(testAccount._id),
+      thumbnail: '/images/default-thumbnail.svg',
+      status: 'approved',
+      createdAt: new Date(),
+      updatedAt: new Date(),
     });
+    const packHref = `/packs/${testPackId}`;
 
     const pages = ['/', '/packs', packHref, '/discover', '/shop', '/validate', '/profile', `/u/${USER}`, '/mobile-ui', '/privacy', '/favorites', '/search?q=a', '/upload', '/redeem', '/donate', '/banner-maker'];
 

@@ -81,6 +81,21 @@ const LEGACY_THUMBNAIL_FIELD = {
   },
 };
 
+const UPLOADER_PACK_FIELDS = Object.freeze({
+  name: 1,
+  uploader: 1,
+  uploaderId: 1,
+  thumbnail: 1,
+  thumbnailStorageId: 1,
+  status: 1,
+  ratingAverage: 1,
+  ratingCount: 1,
+  downloads: 1,
+  views: 1,
+  likedBy: 1,
+  createdAt: 1,
+});
+
 function cardProjectionStage() {
   return { $project: { ...CARD_FIELDS, ...LEGACY_THUMBNAIL_FIELD } };
 }
@@ -183,12 +198,14 @@ async function getPacksByUploader(accountId, username, { limit = 0 } = {}) {
   if (owner) matches.push({ uploaderId: owner });
   if (name) matches.push({ uploader: name });
   if (!matches.length) return [];
-  let query = Pack.find(matches.length === 1 ? matches[0] : { $or: matches })
-    .select('name uploader uploaderId thumbnail status ratingAverage ratingCount downloads views likedBy createdAt')
-    .sort({ createdAt: -1 });
   const max = Math.max(0, Number(limit) || 0);
-  if (max) query = query.limit(max);
-  return query.lean();
+  const pipeline = [
+    { $match: matches.length === 1 ? matches[0] : { $or: matches } },
+    { $sort: { createdAt: -1, _id: -1 } },
+  ];
+  if (max) pipeline.push({ $limit: max });
+  pipeline.push({ $project: { ...UPLOADER_PACK_FIELDS, ...LEGACY_THUMBNAIL_FIELD } });
+  return Pack.aggregate(pipeline);
 }
 
 async function createPack(packData) {

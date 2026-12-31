@@ -563,18 +563,19 @@ router.get('/account/summary', async (req, res, next) => {
     if (!account) return res.status(404).json({ error: 'Account not found.' });
 
     const [packs, savedPacks, likedPacks] = await Promise.all([
-      getPacksByUploader(session.accountId, account.username),
-      getPacksByIds(account.savedPacks || []).then((records) => records.map(({ _id, name, uploader, thumbnail }) => ({
-        _id,
-        name,
-        uploader,
-        thumbnail,
+      getPacksByUploader(session.accountId, account.username)
+        .then((records) => records.map((pack) => ({ ...pack, thumbnail: thumbnailUrl(pack) }))),
+      getPacksByIds(account.savedPacks || []).then((records) => records.map((pack) => ({
+        _id: pack._id,
+        name: pack.name,
+        uploader: pack.uploader,
+        thumbnail: thumbnailUrl(pack),
       }))),
-      getPacksByIds(account.likedPacks || []).then((records) => records.map(({ _id, name, uploader, thumbnail }) => ({
-        _id,
-        name,
-        uploader,
-        thumbnail,
+      getPacksByIds(account.likedPacks || []).then((records) => records.map((pack) => ({
+        _id: pack._id,
+        name: pack.name,
+        uploader: pack.uploader,
+        thumbnail: thumbnailUrl(pack),
       }))),
     ]);
     const comments = await Pack.find({ 'comments.accountId': session.accountId })

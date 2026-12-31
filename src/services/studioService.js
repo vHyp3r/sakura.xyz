@@ -4,7 +4,7 @@
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const Pack = require('../../models/Pack');
-const { PUBLIC_PACK_FILTER, getPackById, searchPacks, countSearchResults, summarizeRatings } = require('./packService');
+const { PUBLIC_PACK_FILTER, getPackById, searchPacks, countSearchResults, summarizeRatings, thumbnailUrl } = require('./packService');
 const {
   Collection, Follow, SavedSearch, PackUpdate, IssueReport, PackRequest, PackEvent,
 } = require('../../models/Studio');
@@ -491,7 +491,7 @@ async function creatorAnalytics(accountId, username, days = 7) {
   const rows = packs.map((pack) => ({
     id: String(pack._id),
     name: pack.name,
-    thumbnail: pack.thumbnailStorageId ? `/packs/${pack._id}/thumbnail` : (pack.thumbnail || '/images/default-thumbnail.svg'),
+    thumbnail: thumbnailUrl(pack),
     status: pack.status || 'approved',
     resolution: pack.resolution || '',
     downloads: pack.downloads || 0,

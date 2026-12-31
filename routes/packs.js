@@ -113,7 +113,12 @@ router.get('/:id', csrfProtection, async (req, res, next) => {
     const filePath = pack.file
         ? path.join(__dirname, '..', 'public', pack.file.replace(/^\//, ''))
         : null;
-    const owner = pack.uploaderId ? await getAccountById(pack.uploaderId) : null;
+    const owner = pack.uploaderId
+        ? await getAccountById(pack.uploaderId).catch((error) => {
+            console.error(`Pack owner lookup failed for ${pack._id}:`, error.message);
+            return null;
+        })
+        : null;
     const session = getAccountSession(req);
     const isOwner = Boolean(session && pack.uploaderId && session.accountId === String(pack.uploaderId));
     const storedFile = await getPackFileStream(pack.fileStorageId);

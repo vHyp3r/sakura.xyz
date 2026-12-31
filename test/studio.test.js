@@ -234,6 +234,10 @@ test('request board votes, claims and fulfils with a linked pack', async () => {
 });
 
 test('creator analytics counts lifetime numbers, favorites, ratings and the event log', async () => {
+  await Pack.collection.updateOne(
+    { _id: packTwo._id },
+    { $set: { thumbnail: 'legacy-cover.png', thumbnailData: 'data:image/png;base64,AA==' } }
+  );
   // Save the pack from the second account so the favorites count has a row.
   const saved = await studio.addPackToCollection(String(other), String((await studio.createCollection(String(other), 'playerone', { name: 'Saved set' }))._id), String(pack._id));
   assert.ok(saved);
@@ -250,6 +254,11 @@ test('creator analytics counts lifetime numbers, favorites, ratings and the even
   assert.equal(data.totals.favorites, 1);
   assert.equal(data.totals.averageRating, 5);
   assert.equal(data.topPack.name, 'Ashen');
+  assert.equal(
+    data.packs.find((row) => row.id === String(packTwo._id)).thumbnail,
+    `/packs/${packTwo._id}/thumbnail`,
+    'legacy inline images use the thumbnail endpoint on analytics'
+  );
   assert.equal(data.daily.length, 7);
   const today = data.daily[data.daily.length - 1];
   assert.ok(today.views >= 1, 'the view event lands on today');
