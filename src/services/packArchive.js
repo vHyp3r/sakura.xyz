@@ -143,9 +143,11 @@ function dataUrlFor(entry, mime = 'image/png') {
 }
 
 function roleForTexture(name) {
-  const lower = name.toLowerCase();
+  const lower = name.toLowerCase().replace(/^assets\/minecraft\/textures\//, 'textures/');
   const base = lower.split('/').pop().replace(/\.(png|tga|jpg|jpeg)$/i, '');
-  if (lower.startsWith('textures/items/') || lower.startsWith('textures/item/')) {
+  if (lower.startsWith('textures/items/')
+    || lower.startsWith('textures/item/')
+    || lower.startsWith('textures/models/item/')) {
     // A legacy item sheet holds many sprites. The client cuts a sprite when
     // there is no single-file texture.
     if (base === 'items' || base === 'items.png') return 'items_sheet';
@@ -234,7 +236,8 @@ async function inspectPack(pack) {
   const { manifest, error: manifestError } = parseManifest(map);
   const summary = manifestSummary(manifest);
   const files = [...map.keys()];
-  const textures = files.filter((name) => /\.(png|tga)$/i.test(name) && /^textures\//i.test(name));
+  const textures = files.filter((name) => /\.(png|tga)$/i.test(name)
+    && (/^textures\//i.test(name) || /^assets\/minecraft\/textures\//i.test(name)));
   const pngs = textures.filter((name) => /\.png$/i.test(name));
   const widthCounts = new Map();
 
@@ -302,7 +305,7 @@ async function inspectPack(pack) {
   const found = new Map();
   const candidates = textures
     .filter((name) => /\.png$/i.test(name))
-    .filter((name) => /(^|\/)((textures\/(items|blocks|models|entity|item|block))|.*armor.*)/i.test(name))
+    .filter((name) => /(^|\/)((textures\/(items|blocks|models|entity|item|block))|.*(armor|armour|equipment).*)/i.test(name))
     .sort((a, b) => a.length - b.length);
   for (const name of candidates) {
     if (found.size >= MAX_TEXTURES) break;
@@ -402,6 +405,7 @@ async function buildPackBundle(packs) {
 module.exports = {
   CURRENT_BEDROCK,
   ITEM_SPRITES,
+  roleForTexture,
   compareVersions,
   readPackBuffer,
   inspectPack,

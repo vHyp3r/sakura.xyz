@@ -1159,11 +1159,16 @@
       var c = pixelCanvas(16, 16);
       var g = c.getContext('2d');
       var sprite = ITEM_SPRITES[name];
-      // Legacy sheets are 256x256 with 16px sprites. A larger sheet scales by
-      // its real cell size so the right square is cut.
-      var cell = image.width / 16;
+      // Sprite positions use a 64x64 reference atlas and each sprite is 16x16
+      // units. Scale both the origin and full sprite size to the source sheet.
+      var scaleX = image.width / 64;
+      var scaleY = image.height / 64;
+      var cellWidth = 16 * scaleX;
+      var cellHeight = 16 * scaleY;
       g.imageSmoothingEnabled = false;
-      try { g.drawImage(image, sprite[0] * cell, sprite[1] * cell, cell, cell, 0, 0, 16, 16); } catch (error) { return; }
+      try {
+        g.drawImage(image, sprite[0] * scaleX, sprite[1] * scaleY, cellWidth, cellHeight, 0, 0, 16, 16);
+      } catch (error) { return; }
       state.sources[role] = c;
       state.actual[role] = { url: c.toDataURL('image/png'), name: name };
     });
@@ -1178,7 +1183,6 @@
     var roles = Object.keys(state.actual);
     for (var i = 0; i < roles.length; i += 1) {
       var role = roles[i];
-      if (role === 'items_sheet') continue;
       try {
         var image = await loadImage(state.actual[role].url);
         state.sources[role] = image;
