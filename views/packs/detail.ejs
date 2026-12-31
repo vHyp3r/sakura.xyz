@@ -336,7 +336,7 @@
   <script src="/js/studio.js?v=20261219a"></script>
   <script>window.packId = '<%= pack._id %>';</script>
   <script>window.packJavaAvailable = <%= Boolean(pack.javaFileStorageId) %>; window.packIsOwner = <%= Boolean(isOwner) %>; window.packBedrockVersion = <%- JSON.stringify(pack.bedrockVersion || '') %>; window.packJavaVersion = <%- JSON.stringify(pack.javaVersion || '') %>; window.packRatingValue = <%= Number(rating.value) || 0 %>;</script>
-  <script src="/js/pack-detail.js?v=20261231a"></script>
+  <script src="/js/pack-detail.js?v=20261231b"></script>
   <%# Inside the iOS app a download goes to the app, then to Minecraft. %>
   <script src="/js/native-pack.js?v=20261216b"></script>
   <script>

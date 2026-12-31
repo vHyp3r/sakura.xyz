@@ -205,11 +205,22 @@
     packEditStatus.textContent = 'Saving…';
     try {
       const result = await request(`/api/packs/${packId}`, { method: 'PATCH', body: new FormData(packEditForm) });
+      if (!result.pack) throw new Error('The pack was not updated. Reload the page and try again.');
       window.packBedrockVersion = result.pack.bedrockVersion || '';
       window.packJavaVersion = result.pack.javaVersion || '';
+      window.packJavaAvailable = Boolean(result.pack.javaFileStorageId);
       const javaButton = document.querySelector('[data-edition="java"]');
-      if (javaButton && result.pack.javaFileStorageId) javaButton.disabled = false;
-      packEditStatus.textContent = 'Pack details saved.';
+      if (javaButton) javaButton.disabled = !window.packJavaAvailable;
+      const currentVersion = selectedEdition === 'java' ? window.packJavaVersion : window.packBedrockVersion;
+      const currentEdition = selectedEdition === 'java' ? 'Java' : 'Bedrock';
+      versionSelect.innerHTML = `✓ Minecraft ${currentEdition} <span>${escapeHtml(currentVersion || 'Version not specified')}</span>`;
+      const download = document.querySelector('.detail-download');
+      if (download) download.href = `/packs/${packId}/download${selectedEdition === 'java' ? '?edition=java' : ''}`;
+      const javaInput = packEditForm.elements.namedItem('javaFile');
+      if (javaInput) javaInput.value = '';
+      packEditStatus.textContent = result.cleanupWarning || 'Pack details saved.';
+      if (result.cleanupWarning) packEditStatus.setAttribute('role', 'alert');
+      else packEditStatus.removeAttribute('role');
     } catch (error) {
       packEditStatus.textContent = error.message;
     }
@@ -220,8 +231,13 @@
     deletePackButton.disabled = true;
     deletePackStatus.textContent = 'Deleting…';
     try {
-      await request(`/api/packs/${packId}`, { method: 'DELETE' });
-      window.location.assign('/packs');
+      const result = await request(`/api/packs/${packId}`, { method: 'DELETE' });
+      if (result.cleanupWarnings?.length) {
+        deletePackStatus.textContent = `Pack deleted. Cleanup needs attention: ${result.cleanupWarnings.join(', ')}. Redirecting…`;
+        window.setTimeout(() => window.location.assign('/packs'), 1800);
+      } else {
+        window.location.assign('/packs');
+      }
     } catch (error) {
       deletePackStatus.textContent = error.message;
       deletePackButton.disabled = false;

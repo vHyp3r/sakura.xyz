@@ -314,28 +314,37 @@ async function deletePack(id, ownerId) {
   const { Collection, PackEvent, PackRequest, PackUpdate, IssueReport } = require('../../models/Studio');
   const packId = String(pack._id);
 
-  await Promise.all([
-    PackView.deleteMany({ packId: pack._id }),
-    PackEvent.deleteMany({ packId: pack._id }),
-    PackUpdate.deleteMany({ packId: pack._id }),
-    IssueReport.deleteMany({ packId: pack._id }),
-    Collection.updateMany({ packIds: packId }, { $pull: { packIds: packId } }),
-    PackRequest.updateMany({ packId }, { $set: { packId: '' } }),
-    deletePackFile(pack.fileStorageId),
-    deletePackFile(pack.javaFileStorageId),
-    deleteThumbnail(pack.thumbnailStorageId),
-    deleteLocalPackUpload(pack.file),
-    deleteLocalPackUpload(pack.javaFile),
-    deleteLocalPackUpload(pack.thumbnail),
-  ]);
+  const cleanup = [
+    ['pack views', () => PackView.deleteMany({ packId: pack._id })],
+    ['creator events', () => PackEvent.deleteMany({ packId: pack._id })],
+    ['pack updates', () => PackUpdate.deleteMany({ packId: pack._id })],
+    ['issue reports', () => IssueReport.deleteMany({ packId: pack._id })],
+    ['collections', () => Collection.updateMany({ packIds: packId }, { $pull: { packIds: packId } })],
+    ['pack requests', () => PackRequest.updateMany({ packId }, { $set: { packId: '' } })],
+    ['Bedrock file', () => deletePackFile(pack.fileStorageId)],
+    ['Java file', () => deletePackFile(pack.javaFileStorageId)],
+    ['thumbnail', () => deleteThumbnail(pack.thumbnailStorageId)],
+    ['local Bedrock file', () => deleteLocalPackUpload(pack.file)],
+    ['local Java file', () => deleteLocalPackUpload(pack.javaFile)],
+    ['local thumbnail', () => deleteLocalPackUpload(pack.thumbnail)],
+    ['saved and liked packs', async () => {
+      const accountCollection = await getAccountCollection();
+      await accountCollection.updateMany(
+        { $or: [{ savedPacks: packId }, { likedPacks: packId }] },
+        { $pull: { savedPacks: packId, likedPacks: packId } },
+      );
+    }],
+  ];
+  const results = await Promise.allSettled(cleanup.map(([, action]) => Promise.resolve().then(action)));
+  const cleanupWarnings = [];
+  results.forEach((result, index) => {
+    if (result.status !== 'rejected') return;
+    const [label] = cleanup[index];
+    console.error(`Pack ${packId} was deleted, but ${label} cleanup failed:`, result.reason);
+    cleanupWarnings.push(label);
+  });
 
-  const accountCollection = await getAccountCollection();
-  await accountCollection.updateMany(
-    { $or: [{ savedPacks: packId }, { likedPacks: packId }] },
-    { $pull: { savedPacks: packId, likedPacks: packId } },
-  );
-
-  return { id: packId };
+  return { id: packId, cleanupWarnings };
 }
 
 function hasStoredThumbnail(pack) {

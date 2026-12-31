@@ -26,7 +26,7 @@ const { claimDailyCoins, clearPendingRankPurchase, getBalance, getPendingRankPur
 const { clearAccountSession, getAccountSession, setAccountSession } = require('../src/services/accountAuth');
 const { authenticateAccount, claimRankUpgrade, countPackFavorites, findAccountAdmin, getAccountById, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank } = require('../src/services/accountService');
 const { getDiscordLinks, unlinkDiscordAccount } = require('../src/services/discordLink');
-const { addPackComment, deletePack, getPackById, getPacksByIds, getPacksByUploader, getUploaderRatingSummary, recordPackView, setPackRating, storePackBuffer, thumbnailUrl, togglePackList, isPackApproved } = require('../src/services/packService');
+const { addPackComment, deletePack, deletePackFile, getPackById, getPacksByIds, getPacksByUploader, getUploaderRatingSummary, recordPackView, setPackRating, storePackBuffer, thumbnailUrl, togglePackList, isPackApproved } = require('../src/services/packService');
 const { logPackEvent } = require('../src/services/studioService');
 const Pack = require('../models/Pack');
 const { BADGES, RANKS } = require('../src/services/ranks');
@@ -180,6 +180,8 @@ router.get('/packs/:id', async (req, res, next) => {
 });
 
 router.patch('/packs/:id', requirePackOwner, packEditUpload.single('javaFile'), async (req, res, next) => {
+  let newJavaFileStorageId = null;
+  let persisted = false;
   try {
     const updates = {
       bedrockVersion: String(req.body.bedrockVersion || '').trim().slice(0, 40),
@@ -188,6 +190,7 @@ router.patch('/packs/:id', requirePackOwner, packEditUpload.single('javaFile'), 
     if (req.file) {
       if (!/\.zip$/i.test(req.file.originalname)) return res.status(400).json({ error: 'Java Edition files must be .zip archives.' });
       updates.javaFileStorageId = await storePackBuffer(req.file.buffer, req.file.originalname, req.file.mimetype || 'application/zip');
+      newJavaFileStorageId = updates.javaFileStorageId;
       // Stored in GridFS, not on the ephemeral container disk.
       updates.javaFile = `gridfs:${updates.javaFileStorageId}`;
       updates.originalJavaFileName = req.file.originalname;
@@ -195,8 +198,31 @@ router.patch('/packs/:id', requirePackOwner, packEditUpload.single('javaFile'), 
     const updated = await Pack.findByIdAndUpdate(req.params.id, { $set: updates }, { new: true })
       .select('_id name bedrockVersion javaVersion javaFileStorageId originalJavaFileName')
       .lean();
-    res.json({ pack: updated });
+    if (!updated) {
+      if (req.file) await deletePackFile(updates.javaFileStorageId);
+      return res.status(404).json({ error: 'Pack not found.' });
+    }
+    persisted = true;
+
+    let cleanupWarning = '';
+    if (req.file && req.pack.javaFileStorageId) {
+      try {
+        const removed = await deletePackFile(req.pack.javaFileStorageId);
+        if (!removed) cleanupWarning = 'The pack was updated, but its previous Java file could not be removed.';
+      } catch (error) {
+        console.error(`Old Java pack file cleanup failed for pack ${req.params.id}:`, error);
+        cleanupWarning = 'The pack was updated, but its previous Java file could not be removed.';
+      }
+    }
+    return res.json({ pack: updated, cleanupWarning });
   } catch (error) {
+    if (newJavaFileStorageId && !persisted) {
+      try {
+        await deletePackFile(newJavaFileStorageId);
+      } catch (cleanupError) {
+        console.error(`New Java pack file cleanup failed for pack ${req.params.id}:`, cleanupError);
+      }
+    }
     next(error);
   }
 });
@@ -206,7 +232,7 @@ router.delete('/packs/:id', requirePackOwner, async (req, res, next) => {
     const session = getAccountSession(req);
     const deleted = await deletePack(req.params.id, session.accountId);
     if (!deleted) return res.status(404).json({ error: 'Pack not found.' });
-    return res.json({ deleted: true });
+    return res.json({ deleted: true, cleanupWarnings: deleted.cleanupWarnings });
   } catch (error) {
     return next(error);
   }
