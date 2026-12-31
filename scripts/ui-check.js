@@ -169,6 +169,18 @@ async function cleanup(conn) {
     check('mobile menu opens with shared links', menuOpen);
     await page.screenshot({ path: 'tmp/ui-mobile-menu-open.png', fullPage: false });
 
+    await page.goto(`${BASE}${packHref}`, { waitUntil: 'domcontentloaded' });
+    const deleteButton = page.locator('#deletePackButton');
+    if (await deleteButton.isVisible().catch(() => false)) {
+      page.once('dialog', (dialog) => dialog.accept());
+      await deleteButton.click();
+      await page.waitForURL(`${BASE}/packs`, { timeout: 10000 }).catch(() => {});
+      const remainingPack = await conn.db.collection('packs').findOne({ _id: testPackId });
+      check('pack owner can delete a pack from its detail page', !remainingPack, remainingPack ? 'pack still exists' : '');
+    } else {
+      check('pack owner can delete a pack from its detail page', false, 'delete control is missing');
+    }
+
     // No broken responses or browser errors.
     check('no HTTP errors', badResponses.length === 0, badResponses.slice(0, 5).join(' | '));
     check('no browser errors', errors.length === 0, errors.slice(0, 5).join(' | '));
