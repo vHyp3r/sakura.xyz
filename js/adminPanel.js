@@ -1,4 +1,4 @@
-const state = { summary: null, collections: [], activeCollection: null, view: 'overview', ranksLoaded: false, rankLoadedFor: null, rankEditVersion: 0, rankDirty: false, rankLookupSeq: 0 };
+const state = { summary: null, collections: [], activeCollection: null, view: 'overview', orders: [], ranksLoaded: false, rankLoadedFor: null, rankEditVersion: 0, rankDirty: false, rankLookupSeq: 0 };
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
@@ -7,7 +7,37 @@ const VIEW_LABELS = {
 	collections: 'Collections',
 	activity: 'Activity log',
 	balances: 'User balances',
+	orders: 'Rank orders',
 	shop: 'Shop rotation',
+};
+
+const ORDER_STATUS_LABELS = {
+	pending_payment: 'Pending payment',
+	paid: 'Paid',
+	cancelled: 'Cancelled',
+	expired: 'Expired',
+	refunded: 'Refunded',
+	needs_review: 'Needs review',
+};
+
+const ORDER_STATUS_CLASSES = {
+	paid: 'is-on',
+	needs_review: 'is-off',
+	pending_payment: 'is-off',
+	refunded: 'is-neutral',
+	cancelled: 'is-neutral',
+	expired: 'is-neutral',
+};
+
+const PLAN_LABELS = {
+	member: 'Member',
+	donator: 'Donator',
+	vip: 'VIP',
+	'vip+': 'VIP+',
+	mvp: 'MVP',
+	'mvp+': 'MVP+',
+	gold: 'Gold',
+	'gold+': 'Gold+',
 };
 
 const ACTION_LABELS = {
@@ -19,6 +49,8 @@ const ACTION_LABELS = {
 	'shop.item.update': 'Shop item updated',
 	'shop.item.delete': 'Shop item deleted',
 	'donation.approve': 'Donation approved',
+	'rank.order.refund': 'Rank order refunded',
+	'account.plan.update': 'Plan override updated',
 };
 
 const ACTION_ICONS = {
@@ -30,7 +62,21 @@ const ACTION_ICONS = {
 	'shop.item.update': '✎',
 	'shop.item.delete': '✕',
 	'donation.approve': '✓',
+	'rank.order.refund': '↩',
+	'account.plan.update': '◈',
 };
+
+function formatUsdMinor(value) {
+	const amount = Number(value);
+	return Number.isFinite(amount) ? `$${(amount / 100).toFixed(2)}` : '—';
+}
+
+function formatWhen(value) {
+	if (!value) return '—';
+	const date = new Date(value);
+	if (Number.isNaN(date.getTime())) return '—';
+	return date.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
 
 function escapeHtml(value) {
 	return String(value ?? '').replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character]));
@@ -199,6 +245,7 @@ function switchView(view, updateUrl = true) {
 	$('#pageTitle').textContent = view === 'overview' ? greetingForNow() : VIEW_LABELS[view];
 	if (updateUrl && window.location.pathname !== `/admin/${view}`) window.history.pushState({}, '', `/admin/${view}`);
 	if (view === 'activity') loadActivity();
+	if (view === 'orders') loadRankOrders();
 	if (view === 'balances') {
 		if (!state.ranksLoaded) loadRankOptions();
 		loadBalances();
@@ -227,6 +274,10 @@ function describeLog(log) {
 			return `Deleted shop item ${target}.`;
 		case 'donation.approve':
 			return `Approved donation ${target}.`;
+		case 'rank.order.refund':
+			return `${target}: ${details.username ? `${details.username} ` : ''}${String(details.rank || '').toUpperCase()} refunded (${formatUsdMinor(details.amountMinor)}).${details.refundReason ? ` Reason: ${details.refundReason}.` : ''}`;
+		case 'account.plan.update':
+			return `${target}: plan override ${details.planOverride || 'cleared'}; plan ${details.plan || 'member'}.`;
 		default: {
 			const entries = Object.entries(details).filter(([, value]) => value !== null && value !== undefined && value !== '');
 			return entries.length ? `${target ? `${target}: ` : ''}${entries.map(([key, value]) => `${key} ${typeof value === 'object' ? JSON.stringify(value) : value}`).join(', ')}` : target;
@@ -310,9 +361,121 @@ async function loadShopItems() {
 	}
 }
 
+async function loadRankOrders() {
+	const rows = $('#orderRows');
+	if (!rows) return;
+	const status = $('#ordersStatus');
+	const summary = $('#ordersSummary');
+	if (status) {
+		status.textContent = '';
+		status.className = 'balance-status';
+	}
+	try {
+		const response = await fetch('/api/admin/rank-orders?limit=100');
+		if (checkAuth(response)) return;
+		const result = await response.json().catch(() => ({}));
+		if (!response.ok) throw new Error(result.error || 'Could not load rank orders.');
+		const orders = Array.isArray(result.orders) ? result.orders : [];
+		state.orders = orders;
+		const paidCount = orders.filter((order) => order.status === 'paid').length;
+		const reviewCount = orders.filter((order) => order.status === 'needs_review').length;
+		if (summary) {
+			summary.textContent = `${orders.length} order${orders.length === 1 ? '' : 's'}${reviewCount ? ` · ${reviewCount} need review` : ''}${paidCount ? ` · ${paidCount} paid` : ''}`;
+		}
+		rows.innerHTML = orders.length
+			? orders.map((order) => {
+				const orderStatus = String(order.status || '');
+				const refundable = ['paid', 'needs_review'].includes(orderStatus) && Boolean(order.providerPaymentId);
+				const statusLabel = ORDER_STATUS_LABELS[orderStatus] || orderStatus.replace(/_/g, ' ') || 'Unknown';
+				const statusClass = ORDER_STATUS_CLASSES[orderStatus] || 'is-neutral';
+				const payment = order.providerPaymentId || order.providerRef || '';
+				const notes = [order.reviewReason, order.refundReason].filter(Boolean);
+				return `<tr><td><span class="order-id" title="${escapeHtml(order._id)}">${escapeHtml(String(order._id || '').slice(-8))}</span><small>${escapeHtml(order.provider || 'provider')}${payment ? ` · ${escapeHtml(payment)}` : ''}</small></td><td>${escapeHtml(order.username || '—')}<small>${escapeHtml(order.accountId || '')}</small></td><td>${escapeHtml(String(order.rank || '').toUpperCase())}</td><td>${escapeHtml(formatUsdMinor(order.amountMinor))}<small>${escapeHtml(order.currency || 'USD')}</small></td><td><span class="status-pill ${statusClass}">${escapeHtml(statusLabel)}</span>${notes.length ? `<small>${escapeHtml(notes.join(' · '))}</small>` : ''}</td><td>${escapeHtml(formatWhen(order.createdAt))}</td><td class="row-actions">${refundable ? `<button class="shop-delete order-refund" type="button" data-id="${escapeHtml(order._id)}" data-username="${escapeHtml(order.username || '')}" data-rank="${escapeHtml(order.rank || '')}">Refund</button>` : `<span class="order-note">${orderStatus === 'refunded' ? 'Refunded' : '—'}</span>`}</td></tr>`;
+			}).join('')
+			: '<tr><td colspan="7">No rank orders yet.</td></tr>';
+	} catch (error) {
+		if (summary) summary.textContent = 'Unavailable';
+		rows.innerHTML = `<tr><td colspan="7">${escapeHtml(error.message)}</td></tr>`;
+	}
+}
+
+async function refundRankOrder(id, username, rank) {
+	try {
+		const response = await fetch(`/api/admin/rank-orders/${encodeURIComponent(id)}/refund`, { method: 'POST' });
+		if (checkAuth(response)) return;
+		const result = await response.json().catch(() => ({}));
+		if (!response.ok) throw new Error(result.error || 'Could not refund order.');
+		await loadRankOrders();
+		const status = $('#ordersStatus');
+		if (status) {
+			status.textContent = `Refunded ${String(result.order?.rank || rank || '').toUpperCase()} order for ${result.order?.username || username || 'account'}. The rank stays if it came from a higher rank.`;
+			status.className = 'balance-status is-success';
+		}
+		loadSummary();
+		showToast('Rank order refunded');
+	} catch (error) {
+		const status = $('#ordersStatus');
+		if (status) {
+			status.textContent = error.message;
+			status.className = 'balance-status is-error';
+		}
+		showToast(error.message);
+	}
+}
+
+function setPlanStatus(message, type = '') {
+	const status = $('#planStatus');
+	if (!status) return;
+	status.textContent = message;
+	status.className = `balance-status${type ? ` is-${type}` : ''}`;
+}
+
+function applyPlanAccount(account) {
+	const planSelect = $('#planSelect');
+	const current = $('#planCurrent');
+	if (planSelect) planSelect.value = account.planOverride || '';
+	if (!current) return;
+	const rankLabel = account.rank?.label || account.rankId || 'Member';
+	const planText = account.planLabel || PLAN_LABELS[account.plan] || account.plan || 'Member';
+	const overrideText = account.planOverride ? `override ${PLAN_LABELS[account.planOverride] || account.planOverride}` : 'follows rank';
+	current.textContent = `${account.username}: rank ${rankLabel}, plan ${planText} (${overrideText}).`;
+}
+
+function describePlanLimits(account) {
+	const limits = account && account.limits;
+	if (!limits) return '';
+	const bundle = limits.bundlePacks === null || limits.bundlePacks === undefined ? 'unlimited' : String(limits.bundlePacks);
+	const searches = limits.savedSearches === null || limits.savedSearches === undefined ? 'unlimited' : String(limits.savedSearches);
+	const vault = limits.vaultAccess ? `${limits.memberPicksPerWeek} picks/week` : 'VIP+ only';
+	return ` Upload ${limits.uploadMaxMb} MB, bundle ${bundle}, saved searches ${searches}, vault ${vault}.`;
+}
+
+async function lookupPlanAccount() {
+	const input = $('#planIdentifier');
+	const identifier = String(input?.value || '').trim();
+	if (!identifier) {
+		setPlanStatus('Enter a username or email first.', 'error');
+		if (input) input.focus();
+		return null;
+	}
+	setPlanStatus('Loading account...');
+	try {
+		const response = await fetch(`/api/admin/accounts/lookup?identifier=${encodeURIComponent(identifier)}`);
+		if (checkAuth(response)) return null;
+		const result = await response.json().catch(() => ({}));
+		if (!response.ok) throw new Error(result.error || 'Could not load account.');
+		applyPlanAccount(result.account);
+		setPlanStatus(`Loaded ${result.account.username}. Choose a plan and save.`, 'success');
+		return result.account;
+	} catch (error) {
+		setPlanStatus(error.message, 'error');
+		return null;
+	}
+}
+
 function setInitialView() {
 	const routeView = window.location.pathname.split('/').filter(Boolean).pop();
-	if (['collections', 'activity', 'balances', 'shop'].includes(routeView)) switchView(routeView, false);
+	if (['collections', 'activity', 'balances', 'orders', 'shop'].includes(routeView)) switchView(routeView, false);
 	else switchView('overview', false);
 }
 
@@ -415,6 +578,7 @@ async function lookupRankAccount(identifier, { quiet = false, force = false } = 
 async function refreshActiveView() {
 	await loadSummary();
 	if (state.view === 'balances') await loadBalances();
+	if (state.view === 'orders') await loadRankOrders();
 	if (state.view === 'shop') await loadShopItems();
 	if (state.view === 'activity') await loadActivity();
 	if (state.view === 'collections' && state.activeCollection) await selectCollection(state.activeCollection);
@@ -439,6 +603,59 @@ function setupInteractions() {
 		}
 	}));
 	$('#documentLimit').addEventListener('change', () => { if (state.activeCollection) selectCollection(state.activeCollection); });
+	$('#reloadOrders')?.addEventListener('click', async (event) => {
+		const button = event.currentTarget;
+		button.disabled = true;
+		try {
+			await loadRankOrders();
+			showToast('Rank orders reloaded');
+		} finally {
+			button.disabled = false;
+		}
+	});
+	$('#orderRows')?.addEventListener('click', async (event) => {
+		const button = event.target.closest('.order-refund');
+		if (!button) return;
+		const username = button.dataset.username || 'this account';
+		const rank = String(button.dataset.rank || '').toUpperCase();
+		if (!window.confirm(`Refund this ${rank} order for ${username}? The rank is removed only when it came from this order.`)) return;
+		button.disabled = true;
+		try {
+			await refundRankOrder(button.dataset.id, username, rank);
+		} finally {
+			button.disabled = false;
+		}
+	});
+	$('#planLookupButton')?.addEventListener('click', () => lookupPlanAccount());
+	$('#planForm')?.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		const form = event.currentTarget;
+		const buttons = [...form.querySelectorAll('button')];
+		const values = Object.fromEntries(new FormData(form));
+		const identifier = String(values.identifier || '').trim();
+		const plan = String(values.plan || '');
+		buttons.forEach((button) => { button.disabled = true; });
+		setPlanStatus('Saving plan...');
+		try {
+			const response = await fetch('/api/admin/accounts/plan', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ identifier, plan }),
+			});
+			if (checkAuth(response)) return;
+			const result = await response.json().catch(() => ({}));
+			if (!response.ok) throw new Error(result.error || 'Could not save plan.');
+			applyPlanAccount(result.account);
+			const overrideText = result.account.planOverride ? `override ${PLAN_LABELS[result.account.planOverride] || result.account.planOverride}` : 'follows rank';
+			setPlanStatus(`${result.account.username}: plan ${result.account.planLabel}.${describePlanLimits(result.account)} (${overrideText})`, 'success');
+			loadSummary();
+			showToast('Plan updated');
+		} catch (error) {
+			setPlanStatus(error.message, 'error');
+		} finally {
+			buttons.forEach((button) => { button.disabled = false; });
+		}
+	});
 	$('#shopItemRows')?.addEventListener('click', async (event) => {
 		const toggleButton = event.target.closest('.shop-toggle');
 		const deleteButton = event.target.closest('.shop-delete');

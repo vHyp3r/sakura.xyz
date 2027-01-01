@@ -20,7 +20,7 @@
       </span>
     </div>
 
-    <form id="uploadForm" action="/upload" method="POST" enctype="multipart/form-data" class="glass-card mt-8 space-y-6 p-6 sm:p-8">
+    <form id="uploadForm" action="/upload" method="POST" enctype="multipart/form-data" data-max-file-mb="<%= quota.maxFileMb %>" class="glass-card mt-8 space-y-6 p-6 sm:p-8">
       <input type="hidden" name="_csrf" value="<%= csrfValue %>">
 
       <div>
@@ -71,7 +71,7 @@
             <span class="upload-drop-name" id="packFileName">No file chosen</span>
           </span>
         </label>
-        <p class="field-help">Required. Must contain a manifest.json. Maximum size 100 MB.</p>
+        <p class="field-help">Required. Must contain a manifest.json. Maximum size <%= quota.maxFileMb %> MB for your plan.</p>
         <p class="alert alert-error upload-alert" id="packFileError" role="alert" hidden></p>
       </div>
 

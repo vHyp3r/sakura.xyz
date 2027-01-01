@@ -1,0 +1,29 @@
+/*----- Equipped profile theme paints the page background -----*/
+
+/*
+  The page sets --accent-rgb and --soft-rgb from the equipped theme. The two
+  gradients give the dark page a soft tint of the theme, so the theme shows
+  behind the cards and the text stays easy to read.
+*/
+
+body.has-theme-background {
+  background-color: #0b0b10;
+  background-image:
+    radial-gradient(ellipse 90% 55% at 50% -10%, rgba(var(--accent-rgb, 236, 72, 153), .38), transparent 70%),
+    linear-gradient(135deg, rgba(var(--accent-rgb, 236, 72, 153), .52) 0%, rgba(var(--soft-rgb, 255, 228, 240), .20) 42%, #0b0b10 82%);
+  background-attachment: fixed;
+}
+
+/* The fixed top bar keeps a dark surface of its own, so its links stay easy to read. */
+body.has-theme-background .site-topbar {
+  background: rgba(9, 9, 13, .9);
+}
+
+/* Public profile pages use the shared Tailwind pieces. */
+body.has-theme-background .site-nav {
+  background-color: rgba(9, 9, 13, .9);
+}
+
+body.has-theme-background .glass-card {
+  background-color: rgba(15, 14, 22, .88);
+}

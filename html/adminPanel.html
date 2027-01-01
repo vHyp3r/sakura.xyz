@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/admin-assets/adminPanel.css?v=20261218a">
+    <link rel="stylesheet" href="/admin-assets/adminPanel.css?v=20261221a">
     <style>[hidden]{display:none!important}</style>
 </head>
 <body>
@@ -24,6 +24,7 @@
                 <button class="nav-item" data-view="collections" type="button"><span class="nav-icon">▦</span>Collections</button>
                 <button class="nav-item" data-view="activity" type="button"><span class="nav-icon">◷</span>Activity log</button>
                 <button class="nav-item" data-view="balances" type="button"><span class="nav-icon">◉</span>User balances</button>
+                <button class="nav-item" data-view="orders" type="button"><span class="nav-icon">▣</span>Rank orders</button>
                 <button class="nav-item" data-view="shop" type="button"><span class="nav-icon">✦</span>Shop rotation</button>
                 <p class="nav-label">Site tools</p>
                 <a class="nav-item" href="/upload"><span class="nav-icon">＋</span>Upload a pack</a>
@@ -52,6 +53,7 @@
                 <button class="mobile-view-tab" data-view="collections" type="button">Collections</button>
                 <button class="mobile-view-tab" data-view="activity" type="button">Activity</button>
                 <button class="mobile-view-tab" data-view="balances" type="button">Balances</button>
+                <button class="mobile-view-tab" data-view="orders" type="button">Orders</button>
                 <button class="mobile-view-tab" data-view="shop" type="button">Shop</button>
                 <button class="mobile-view-tab mobile-logout" id="mobileLogoutButton" type="button">Sign out</button>
             </nav>
@@ -176,14 +178,56 @@
                         <p id="rankStatus" class="balance-status" role="status"></p>
                     </div>
                     <div class="panel reset-panel">
+                        <div class="panel-heading"><div><p class="eyebrow">Plan override</p><h2>Set an account plan</h2></div></div>
+                        <form id="planForm" class="password-reset-form plan-form">
+                            <label>Username or email<input id="planIdentifier" name="identifier" type="text" required placeholder="sakurasupport" autocomplete="off"></label>
+                            <label>Plan<select id="planSelect" name="plan">
+                                <option value="">Follow rank (no override)</option>
+                                <option value="donator">Donator</option>
+                                <option value="vip">VIP</option>
+                                <option value="vip+">VIP+</option>
+                                <option value="mvp">MVP</option>
+                                <option value="mvp+">MVP+</option>
+                                <option value="gold">Gold</option>
+                                <option value="gold+">Gold+</option>
+                            </select></label>
+                            <div class="plan-actions">
+                                <button class="button button-secondary" id="planLookupButton" type="button">Load account</button>
+                                <button class="button button-primary" type="submit">Save plan</button>
+                            </div>
+                        </form>
+                        <p id="planCurrent" class="plan-current" aria-live="polite">Enter a username or email to see its current plan.</p>
+                        <p id="planStatus" class="balance-status" role="status"></p>
+                        <p class="plan-help">An empty plan follows the account rank. Staff ranks get Member perks unless you pick a plan.</p>
+                    </div>
+                    <div class="panel reset-panel">
                         <div class="panel-heading"><div><p class="eyebrow">Giveaways</p><h2>Generate rank keys</h2></div></div>
                         <form id="giveawayKeyForm" class="password-reset-form">
-                            <label>Rank<select name="rank" required><option value="vip">VIP</option><option value="mvp">MVP</option><option value="donator">Donator</option></select></label>
+                            <label>Rank<select name="rank" required><option value="donator">Donator</option><option value="vip">VIP</option><option value="vip+">VIP+</option><option value="mvp">MVP</option><option value="mvp+">MVP+</option><option value="gold">Gold</option><option value="gold+">Gold+</option></select></label>
                             <label>Quantity<input name="count" type="number" min="1" max="100" value="1" required></label>
                             <button class="button button-primary" type="submit">Generate keys</button>
                         </form>
                         <p id="giveawayKeyStatus" class="balance-status" role="status"></p>
                         <pre id="giveawayKeyOutput" class="giveaway-key-output" hidden></pre>
+                    </div>
+                </section>
+
+                <section class="view-panel" data-panel="orders">
+                    <div class="section-toolbar">
+                        <div><p class="eyebrow">Paid ranks</p><h2>Rank orders</h2><p class="subheading">Recent real-money rank orders. A refund removes the rank only when it came from that order.</p></div>
+                        <div class="toolbar-actions">
+                            <span class="healthy-pill" id="ordersSummary">Loading</span>
+                            <button class="button button-secondary" id="reloadOrders" type="button">↻ Reload</button>
+                        </div>
+                    </div>
+                    <p id="ordersStatus" class="balance-status" role="status"></p>
+                    <div class="panel balance-panel orders-panel">
+                        <div class="balance-table-wrap">
+                            <table class="balance-table orders-table">
+                                <thead><tr><th>Order</th><th>Account</th><th>Rank</th><th>Amount</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
+                                <tbody id="orderRows"><tr><td colspan="7">Loading rank orders...</td></tr></tbody>
+                            </table>
+                        </div>
                     </div>
                 </section>
 
@@ -218,6 +262,6 @@
     </div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="/js/csrf-fetch.js"></script>
-    <script src="/admin-assets/adminPanel.js?v=20261218a" defer></script>
+    <script src="/admin-assets/adminPanel.js?v=20261221a" defer></script>
 </body>
 </html>

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" class="dark"<% if (typeof themeId !== 'undefined' && themeId) { %> data-theme="<%= themeId %>"<% } %>>
+<head>
+  <%- include('partials/head') %>
+</head>
+<body class="pb-20">
+  <%- include('partials/nav', { active: '' }) %>
+
+  <main class="mx-auto mt-8 max-w-xl px-4 sm:px-6 lg:px-8">
+    <span class="section-label">Test checkout</span>
+    <h1 class="page-title mt-3">Fake payment provider</h1>
+    <p class="page-subtitle">This page stands in for a real payment provider during development. No card is charged.</p>
+
+    <section class="glass-card mt-6 p-6">
+      <dl class="space-y-3 text-sm">
+        <div class="flex items-center justify-between gap-4">
+          <dt class="text-gray-400">Item</dt>
+          <dd class="font-semibold text-white"><%= rankLabel %> rank</dd>
+        </div>
+        <div class="flex items-center justify-between gap-4">
+          <dt class="text-gray-400">Amount</dt>
+          <dd class="font-semibold text-white"><%= amountText %> <%= order.currency %></dd>
+        </div>
+        <div class="flex items-center justify-between gap-4">
+          <dt class="text-gray-400">Order</dt>
+          <dd class="font-mono text-xs text-gray-300"><%= order._id %></dd>
+        </div>
+        <div class="flex items-center justify-between gap-4">
+          <dt class="text-gray-400">Status</dt>
+          <dd class="font-semibold text-white"><%= order.status %></dd>
+        </div>
+      </dl>
+
+      <% if (order.status === 'pending_payment') { %>
+        <div class="mt-6 flex flex-col gap-3 sm:flex-row">
+          <form method="POST" action="/checkout/fake/<%= checkoutId %>/pay" class="flex-1">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn-primary w-full rounded-full py-3" type="submit">Pay <%= amountText %> (test)</button>
+          </form>
+          <form method="POST" action="/checkout/fake/<%= checkoutId %>/cancel" class="flex-1">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn-secondary w-full rounded-full py-3" type="submit">Cancel</button>
+          </form>
+        </div>
+      <% } else if (order.status === 'paid') { %>
+        <p class="mt-6 text-sm text-green-300">This order is paid.</p>
+        <a class="btn-primary mt-4 inline-flex rounded-full px-5 py-3" href="/shop/success?order=<%= order._id %>">View order status</a>
+      <% } else if (order.status === 'expired' || order.status === 'cancelled') { %>
+        <p class="mt-6 text-sm text-gray-400">This checkout is no longer active.</p>
+        <a class="btn-secondary mt-4 inline-flex rounded-full px-5 py-3" href="/shop">Back to the shop</a>
+      <% } else { %>
+        <p class="mt-6 text-sm text-gray-400">This order cannot be paid here.</p>
+        <a class="btn-secondary mt-4 inline-flex rounded-full px-5 py-3" href="/shop/success?order=<%= order._id %>">View order status</a>
+      <% } %>
+    </section>
+  </main>
+
+  <%- include('partials/footer') %>
+  <script src="/js/main.js"></script>
+</body>
+</html>

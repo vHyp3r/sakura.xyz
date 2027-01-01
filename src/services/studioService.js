@@ -4,11 +4,13 @@
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const Pack = require('../../models/Pack');
-const { PUBLIC_PACK_FILTER, getPackById, searchPacks, countSearchResults, summarizeRatings } = require('./packService');
+const { PUBLIC_PACK_FILTER, getPackById, isPackOwner, searchPacks, countSearchResults, summarizeRatings } = require('./packService');
 const {
   Collection, Follow, SavedSearch, PackUpdate, IssueReport, PackRequest, PackEvent,
 } = require('../../models/Studio');
 const { getAccountCollection } = require('./accountStore');
+const { getAccountById } = require('./accountService');
+const { limitsFor, planFor } = require('./entitlements');
 
 const REPORT_CATEGORIES = ['broken-texture', 'wrong-version', 'stolen-work', 'broken-file', 'other'];
 const REPORT_LABELS = {
@@ -247,6 +249,14 @@ async function saveSearch(accountId, queryValue) {
     ).lean();
     return { search: updated, created: false };
   }
+  const account = await getAccountById(String(accountId)).catch(() => null);
+  const limit = limitsFor(planFor(account)).savedSearches;
+  if (limit !== null && limit !== undefined) {
+    const count = await SavedSearch.countDocuments({ accountId: String(accountId) });
+    if (count >= limit) {
+      throw httpError(`Your plan lets you keep ${limit} saved searches. Upgrade to save more.`, 403);
+    }
+  }
   const search = await SavedSearch.create({ accountId: String(accountId), query, lastSeenAt: new Date() });
   return { search: search.toObject(), created: true };
 }
@@ -342,7 +352,7 @@ async function resolveReport(issueId, pack, actor) {
   if (!validId(issueId)) throw httpError('Report not found.', 404);
   const report = await IssueReport.findById(issueId);
   if (!report) throw httpError('Report not found.', 404);
-  const isOwner = pack && pack.uploaderId && String(pack.uploaderId) === String(actor.id);
+  const isOwner = isPackOwner(pack, { accountId: actor.id, username: actor.username });
   if (!isOwner && !actor.isAdmin) throw httpError('Only the pack owner or a moderator can close this report.', 403);
   report.status = 'resolved';
   report.resolvedBy = clean(actor.username || 'moderator', 40);

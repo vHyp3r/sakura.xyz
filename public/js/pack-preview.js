@@ -52,18 +52,61 @@
     [0.72, 0.74, 0.8], [0.86, 0.58, 0.42], [0.62, 0.2, 0.22]
   ];
 
+  // The standalone Preview page keeps its switches in the URL, the same way
+  // Compare does. Invalid values fall back to the defaults.
+  var PREVIEW_SCENES = ['hotbar', 'armour', 'items', 'blocks', 'squad'];
+  var previewQuery = standalone ? new URLSearchParams(window.location.search) : null;
+  function previewParam(name) {
+    if (!previewQuery) return null;
+    var value = previewQuery.get(name);
+    return value === null || value === '' ? null : value;
+  }
+  function initialScene() {
+    var value = previewParam('scene');
+    if (value !== null) return PREVIEW_SCENES.indexOf(value) !== -1 ? value : 'hotbar';
+    return options.scene || 'hotbar';
+  }
+  function initialSkin() {
+    var value = previewParam('skin');
+    if (value !== null) return value === 'steve' || value === 'alex' ? value : 'auto';
+    return options.skin || 'auto';
+  }
+  function initialMaterial() {
+    var value = previewParam('armour');
+    if (value !== null) return ARMOUR_LABELS[value] ? value : 'diamond';
+    return options.material || 'diamond';
+  }
+  function initialHeld() {
+    var value = previewParam('held');
+    if (value !== null) return HELD_SETS[value] ? value : 'swords';
+    return options.held || 'swords';
+  }
+  function initialAngle() {
+    var value = previewParam('angle');
+    if (value !== null) {
+      var parsed = Number(value);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    return options.angle === undefined ? -0.12 : options.angle;
+  }
+  function initialAutoRotate() {
+    var value = previewParam('rotate');
+    if (value !== null) return value !== '0';
+    return options.autoRotate === undefined ? true : Boolean(options.autoRotate);
+  }
+
   var state = {
     info: null,
     actual: {},          // role -> { url, name }
     sources: {},         // role -> canvas or image (actual pack texture)
     images: {},          // role -> loaded image or canvas, actual or sample
     textures: {},        // role -> { texture, actual }
-    scene: options.scene || 'hotbar',
-    material: options.material || 'diamond',
-    skin: options.skin || 'auto',
-    held: options.held || 'swords',
-    autoRotate: options.autoRotate === undefined ? true : Boolean(options.autoRotate),
-    angle: options.angle === undefined ? -0.12 : options.angle,
+    scene: initialScene(),
+    material: initialMaterial(),
+    skin: initialSkin(),
+    held: initialHeld(),
+    autoRotate: initialAutoRotate(),
+    angle: initialAngle(),
     dragging: false,
     lastX: 0,
     calls: [],
@@ -863,6 +906,31 @@
     return state.textures[key];
   }
 
+  function syncPreviewUrl() {
+    if (!standalone || !window.history || typeof window.history.replaceState !== 'function') return;
+    var url = new URL(window.location.href);
+    url.searchParams.set('scene', state.scene);
+    url.searchParams.set('skin', state.skin);
+    url.searchParams.set('armour', state.material);
+    url.searchParams.set('held', state.held);
+    url.searchParams.set('angle', Number(state.angle).toFixed(3));
+    url.searchParams.set('rotate', state.autoRotate ? '1' : '0');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  }
+
+  function updateRotateButton() {
+    if (!rotateBtn) return;
+    rotateBtn.classList.toggle('on', state.autoRotate);
+    rotateBtn.setAttribute('aria-pressed', String(state.autoRotate));
+    rotateBtn.textContent = 'Auto-rotate ' + (state.autoRotate ? 'on' : 'off');
+  }
+
+  function stopAutoRotate() {
+    if (!state.autoRotate) return;
+    state.autoRotate = false;
+    updateRotateButton();
+  }
+
   // Update the selected state of one button group on the standalone preview.
   function updateButtons(attribute, active) {
     if (!standalone) return;
@@ -876,16 +944,19 @@
   function applySkin(skin) {
     state.skin = skin;
     updateButtons('data-skin', resolvedSkin());
+    syncPreviewUrl();
   }
 
   function applyMaterial(material) {
     state.material = material;
     updateButtons('data-armour', material);
+    syncPreviewUrl();
   }
 
   function applyHeld(held) {
     state.held = held;
     updateButtons('data-held', held);
+    syncPreviewUrl();
   }
 
   // Tools and diagonal sprites turn with the handle. Upright items (food,
@@ -924,6 +995,7 @@
     var armour = armorTextures(material);
     var needed = 0, matched = 0;
     var actualNames = [];
+    var missingNames = [];
     var label = '';
     var table = [];
     var captionTitleValue = '';
@@ -939,7 +1011,9 @@
     function countArmour() {
       needed += 2;
       if (armour.actual && armour.one) { matched += 1; actualNames.push('armour layer 1'); }
+      else missingNames.push('armour layer 1');
       if (armour.actual && armour.two) { matched += 1; actualNames.push('armour layer 2'); }
+      else missingNames.push('armour layer 2');
     }
 
     if (scene === 'hotbar') {
@@ -956,6 +1030,7 @@
       ITEM_ROLES.forEach(function (role) {
         needed += 1;
         if (actualRole('item_' + role)) { matched += 1; actualNames.push(role.replace(/_/g, ' ')); }
+        else missingNames.push(role.replace(/_/g, ' '));
       });
       label = ARMOUR_LABELS[material] + ' armour and the hotbar';
       captionTitleValue = label + ' from this pack';
@@ -986,6 +1061,7 @@
         var key = 'item_' + role;
         var entry = getTex(key, function () { return sampleItemCanvas(role); });
         if (entry.actual) { matched += 1; actualNames.push(role.replace(/_/g, ' ')); }
+        else missingNames.push(role.replace(/_/g, ' '));
         needed += 1;
         state.calls.push({
           mesh: planeMesh(8.6), texture: entry.texture, tint: [1, 1, 1, 1],
@@ -1010,6 +1086,7 @@
         var entry = getTex('item_' + role, function () { return sampleItemCanvas(role); });
         needed += 1;
         if (entry.actual) { matched += 1; actualNames.push(role.replace(/_/g, ' ')); }
+        else missingNames.push(role.replace(/_/g, ' '));
         state.calls.push(heldCall(x, squadScale, role, entry));
       });
       label = ARMOUR_LABELS[material] + ' armour squad';
@@ -1026,6 +1103,7 @@
         if (isActual) entry = getTex(role);
         else entry = { texture: makeTexture(sampleBlockCanvas(samples[index % samples.length])), actual: false };
         if (isActual) { matched += 1; actualNames.push(role.replace(/^block_/, '').replace(/_/g, ' ')); }
+        else { missingNames.push(samples[index % samples.length] + ' block'); }
         needed += 1;
         state.calls.push({ mesh: fullCubeMesh(11), texture: entry.texture, tint: [1, 1, 1, 1], x: (index - 2) * 15, y: 5.5, z: 0, rot: -0.35, scale: 1, light: 1, spin: true });
       });
@@ -1052,7 +1130,7 @@
     if (captionTitle) captionTitle.textContent = captionTitleValue;
     if (captionText) captionText.textContent = captionBodyValue;
     if (typeof options.onCaption === 'function') {
-      options.onCaption({ title: captionTitleValue, text: captionBodyValue, matched: matched, needed: needed, actual: matched > 0, scene: scene });
+      options.onCaption({ title: captionTitleValue, text: captionBodyValue, matched: matched, needed: needed, actual: matched > 0, scene: scene, used: actualNames.slice(), missing: missingNames.slice() });
     }
     updateOverlay();
     updateButtons('data-skin', resolvedSkin());
@@ -1265,6 +1343,7 @@
           button.setAttribute('aria-selected', button.getAttribute('data-scene') === scene ? 'true' : 'false');
         }
       });
+      syncPreviewUrl();
     }
     if (state.ready) buildScene();
   }
@@ -1300,14 +1379,14 @@
   if (rotateBtn) {
     rotateBtn.addEventListener('click', function () {
       state.autoRotate = !state.autoRotate;
-      rotateBtn.classList.toggle('on', state.autoRotate);
-      rotateBtn.setAttribute('aria-pressed', String(state.autoRotate));
-      rotateBtn.textContent = 'Auto-rotate ' + (state.autoRotate ? 'on' : 'off');
+      updateRotateButton();
+      syncPreviewUrl();
     });
   }
 
   canvas.addEventListener('pointerdown', function (event) {
     if (!standalone) return;
+    stopAutoRotate();
     state.dragging = true;
     state.lastX = event.clientX;
     try { canvas.setPointerCapture(event.pointerId); } catch (error) { /* ignore */ }
@@ -1317,10 +1396,57 @@
     state.angle += (event.clientX - state.lastX) * 0.008;
     state.lastX = event.clientX;
   });
-  function endDrag() { state.dragging = false; }
+  function endDrag() { if (!state.dragging) return; state.dragging = false; syncPreviewUrl(); }
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
   canvas.addEventListener('pointerleave', endDrag);
+
+  canvas.addEventListener('keydown', function (event) {
+    if (!standalone) return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    stopAutoRotate();
+    state.angle += (event.key === 'ArrowRight' ? 1 : -1) * 0.15;
+    syncPreviewUrl();
+  });
+
+  // Arrow keys move between buttons in each switch group, then press the
+  // button the user lands on.
+  function bindGroupKeys(containerSelector, attribute) {
+    document.querySelectorAll(containerSelector).forEach(function (group) {
+      var items = Array.prototype.slice.call(group.querySelectorAll('[' + attribute + ']'));
+      if (items.length < 2) return;
+      group.addEventListener('keydown', function (event) {
+        var index = items.indexOf(document.activeElement);
+        if (index === -1) return;
+        var next = -1;
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % items.length;
+        else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index - 1 + items.length) % items.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = items.length - 1;
+        if (next === -1) return;
+        event.preventDefault();
+        items[next].focus();
+        items[next].click();
+      });
+    });
+  }
+  if (standalone) {
+    bindGroupKeys('.pv-scenes', 'data-scene');
+    bindGroupKeys('.pv-models[aria-label="Player skin"]', 'data-skin');
+    bindGroupKeys('.pv-models[aria-label="Armour material"]', 'data-armour');
+    bindGroupKeys('.pv-models[aria-label="Held items"]', 'data-held');
+  }
+
+  updateRotateButton();
+  if (standalone) {
+    // Reflect the URL state on the buttons and stage before the first build.
+    selectScene(state.scene);
+    updateButtons('data-armour', state.material);
+    updateButtons('data-held', state.held);
+    updateButtons('data-skin', resolvedSkin());
+    syncPreviewUrl();
+  }
 
   var saveBtn = document.getElementById('pvSavePicture');
   if (saveBtn) {

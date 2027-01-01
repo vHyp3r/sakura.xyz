@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en" class="dark"<% if (typeof themeId !== 'undefined' && themeId) { %> data-theme="<%= themeId %>"<% } %>>
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'hubs' }) %>
+
+  <main class="mx-auto mt-8 max-w-7xl px-4 sm:px-6 lg:px-8">
+    <nav class="flex flex-wrap items-center gap-1 text-sm text-gray-500" aria-label="Breadcrumb">
+      <a href="/texture-packs" class="rounded-full px-1 transition-colors hover:text-pink-300">‹ All hubs</a>
+      <span aria-hidden="true">/</span>
+      <span class="px-1 text-gray-300">Members' vault</span>
+    </nav>
+
+    <div class="mt-4"><span class="section-label">Paid ranks</span></div>
+    <h1 class="page-title mt-2">Members' vault</h1>
+    <p class="page-subtitle">Packs that VIP+ and higher ranks can claim with their weekly picks. A claim lasts forever. Picks reset every Monday at 00:00 UTC.</p>
+
+    <% if (notice) { %>
+      <p class="alert alert-success mt-6" role="status"><%= notice %></p>
+    <% } %>
+    <% if (error) { %>
+      <p class="alert alert-error mt-6" role="alert"><%= error %></p>
+    <% } %>
+
+    <section class="mt-6 rounded-2xl border border-white/10 bg-white/5 p-5" aria-labelledby="vault-summary">
+      <h2 id="vault-summary" class="text-sm font-semibold uppercase tracking-wider text-gray-400">Your vault picks</h2>
+      <% if (signedIn) { %>
+        <p class="mt-2 text-sm text-gray-300">
+          Plan: <strong class="text-white"><%= summary.planLabel %></strong>
+          · This week: <strong class="text-white"><%= summary.used %></strong> of <strong class="text-white"><%= summary.limit %></strong> picks used
+          · <strong class="text-white"><%= summary.remaining %></strong> left
+        </p>
+        <% if (!summary.vaultAccess) { %>
+          <p class="mt-2 text-sm text-gray-400">Members' vault picks are for VIP+ and higher ranks. <a href="/shop" class="text-pink-300 hover:text-pink-200">See paid ranks →</a></p>
+        <% } %>
+      <% } else { %>
+        <p class="mt-2 text-sm text-gray-300">Sign in to claim packs with your rank. <a href="/login?returnTo=<%= encodeURIComponent('/texture-packs/members') %>" class="text-pink-300 hover:text-pink-200">Sign in →</a></p>
+      <% } %>
+    </section>
+
+    <% if (!packs.length) { %>
+      <div class="empty-state mt-8">
+        <h2 class="text-xl font-semibold text-white">No members' packs yet</h2>
+        <p class="mt-2">Pack owners can add a pack to the vault from the pack page. VIP+ and higher ranks can claim it here.</p>
+        <a href="/packs" class="btn-primary mt-6">Browse all packs</a>
+      </div>
+    <% } else { %>
+      <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <% packs.forEach(function(pack) { %>
+          <% const packId = String(pack._id); %>
+          <% const claimed = (claimedPackIds || []).indexOf(packId) !== -1; %>
+          <% const isOwn = signedIn && viewerId === String(pack.uploaderId || ''); %>
+          <article class="glass-card-hover group flex flex-col overflow-hidden">
+            <a href="/packs/<%= packId %>" class="relative block">
+              <img src="<%= thumbnailUrl(pack) %>" alt="<%= pack.name %> preview" class="pack-cover" width="400" height="176" loading="lazy" data-fallback="/images/default-thumbnail.svg">
+              <span class="badge badge-pink absolute left-3 top-3">Members' vault</span>
+              <% if (pack.resolution) { %><span class="badge badge-neutral absolute right-3 top-3"><%= pack.resolution %></span><% } %>
+            </a>
+            <div class="flex flex-1 flex-col p-5">
+              <h2 class="text-base font-semibold text-white">
+                <a href="/packs/<%= packId %>" class="transition-colors hover:text-pink-300"><%= pack.name %></a>
+              </h2>
+              <p class="mt-1 text-xs text-gray-500">by <%= pack.uploader || 'Anonymous' %></p>
+              <% if (pack.description) { %>
+                <p class="mt-2 line-clamp-2 text-sm text-gray-400"><%= String(pack.description).slice(0, 140) %></p>
+              <% } %>
+              <div class="mt-3 flex flex-wrap gap-2">
+                <% if (pack.category) { %><span class="badge badge-emerald"><%= pack.category %></span><% } %>
+                <% (pack.tags || []).slice(0, 3).forEach(function(tag) { %><span class="badge badge-neutral"><%= tag %></span><% }); %>
+              </div>
+              <div class="mt-4 flex flex-wrap items-center gap-2 pt-2">
+                <% if (!signedIn) { %>
+                  <a class="btn-secondary rounded-full px-4 py-2 text-sm" href="/login?returnTo=<%= encodeURIComponent('/texture-packs/members') %>">Sign in to claim</a>
+                <% } else if (isOwn) { %>
+                  <a class="btn-secondary rounded-full px-4 py-2 text-sm" href="/packs/<%= packId %>">Your pack</a>
+                <% } else if (claimed) { %>
+                  <a class="btn-primary rounded-full px-4 py-2 text-sm" href="/packs/<%= packId %>/download">⇩ Download pack</a>
+                  <span class="badge badge-emerald">Claimed</span>
+                <% } else if (!summary.vaultAccess) { %>
+                  <a class="btn-secondary rounded-full px-4 py-2 text-sm" href="/shop">See paid ranks</a>
+                <% } else if (summary.remaining <= 0) { %>
+                  <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-gray-400">No picks left this week</span>
+                <% } else { %>
+                  <form method="POST" action="/texture-packs/members/<%= packId %>/claim">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button class="btn-primary rounded-full px-4 py-2 text-sm" type="submit">♛ Claim pack <span class="font-normal opacity-80">(1 pick)</span></button>
+                  </form>
+                <% } %>
+              </div>
+            </div>
+          </article>
+        <% }); %>
+      </div>
+    <% } %>
+  </main>
+
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+</body>
+</html>

@@ -15,6 +15,8 @@ const {
 } = require('../src/services/firestore');
 const { getFirebaseStatus, isFirebaseConfigured } = require('../src/config/firebase');
 const { resolveCosmetic } = require('../src/services/cosmetics');
+let sharp = null;
+try { sharp = require('sharp'); } catch (_) { sharp = null; }
 const {
   clearAdminSession,
   getAdminSession,
@@ -24,9 +26,10 @@ const {
 } = require('../src/services/adminAuth');
 const { claimDailyCoins, clearPendingRankPurchase, getBalance, getPendingRankPurchase, listBalances, refundPendingRankPurchase, runRankPurchase, setBalance } = require('../src/services/coinService');
 const { clearAccountSession, getAccountSession, setAccountSession } = require('../src/services/accountAuth');
-const { authenticateAccount, claimRankUpgrade, countPackFavorites, findAccountAdmin, getAccountById, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank } = require('../src/services/accountService');
+const { authenticateAccount, claimRankUpgrade, countPackFavorites, findAccountAdmin, getAccountById, getCrownsForUsernames, loginOrCreateClerkAccount, profilePerksFor, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, setPlanOverride, toggleAccountPack, updateAccount, updateAccountRank } = require('../src/services/accountService');
+const { authenticateClerkSessionToken, clerkPublicConfig } = require('../src/services/clerkAuth');
 const { getDiscordLinks, unlinkDiscordAccount } = require('../src/services/discordLink');
-const { addPackComment, getPackById, getPacksByIds, getUploaderRatingSummary, recordPackView, setPackRating, storePackBuffer, thumbnailUrl, togglePackList, isPackApproved } = require('../src/services/packService');
+const { addPackComment, getPackById, getPacksByIds, getUploaderRatingSummary, recordPackView, setPackRating, storePackBuffer, thumbnailUrl, togglePackList, isPackApproved, isPackOwner, ownedPackFilter } = require('../src/services/packService');
 const { logPackEvent } = require('../src/services/studioService');
 const Pack = require('../models/Pack');
 const { BADGES, RANKS } = require('../src/services/ranks');
@@ -40,7 +43,11 @@ const {
 } = require('../src/services/shopCatalogService');
 const { getBuiltinItem, getBuiltinItems } = require('../src/services/shopCatalog');
 const { storeBackgroundBuffer, getBackgroundStream } = require('../src/services/backgroundStore');
+const { storeBannerBuffer, getBannerStream } = require('../src/services/bannerStore');
 const { listPurchases, purchaseItem } = require('../src/services/shopPurchase');
+const { RANK_ORDER, canPublishToVault, limitsFor, packAccessType, planFor } = require('../src/services/entitlements');
+const { createRankCheckout, listRankOrders, refundRankOrder } = require('../src/services/rankCheckout');
+const { paidRanksCheckoutEnabled } = require('../src/services/payments');
 const {
   approveDonation,
   createDonationRequest,
@@ -55,14 +62,12 @@ const {
 const { recordAuditLog, getAuditLogs, getActivityCounts } = require('../src/services/auditLog');
 
 const router = express.Router();
-const packEditUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } });
 
 // Pending and rejected packs are owner-only on the JSON endpoints too, matching
 // the HTML routes, so a 404 detail page cannot be bypassed through the API.
 function isPackVisibleTo(pack, req) {
   if (isPackApproved(pack)) return true;
-  const session = getAccountSession(req);
-  return Boolean(session && pack.uploaderId && session.accountId === String(pack.uploaderId));
+  return isPackOwner(pack, getAccountSession(req));
 }
 
 // Authenticate and authorise before the upload body is buffered, so an
@@ -73,7 +78,7 @@ async function requirePackOwner(req, res, next) {
     if (!session) return res.status(401).json({ error: 'Account authentication required.' });
     const pack = await getPackById(req.params.id);
     if (!pack) return res.status(404).json({ error: 'Pack not found.' });
-    if (!pack.uploaderId || String(pack.uploaderId) !== String(session.accountId)) {
+    if (!isPackOwner(pack, session)) {
       return res.status(403).json({ error: 'Only the pack owner can edit this pack.' });
     }
     req.pack = pack;
@@ -81,6 +86,35 @@ async function requirePackOwner(req, res, next) {
   } catch (error) {
     return next(error);
   }
+}
+
+// The pack edit upload limit follows the owner's plan, the same number the
+// upload page uses. The account is kept for the vault opt-in check in the route.
+async function loadPackEditPlan(req, res, next) {
+  try {
+    const session = getAccountSession(req);
+    if (!session) return res.status(401).json({ error: 'Account authentication required.' });
+    const account = await getAccountById(session.accountId);
+    req.editAccount = account;
+    const limits = limitsFor(planFor(account));
+    req.uploadMaxMb = limits.uploadMaxMb;
+    req.uploadMaxBytes = limits.uploadMaxMb * 1024 * 1024;
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+}
+
+function packEditUploadForPlan(req, res, next) {
+  const maxBytes = req.uploadMaxBytes || 100 * 1024 * 1024;
+  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: maxBytes, files: 1 } });
+  upload.single('javaFile')(req, res, (error) => {
+    if (!error) return next();
+    if (error.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ error: `That Java file is larger than the ${req.uploadMaxMb || 600} MB upload limit for your plan.` });
+    }
+    return res.status(400).json({ error: error.message || 'The Java file could not be read.' });
+  });
 }
 
 // A vote or a favorite is a small write, but a script can send many of them.
@@ -113,7 +147,7 @@ router.get('/csrf-token', (req, res) => {
 // The client reads JSON instead of parsing the gallery HTML. Only approved
 // packs are listed, with the fields a list row and an install need.
 const CATALOG_LIMIT = 100;
-const CATALOG_FIELDS = 'name description resolution category tags uploader thumbnail thumbnailStorageId downloads fileSize ratingAverage ratingCount javaFileStorageId createdAt updatedAt';
+const CATALOG_FIELDS = 'name description resolution category tags uploader thumbnail thumbnailStorageId downloads fileSize ratingAverage ratingCount javaFileStorageId access createdAt updatedAt';
 
 // The client draws coloured initials when a pack has no image, so a pack without
 // a usable image gets null here instead of a generic placeholder.
@@ -138,6 +172,7 @@ function catalogRow(pack) {
     ratingAverage: pack.ratingAverage || 0,
     ratingCount: pack.ratingCount || 0,
     hasJavaFile: Boolean(pack.javaFileStorageId),
+    access: packAccessType(pack),
     createdAt: pack.createdAt || null,
     // The client compares this with the time it installed a pack, so a pack
     // that was replaced on the site shows as an update instead of a guess.
@@ -150,7 +185,7 @@ router.get('/packs', async (req, res, next) => {
     const limit = Math.min(CATALOG_LIMIT, Math.max(1, Number.parseInt(req.query.limit, 10) || 50));
     const skip = Math.max(0, Number.parseInt(req.query.skip, 10) || 0);
     const query = String(req.query.q || '').trim().slice(0, 80);
-    const filter = { status: { $in: ['approved', null] } };
+    const filter = { status: { $in: ['approved', null] }, access: { $ne: 'members' } };
     if (query) {
       // Escape the text so a search cannot act as a pattern.
       const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
@@ -172,19 +207,35 @@ router.get('/packs/:id', async (req, res, next) => {
   try {
     const pack = await getPackById(req.params.id);
     // getPackById rejects a malformed id, so a bad link is a 404, not a 500.
-    if (!pack || !isPackApproved(pack)) return res.status(404).json({ error: 'Pack not found.' });
+    if (!pack || !isPackApproved(pack) || packAccessType(pack) === 'members') {
+      return res.status(404).json({ error: 'Pack not found.' });
+    }
     res.json({ pack: catalogRow(pack) });
   } catch (error) {
     next(error);
   }
 });
 
-router.patch('/packs/:id', requirePackOwner, packEditUpload.single('javaFile'), async (req, res, next) => {
+router.patch('/packs/:id', requirePackOwner, loadPackEditPlan, packEditUploadForPlan, async (req, res, next) => {
   try {
     const updates = {
       bedrockVersion: String(req.body.bedrockVersion || '').trim().slice(0, 40),
       javaVersion: String(req.body.javaVersion || '').trim().slice(0, 40),
     };
+    if (req.body.access !== undefined) {
+      const access = String(req.body.access || '').trim().toLowerCase();
+      if (access === 'paid') return res.status(400).json({ error: 'Paid packs are not available yet.' });
+      if (!['free', 'members'].includes(access)) {
+        return res.status(400).json({ error: 'Choose free or members only for this pack.' });
+      }
+      // Step 1b: only Gold and Gold+ owners can set a pack to the Members' vault.
+      // An owner can still save other changes on a pack that is already there.
+      const alreadyMembers = req.pack && packAccessType(req.pack) === 'members';
+      if (access === 'members' && !alreadyMembers && !canPublishToVault(req.editAccount)) {
+        return res.status(403).json({ error: "Only Gold and Gold+ owners can add a pack to the Members' vault." });
+      }
+      updates.access = access;
+    }
     if (req.file) {
       if (!/\.zip$/i.test(req.file.originalname)) return res.status(400).json({ error: 'Java Edition files must be .zip archives.' });
       updates.javaFileStorageId = await storePackBuffer(req.file.buffer, req.file.originalname, req.file.mimetype || 'application/zip');
@@ -193,7 +244,7 @@ router.patch('/packs/:id', requirePackOwner, packEditUpload.single('javaFile'), 
       updates.originalJavaFileName = req.file.originalname;
     }
     const updated = await Pack.findByIdAndUpdate(req.params.id, { $set: updates }, { new: true })
-      .select('_id name bedrockVersion javaVersion javaFileStorageId originalJavaFileName')
+      .select('_id name bedrockVersion javaVersion javaFileStorageId originalJavaFileName access')
       .lean();
     res.json({ pack: updated });
   } catch (error) {
@@ -215,6 +266,29 @@ router.post('/account/register', authLimiter, async (req, res, next) => {
   }
 });
 
+router.get('/auth/config', (req, res) => {
+  res.json(clerkPublicConfig());
+});
+
+// The login page sends Clerk's short session token here after Clerk signs the
+// user in. The token is verified on the server; only then is a Sakura session set.
+router.post('/account/clerk', authLimiter, async (req, res, next) => {
+  try {
+    const token = String((req.body && req.body.token) || '').trim();
+    if (!token) return res.status(400).json({ error: 'A Clerk session token is required.' });
+    if (token.length > 8192) return res.status(400).json({ error: 'The Clerk session token is invalid.' });
+    const profile = await authenticateClerkSessionToken(token);
+    const account = await loginOrCreateClerkAccount(profile);
+    setAccountSession(res, req, account);
+    return res.json({ authenticated: true, account });
+  } catch (error) {
+    if (error && error.status && error.status < 500) {
+      return res.status(error.status).json({ error: error.message, code: error.code || undefined });
+    }
+    return next(error);
+  }
+});
+
 router.post('/account/login', authLimiter, async (req, res, next) => {
   try {
     const account = await authenticateAccount(req.body.username, req.body.password);
@@ -230,7 +304,13 @@ router.get('/account/me', async (req, res, next) => {
   try {
     const session = getAccountSession(req);
     const account = session ? await getAccountById(session.accountId) : null;
-    res.json({ authenticated: Boolean(account), account, appearanceThemeColor: account && account.profileTheme ? account.profileTheme : null });
+    res.json({
+      authenticated: Boolean(account),
+      account,
+      appearanceThemeColor: account && account.profileTheme ? account.profileTheme : null,
+      profilePerks: account ? profilePerksFor(account) : null,
+      payments: { rankCheckout: paidRanksCheckoutEnabled() },
+    });
   } catch (error) {
     next(error);
   }
@@ -239,7 +319,10 @@ router.get('/account/me', async (req, res, next) => {
 router.get('/shop/catalog', async (req, res, next) => {
   try {
     // Built-in items are always on the shelf; only admin-created items rotate.
-    res.json({ items: [...getBuiltinItems(), ...(await getRotatedShopItems())] });
+    res.json({
+      items: [...getBuiltinItems(), ...(await getRotatedShopItems())],
+      paymentsEnabled: paidRanksCheckoutEnabled(),
+    });
   } catch (error) {
     next(error);
   }
@@ -456,6 +539,67 @@ router.get('/profile-backgrounds/:id', async (req, res, next) => {
   }
 });
 
+// Profile banner upload and public read. The image is resized to a wide cover
+// and stored in GridFS; the account field holds the returned URL.
+const bannerUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 8 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => {
+    const allowedName = BACKGROUND_IMAGE_TYPES.get(file.mimetype);
+    if (!allowedName || !allowedName.test(file.originalname || '')) {
+      return cb(new Error('Banner must be a PNG, JPEG, WebP or GIF image.'));
+    }
+    cb(null, true);
+  },
+});
+
+router.post('/account/profile/banner', (req, res, next) => {
+  bannerUpload.single('image')(req, res, (uploadError) => {
+    if (uploadError) {
+      const message = uploadError.code === 'LIMIT_FILE_SIZE'
+        ? 'Choose a banner image under 8 MB.'
+        : (uploadError.message || 'Banner upload failed.');
+      return res.status(400).json({ error: message });
+    }
+    next();
+  });
+}, async (req, res, next) => {
+  try {
+    const session = getAccountSession(req);
+    if (!session) return res.status(401).json({ error: 'Account authentication required.' });
+    const account = await getAccountById(session.accountId);
+    if (!account) return res.status(401).json({ error: 'Account authentication required.' });
+    if (!limitsFor(planFor(account)).profile.banner) {
+      return res.status(403).json({ error: 'Profile banners are for MVP and higher.' });
+    }
+    if (!req.file || !req.file.buffer || !req.file.buffer.length) {
+      return res.status(400).json({ error: 'Choose a banner image.' });
+    }
+    let buffer = req.file.buffer;
+    if (sharp) {
+      buffer = await sharp(buffer).resize(1280, 360, { fit: 'cover' }).jpeg({ quality: 86 }).toBuffer();
+    }
+    const id = await storeBannerBuffer(buffer, 'profile-banner.jpg', 'image/jpeg');
+    res.json({ url: `/api/profile-banners/${id}` });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/profile-banners/:id', async (req, res, next) => {
+  try {
+    const stored = await getBannerStream(req.params.id);
+    if (!stored) return res.status(404).end();
+    const { bucket, file } = stored;
+    res.setHeader('Content-Type', file.contentType || 'application/octet-stream');
+    if (file.length) res.setHeader('Content-Length', String(file.length));
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return bucket.openDownloadStream(file._id).on('error', next).pipe(res);
+  } catch (error) {
+    return next(error);
+  }
+});
+
 router.patch('/account/profile', async (req, res, next) => {
   try {
     const session = getAccountSession(req);
@@ -526,7 +670,7 @@ router.get('/account/summary', async (req, res, next) => {
     if (!account) return res.status(404).json({ error: 'Account not found.' });
 
     const [packs, savedPacks, likedPacks] = await Promise.all([
-      Pack.find({ $or: [{ uploaderId: session.accountId }, { uploader: account.username }] })
+      Pack.find(ownedPackFilter(session))
         .select('_id name uploader thumbnail downloads views likedBy')
         .sort({ createdAt: -1 })
         .lean(),
@@ -612,7 +756,7 @@ router.post('/packs/:id/rating', reactionLimiter, async (req, res, next) => {
     const pack = await getPackById(req.params.id);
     if (!pack || !isPackVisibleTo(pack, req)) return res.status(404).json({ error: 'Pack not found.' });
     // An owner could push their own pack up the list, so their vote is refused.
-    if (pack.uploaderId && String(pack.uploaderId) === String(session.accountId)) {
+    if (isPackOwner(pack, session)) {
       return res.status(403).json({ error: 'You cannot rate your own pack.' });
     }
     // The age of the voter sets how much the vote counts, so a new account
@@ -667,7 +811,19 @@ router.get('/packs/:id/comments', async (req, res, next) => {
   try {
     const pack = await getPackById(req.params.id);
     if (!pack || !isPackVisibleTo(pack, req)) return res.status(404).json({ error: 'Pack not found.' });
-    res.json({ comments: pack.comments || [] });
+    const comments = pack.comments || [];
+    let crowns = {};
+    try {
+      crowns = await getCrownsForUsernames(comments.map((comment) => comment.username));
+    } catch (_) {
+      crowns = {};
+    }
+    res.json({
+      comments: comments.map((comment) => ({
+        ...comment,
+        crown: crowns[String(comment.username || '').trim().toLowerCase()] || null,
+      })),
+    });
   } catch (error) {
     next(error);
   }
@@ -707,7 +863,7 @@ router.get('/coins', async (req, res, next) => {
 
 // Ranks sold for coins, cheapest first. A purchase applies the rank to the
 // buyer, so the power order also stops a lower rank from replacing a higher one.
-const RANK_POWER = { member: 0, vip: 1, mvp: 2 };
+const RANK_POWER = RANK_ORDER;
 // Accounts that have a purchase running in this process. A charge marker for one
 // of them belongs to a live request, not to a crash, so it must not be refunded.
 // A counter, not a set: several clicks can be in flight at once and only the last
@@ -764,11 +920,14 @@ router.post('/ranks/purchase', authLimiter, async (req, res, next) => {
         rank,
         price: prices[rank],
         apply: async () => {
-          const claimed = await claimRankUpgrade(username, account.rankId, rank);
+          const claimed = await claimRankUpgrade(username, account.rankId, rank, { source: 'coins' });
           if (!claimed) return false;
 
           const rollback = async () => {
-            await releaseRankUpgrade(username, account.rankId, rank).catch((error) => {
+            await releaseRankUpgrade(username, account.rankId, rank, {
+              rankSource: account.rankSource,
+              rankSince: account.rankSince,
+            }).catch((error) => {
               console.error('Rank rollback failed:', error.message);
             });
           };
@@ -825,6 +984,25 @@ router.post('/ranks/purchase', authLimiter, async (req, res, next) => {
   }
 });
 
+// Paid rank checkout with the configured payment provider. The rank is not
+// granted here; the provider webhook grants it after the payment is verified.
+router.post('/ranks/checkout', authLimiter, async (req, res, next) => {
+  try {
+    const session = getAccountSession(req);
+    if (!session) return res.status(401).json({ error: 'Account authentication required.' });
+    const result = await createRankCheckout({
+      accountId: session.accountId,
+      rank: req.body && req.body.rank,
+    });
+    res.status(201).json({ ok: true, orderId: result.order._id, checkoutUrl: result.checkoutUrl, order: result.order });
+  } catch (error) {
+    if (error && error.status && error.status < 500) {
+      return res.status(error.status).json({ error: error.message, code: error.code || undefined });
+    }
+    next(error);
+  }
+});
+
 router.post('/ranks/redeem', authLimiter, async (req, res, next) => {
   try {
     const session = getAccountSession(req);
@@ -836,7 +1014,7 @@ router.post('/ranks/redeem', authLimiter, async (req, res, next) => {
       });
     }
     const redeemed = await redeemRankKey(req.body.key, session.username);
-    const account = await updateAccountRank(session.username, redeemed.rank);
+    const account = await updateAccountRank(session.username, redeemed.rank, undefined, { source: 'key' });
     res.json({ redeemed: true, rank: account.rank });
   } catch (error) {
     if (/valid rank key|invalid|redeemed|account/.test(error.message)) return res.status(400).json({ error: error.message });
@@ -1083,7 +1261,7 @@ router.delete('/admin/shop/items/:id', requireAdmin, async (req, res, next) => {
 router.post('/admin/accounts/rank', requireAdmin, async (req, res, next) => {
   try {
     const session = getAdminSession(req);
-    const account = await updateAccountRank(req.body.identifier, req.body.rank, req.body.badges);
+    const account = await updateAccountRank(req.body.identifier, req.body.rank, req.body.badges, { source: 'admin' });
     if (!account) return res.status(404).json({ error: 'Account not found.' });
     // Audit log
     await recordAuditLog({
@@ -1098,6 +1276,61 @@ router.post('/admin/accounts/rank', requireAdmin, async (req, res, next) => {
     res.json({ updated: true, account });
   } catch (error) {
     if (/required|rank does not exist/i.test(error.message)) return res.status(400).json({ error: error.message });
+    next(error);
+  }
+});
+
+// Rank orders from the payment provider, newest first, and admin refunds. A
+// refund also takes the rank back when the account still holds this order's rank.
+router.get('/admin/rank-orders', requireAdmin, async (req, res, next) => {
+  try {
+    res.json({ orders: await listRankOrders(req.query.limit) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/admin/rank-orders/:id/refund', requireAdmin, async (req, res, next) => {
+  try {
+    const session = getAdminSession(req);
+    const order = await refundRankOrder(req.params.id, session.username);
+    await recordAuditLog({
+      actor: session.username,
+      action: 'rank.order.refund',
+      targetType: 'order',
+      targetId: String(order._id),
+      details: { username: order.username, rank: order.rank, amountMinor: order.amountMinor, refundReason: order.refundReason },
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+    });
+    res.json({ refunded: true, order });
+  } catch (error) {
+    if (error && error.status && error.status < 500) return res.status(error.status).json({ error: error.message, code: error.code || undefined });
+    if (/order|paid|refund|payment/i.test(error.message)) return res.status(400).json({ error: error.message });
+    next(error);
+  }
+});
+
+// Plan override: force a plan that is not the account's rank (for example for
+// staff or support accounts). An empty plan follows the rank again.
+router.post('/admin/accounts/plan', requireAdmin, async (req, res, next) => {
+  try {
+    const session = getAdminSession(req);
+    const account = await setPlanOverride(req.body.identifier, req.body.plan);
+    if (!account) return res.status(404).json({ error: 'Account not found.' });
+    await recordAuditLog({
+      actor: session.username,
+      action: 'account.plan.update',
+      targetType: 'user',
+      targetId: account.username,
+      details: { planOverride: account.planOverride, plan: account.plan },
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+    });
+    res.json({ updated: true, account });
+  } catch (error) {
+    if (error && error.status === 400) return res.status(400).json({ error: error.message });
+    if (/required|valid plan/i.test(error.message)) return res.status(400).json({ error: error.message });
     next(error);
   }
 });

@@ -2,7 +2,7 @@
 <html lang="en" class="dark">
 <head>
   <%- include('../partials/head') %>
-  <link rel="stylesheet" href="/css/preview.css?v=20261220a">
+  <link rel="stylesheet" href="/css/preview.css?v=20261221b">
 </head>
 <body class="pb-20">
   <%- include('../partials/nav', { active: 'studio' }) %>
@@ -11,6 +11,7 @@
     const created = new Date(pack.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   %>
   <main class="pv-page" id="previewPage" data-pack-id="<%= pack._id %>" data-thumb="<%= previewThumb %>">
+    <a class="pv-skip" href="#pvActions">Skip the 3D preview</a>
     <div class="pv-shell">
       <aside class="pv-side">
         <div class="pv-icon"><img src="<%= previewThumb %>" alt="<%= pack.name %> thumbnail"></div>
@@ -49,7 +50,7 @@
         </div>
 
         <div class="pv-stage" id="previewStage" data-scene="hotbar">
-          <canvas id="previewCanvas" aria-label="3D preview of <%= pack.name %> textures on models"></canvas>
+          <canvas id="previewCanvas" tabindex="0" aria-label="3D preview of <%= pack.name %> textures on models. Drag or use the left and right arrow keys to turn the models."></canvas>
           <div class="pv-items" id="previewItems" aria-hidden="true">
             <div class="row top" data-item-row="top"></div>
             <div class="row bottom" data-item-row="bottom"></div>
@@ -96,7 +97,7 @@
           <p id="pvCaptionText">The scene builds from the real texture files inside this pack.</p>
         </div>
 
-        <div class="pv-actions">
+        <div class="pv-actions" id="pvActions" tabindex="-1">
           <button class="pv-cta" type="button" id="pvSavePicture">Save picture ↓</button>
           <a class="pv-ghost" href="/packs/<%= pack._id %>/download">Download .mcpack</a>
           <button class="pv-ghost" type="button" id="pvBundle" data-pack-id="<%= pack._id %>" data-pack-name="<%= pack.name %>" data-pack-image="<%= previewThumb %>" data-pack-resolution="<%= pack.resolution || '' %>">+ Add to bundle</button>
@@ -113,7 +114,7 @@
   <script src="/js/main.js"></script>
   <script src="/js/csrf-fetch.js"></script>
   <script>window.studioCsrf = '<%= csrfToken %>';</script>
-  <script src="/js/studio.js?v=20261219a"></script>
-  <script src="/js/pack-preview.js?v=20261220q"></script>
+  <script src="/js/studio.js?v=20261221b"></script>
+  <script src="/js/pack-preview.js?v=20261221b"></script>
 </body>
 </html>

@@ -13,6 +13,8 @@ const {
   getUploadUsage,
 } = require('../src/services/packService');
 const { getAccountSession } = require('../src/services/accountAuth');
+const { getAccountById } = require('../src/services/accountService');
+const { limitsFor, planFor } = require('../src/services/entitlements');
 const { validateMcpack } = require('../src/services/mcpackValidator');
 const { UPLOAD } = require('../src/config/limits');
 const { sendCsrfFailure } = require('../src/lib/csrfFailure');
@@ -25,8 +27,9 @@ const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 const csrfProtection = csrf({ cookie: { httpOnly: true, sameSite: 'lax', secure: IS_PRODUCTION } });
 
 
-// Keep in sync with the upload page copy and the README.
-const MAX_FILE_SIZE = 100 * 1024 * 1024;
+// The pack file limit comes from the account plan (see entitlements.js). This
+// fallback covers a request with no plan loaded, and matches the member limit.
+const DEFAULT_MAX_FILE_SIZE = 100 * 1024 * 1024;
 const MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024;
 
 // Only raster images are accepted as thumbnails. SVG is deliberately excluded:
@@ -59,35 +62,38 @@ const storage = multer.diskStorage({
   },
 });
 
-const upload = multer({
-  storage: storage,
-  limits: {
-    fileSize: MAX_FILE_SIZE,
-    files: 2,
-  },
-  fileFilter: function (req, file, cb) {
-    if (file.fieldname === 'packFile') {
-      if (path.extname(file.originalname).toLowerCase() !== '.mcpack') {
-        return cb(uploadError('The pack file must be a .mcpack file.'));
+// Multer is built per request so the pack file limit follows the plan.
+function createUpload(maxBytes) {
+  return multer({
+    storage: storage,
+    limits: {
+      fileSize: maxBytes || DEFAULT_MAX_FILE_SIZE,
+      files: 2,
+    },
+    fileFilter: function (req, file, cb) {
+      if (file.fieldname === 'packFile') {
+        if (path.extname(file.originalname).toLowerCase() !== '.mcpack') {
+          return cb(uploadError('The pack file must be a .mcpack file.'));
+        }
+        return cb(null, true);
       }
-      return cb(null, true);
-    }
 
-    if (file.fieldname === 'thumbnail') {
-      const allowedName = THUMBNAIL_TYPES.get(file.mimetype);
+      if (file.fieldname === 'thumbnail') {
+        const allowedName = THUMBNAIL_TYPES.get(file.mimetype);
 
-      if (!allowedName) {
-        return cb(uploadError('Thumbnails must be a PNG, JPEG, WebP or GIF image.'));
+        if (!allowedName) {
+          return cb(uploadError('Thumbnails must be a PNG, JPEG, WebP or GIF image.'));
+        }
+        if (!allowedName.test(file.originalname)) {
+          return cb(uploadError('The thumbnail file extension does not match its image type.'));
+        }
+        return cb(null, true);
       }
-      if (!allowedName.test(file.originalname)) {
-        return cb(uploadError('The thumbnail file extension does not match its image type.'));
-      }
-      return cb(null, true);
-    }
 
-    return cb(uploadError(`Unexpected file field "${file.fieldname}".`));
-  },
-});
+      return cb(uploadError(`Unexpected file field "${file.fieldname}".`));
+    },
+  });
+}
 
 // Multer writes uploads to a temporary file on the container disk. That disk is
 // wiped on every deploy, so the pack itself lives in MongoDB GridFS and these
@@ -108,13 +114,14 @@ async function loadUploadUsage(accountId) {
   return getUploadUsage(accountId, new Date(Date.now() - UPLOAD.WINDOW_MS));
 }
 
-function quotaView(usage) {
+function quotaView(usage, maxFileMb = 100) {
   return {
     usedCount: usage.count,
     maxCount: UPLOAD.DAILY_COUNT,
     remainingCount: Math.max(0, UPLOAD.DAILY_COUNT - usage.count),
     usedMb: Math.round((usage.bytes / (1024 * 1024)) * 10) / 10,
     maxMb: Math.round(UPLOAD.DAILY_BYTES / (1024 * 1024)),
+    maxFileMb,
   };
 }
 
@@ -141,7 +148,24 @@ function requireUploadAccount(req, res, next) {
 // Rejects an over-quota upload before multer copies up to 100 MB to disk.
 async function enforceUploadAllowance(req, res, next) {
   try {
-    const usage = await loadUploadUsage(req.uploadAccount.accountId);
+    const [usage, account] = await Promise.all([
+      loadUploadUsage(req.uploadAccount.accountId),
+      getAccountById(req.uploadAccount.accountId).catch(() => null),
+    ]);
+    const plan = planFor(account);
+    const limits = limitsFor(plan);
+    req.uploadPlan = plan;
+    req.uploadMaxMb = limits.uploadMaxMb;
+    req.uploadMaxBytes = limits.uploadMaxMb * 1024 * 1024;
+
+    const declaredLength = Number(req.headers['content-length']);
+    if (Number.isFinite(declaredLength) && declaredLength > req.uploadMaxBytes + MAX_THUMBNAIL_BYTES + 64 * 1024) {
+      return res.status(413).render('error', {
+        title: 'Upload failed',
+        message: `That file is larger than your ${req.uploadMaxMb} MB upload limit for your plan.`,
+        status: 413,
+      });
+    }
 
     if (usage.count >= UPLOAD.DAILY_COUNT) {
       return res.status(403).render('error', {
@@ -151,7 +175,6 @@ async function enforceUploadAllowance(req, res, next) {
       });
     }
 
-    const declaredLength = Number(req.headers['content-length']);
     const remainingBytes = Math.max(0, UPLOAD.DAILY_BYTES - usage.bytes);
     if (Number.isFinite(declaredLength) && declaredLength > remainingBytes + 64 * 1024) {
       return res.status(403).render('error', {
@@ -171,12 +194,16 @@ async function enforceUploadAllowance(req, res, next) {
 // Upload form page
 router.get('/', requireUploadAccount, csrfProtection, async (req, res, next) => {
   try {
-    const usage = await loadUploadUsage(req.uploadAccount.accountId);
+    const [usage, account] = await Promise.all([
+      loadUploadUsage(req.uploadAccount.accountId),
+      getAccountById(req.uploadAccount.accountId).catch(() => null),
+    ]);
+    const limits = limitsFor(planFor(account));
     res.render('upload', {
       title: 'Upload Texture Pack',
       active: 'upload',
-      account: req.uploadAccount,
-      quota: quotaView(usage),
+      account: account || req.uploadAccount,
+      quota: quotaView(usage, limits.uploadMaxMb),
       // This router is mounted behind csrfProtection, so the form needs the
       // token here; res.locals does not carry it for /upload.
       csrfToken: req.csrfToken(),
@@ -196,15 +223,20 @@ router.post('/token', requireUploadAccount, csrfProtection, (req, res) => {
   res.json({ ok: true });
 });
 
+// Multer middleware that uses the plan limit loaded by enforceUploadAllowance.
+function planUploadFields(req, res, next) {
+  return createUpload(req.uploadMaxBytes).fields([
+    { name: 'packFile', maxCount: 1 },
+    { name: 'thumbnail', maxCount: 1 },
+  ])(req, res, next);
+}
+
 // Handle file upload
 router.post(
   '/',
   requireUploadAccount,
   enforceUploadAllowance,
-  upload.fields([
-    { name: 'packFile', maxCount: 1 },
-    { name: 'thumbnail', maxCount: 1 },
-  ]),
+  planUploadFields,
   csrfProtection,
   async (req, res, next) => {
     const files = req.files || {};
@@ -237,6 +269,9 @@ router.post(
       }
 
       // Re-check with the real file size; the pre-multer check only knows Content-Length.
+      if (packFile.size > (req.uploadMaxBytes || DEFAULT_MAX_FILE_SIZE)) {
+        throw uploadError(`That pack is larger than your ${req.uploadMaxMb || 100} MB upload limit for your plan.`, 413);
+      }
       const usage = await loadUploadUsage(req.uploadAccount.accountId);
       if (usage.count >= UPLOAD.DAILY_COUNT || usage.bytes + packFile.size > UPLOAD.DAILY_BYTES) {
         throw uploadError(
@@ -316,7 +351,7 @@ router.use((error, req, res, next) => {
     const status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
     const message =
       error.code === 'LIMIT_FILE_SIZE'
-        ? 'That file is too large. The maximum size is 100 MB.'
+        ? `That file is too large. Your plan allows pack files up to ${req.uploadMaxMb || 100} MB.`
         : 'That upload could not be processed. Check the file fields and try again.';
 
     return res.status(status).render('error', {

@@ -4,7 +4,7 @@
 	// built-in purchases were rejected ("Invalid item ID") and a reload forgot
 	// what had been bought.
 	const periodLabels = { daily: "Daily", weekly: "Weekly", monthly: "Monthly", seasonal: "Seasonal", permanent: "Permanent" };
-	const state = { account: null, rankId: null, pendingRank: false, balance: null, owned: new Set(), items: [], filter: "All", nextClaimAt: null, loadError: false };
+	const state = { account: null, rankId: null, plan: null, pendingRank: false, paymentsEnabled: false, balance: null, owned: new Set(), items: [], filter: "All", nextClaimAt: null, loadError: false };
 	let dailyTimer = null;
 
 	const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -17,7 +17,7 @@
 
 	const root = document.createElement("section");
 	root.className = "sakura-shop";
-	root.innerHTML = `<h1>🌸 Sakura Shop</h1><p class="shop-sub">Make your space feel like yours.</p><div class="shop-bar"><div class="shop-tabs"></div><div class="shop-balance"></div></div><div class="shop-message" aria-live="polite"></div><div class="shop-grid"></div>`;
+	root.innerHTML = `<h1>🌸 Sakura Shop</h1><p class="shop-sub">Make your space feel like yours.</p><div class="shop-bar"><div class="shop-tabs"></div><div class="shop-balance"></div></div><div class="shop-plan" aria-live="polite"></div><p class="shop-plan-rule">Ranks are one-time and permanent. An upgrade adds every lower perk, with no credit for the rank you already hold.</p><div class="shop-message" aria-live="polite"></div><div class="shop-grid"></div>`;
 	(document.querySelector("#shop") || document.body).appendChild(root);
 
 	const showMessage = (text) => { root.querySelector(".shop-message").textContent = text; };
@@ -56,7 +56,7 @@
 		return `${hours}:${minutes}:${seconds}`;
 	}
 
-	const rankPower = (rank) => ({ member: 0, vip: 1, mvp: 2 })[rank] ?? null;
+	const rankPower = (rank) => ({ member: 0, donator: 1, vip: 2, "vip+": 3, mvp: 4, "mvp+": 5, gold: 6, "gold+": 7 })[rank] ?? null;
 
 	function isOwned(item) {
 		// A rank card is owned once the account has that rank or a higher sold one.
@@ -75,13 +75,6 @@
 		return state.items.filter(item => item.type === state.filter);
 	}
 
-	function buttonLabel(item, owned) {
-		if (owned) return "Owned ✓";
-		if (item.donation) return "Donate crypto";
-		if (item.rank) return "Buy rank";
-		return "Buy now";
-	}
-
 	function renderProductCard(item) {
 		const owned = isOwned(item);
 		// A rank request in flight disables every rank button, so a second click
@@ -92,20 +85,72 @@
 		const benefits = Array.isArray(item.benefits) && item.benefits.length
 			? `<ul class="shop-benefits">${item.benefits.map((benefit) => `<li>${escapeHtml(benefit)}</li>`).join("")}</ul>`
 			: "";
+		const usd = Number.isInteger(item.priceUsdMinor) && item.priceUsdMinor > 0
+			? `$${(item.priceUsdMinor / 100).toFixed(2)}`
+			: "";
+		const hasCoins = item.price !== null && item.price !== undefined;
+		const canPay = Boolean(item.rank && usd && state.paymentsEnabled && !item.donation);
 		const price = item.donation
 			? "Crypto donation"
-			: item.price === null || item.price === undefined
-				? "Not for sale"
-				: `🪙 ${Number(item.price).toLocaleString()}`;
-		card.innerHTML = `<div class="shop-art" style="background:${escapeHtml(item.color)}">${escapeHtml(item.icon)}</div><div class="shop-card-body"><div class="shop-meta"><span class="shop-type">${escapeHtml(item.type)}</span><span class="shop-period">${periodLabels[item.period] || ""}</span></div><h3>${escapeHtml(item.name)}</h3>${item.rank ? `<span class="shop-rank" style="--rank-color:${escapeHtml(item.color)}">${escapeHtml(String(item.rank).toUpperCase())} rank</span>` : ""}${benefits}<strong>${price}</strong><button class="shop-buy" ${owned || busy ? "disabled" : ""}>${busy ? "Activating…" : buttonLabel(item, owned)}</button></div>`;
+			: item.rank
+				? [usd ? `${usd} USD` : "", hasCoins ? `🪙 ${Number(item.price).toLocaleString()}` : ""].filter(Boolean).join(" · ") || "Not for sale"
+				: hasCoins ? `🪙 ${Number(item.price).toLocaleString()}` : "Not for sale";
+		const buttons = [];
+		if (owned) {
+			buttons.push(`<button class="shop-buy" disabled>Owned ✓</button>`);
+		} else if (item.donation) {
+			buttons.push(`<button class="shop-buy" data-action="donate">Donate crypto</button>`);
+		} else {
+			if (canPay) {
+				buttons.push(`<button class="shop-buy" data-action="pay" ${busy ? "disabled" : ""}>${busy ? "Starting…" : `Pay ${usd}`}</button>`);
+			}
+			if (hasCoins) {
+				const coinLabel = item.rank ? `Buy with coins (🪙 ${Number(item.price).toLocaleString()})` : "Buy now";
+				buttons.push(`<button class="shop-buy${canPay ? " shop-buy-alt" : ""}" data-action="coins" ${busy ? "disabled" : ""}>${coinLabel}</button>`);
+			}
+			if (!buttons.length) {
+				buttons.push(`<button class="shop-buy" disabled>Not for sale</button>`);
+			}
+		}
+		card.innerHTML = `<div class="shop-art" style="background:${escapeHtml(item.color)}">${escapeHtml(item.icon)}</div><div class="shop-card-body"><div class="shop-meta"><span class="shop-type">${escapeHtml(item.type)}</span><span class="shop-period">${periodLabels[item.period] || ""}</span></div><h3>${escapeHtml(item.name)}</h3>${item.rank ? `<span class="shop-rank" style="--rank-color:${escapeHtml(item.color)}">${escapeHtml(String(item.rank).toUpperCase())} rank</span>` : ""}${benefits}<strong>${price}</strong>${buttons.join("")}</div>`;
 		if (!owned) {
-			card.querySelector("button").onclick = () => {
-				if (item.donation) window.location.href = "/donate";
-				else if (item.rank) buyRank(item);
-				else buyItem(item);
-			};
+			card.querySelectorAll("button[data-action]").forEach((button) => {
+				button.onclick = () => {
+					const action = button.getAttribute("data-action");
+					if (action === "donate") window.location.href = "/donate";
+					else if (action === "pay") startCheckout(item);
+					else if (action === "coins") buyRank(item);
+				};
+			});
 		}
 		return card;
+	}
+
+	async function startCheckout(item) {
+		if (state.pendingRank) return;
+		if (!state.account) {
+			window.location.href = "/login?returnTo=" + encodeURIComponent("/shop");
+			return;
+		}
+		state.pendingRank = true;
+		render();
+		showMessage("Opening checkout…");
+		try {
+			const response = await fetch("/api/ranks/checkout", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ rank: item.rank }),
+			});
+			const result = await response.json().catch(() => ({}));
+			if (response.status === 401) throw new Error("Sign in to buy a rank.");
+			if (!response.ok) throw new Error(result.error || "Could not start checkout.");
+			if (!result.checkoutUrl) throw new Error("The payment provider did not return a checkout page.");
+			window.location.href = result.checkoutUrl;
+		} catch (error) {
+			showMessage(error.message);
+			state.pendingRank = false;
+			render();
+		}
 	}
 
 	async function buyRank(item) {
@@ -219,6 +264,18 @@
 		root.querySelector(".shop-balance").textContent = state.account && Number.isInteger(state.balance)
 			? `🪙 ${state.balance.toLocaleString()} coins`
 			: "Sign in to buy";
+		const planEl = root.querySelector(".shop-plan");
+		if (planEl) {
+			if (state.plan && state.plan.limits) {
+				const limit = state.plan.limits;
+				const bundle = limit.bundlePacks === null || limit.bundlePacks === undefined ? "unlimited" : String(limit.bundlePacks);
+				const searches = limit.savedSearches === null || limit.savedSearches === undefined ? "unlimited" : String(limit.savedSearches);
+				const vault = limit.vaultAccess ? `${Number(limit.memberPicksPerWeek) || 0} picks/week` : "VIP+ only";
+				planEl.innerHTML = `<span>Your plan: <strong>${escapeHtml(state.plan.label)}</strong>${state.plan.crown ? ` · ♛ ${escapeHtml(state.plan.crown.label)} crown` : ""}</span><span>Upload ${Number(limit.uploadMaxMb) || 0} MB · Bundle ${escapeHtml(bundle)} packs · Saved searches ${escapeHtml(searches)} · Vault ${escapeHtml(vault)}</span>`;
+			} else {
+				planEl.replaceChildren();
+			}
+		}
 		tabsEl.querySelectorAll("button").forEach(button => button.classList.toggle("active", button.textContent === state.filter));
 
 		if (state.filter === "Daily") return renderDaily();
@@ -245,6 +302,13 @@
 				: null;
 			state.rankId = accountResult.authenticated
 				? String(accountResult.account?.rankId || "").trim().toLowerCase() || null
+				: null;
+			state.plan = accountResult.authenticated
+				? {
+					label: accountResult.account?.planLabel || accountResult.account?.rank?.label || "",
+					crown: accountResult.account?.crown || null,
+					limits: accountResult.account?.limits || null,
+				}
 				: null;
 			if (!state.account) return;
 
@@ -273,6 +337,7 @@
 			const result = await response.json();
 			if (!Array.isArray(result.items)) throw new Error("catalog");
 			state.items = result.items;
+			state.paymentsEnabled = Boolean(result.paymentsEnabled);
 		} catch (_) {
 			state.loadError = true;
 		}

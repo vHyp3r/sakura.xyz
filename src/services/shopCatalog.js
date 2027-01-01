@@ -6,6 +6,8 @@
 // Theme items also carry a full site palette now. When a user equips a theme, the
 // root layout sets the palette on <html data-theme="...">, and one shared CSS file
 // paints the page background image, buttons, and surfaces with that palette.
+const { RANK_PRICES_USD_MINOR } = require('./entitlements');
+
 const BUILTIN_SHOP_ITEMS = [
   {
     id: 'rose-crown',
@@ -364,7 +366,7 @@ const BUILTIN_SHOP_ITEMS = [
     color: '#43c7df',
     rank: 'donator',
     donation: true,
-    benefits: ['$1+ crypto donation', 'Donator badge'],
+    benefits: ['$1+ crypto donation', 'Donator badge', '150 MB uploads', '13 packs per bundle', '2 members\' picks a week'],
   },
   {
     id: 'rank-vip',
@@ -372,10 +374,23 @@ const BUILTIN_SHOP_ITEMS = [
     type: 'Ranks',
     period: 'permanent',
     price: 2500,
+    priceUsdMinor: RANK_PRICES_USD_MINOR.vip,
     icon: '♛',
     color: '#3d9700',
     rank: 'vip',
-    benefits: ['VIP badge', 'Exclusive profile styling'],
+    benefits: ['VIP badge', 'Rank profile theme', '200 MB uploads', '16 packs per bundle', '5 saved searches', '5 members\' picks a week', '5,000 API calls a day'],
+  },
+  {
+    id: 'rank-vip-plus',
+    name: 'VIP+',
+    type: 'Ranks',
+    period: 'permanent',
+    price: null,
+    priceUsdMinor: RANK_PRICES_USD_MINOR['vip+'],
+    icon: '♕',
+    color: '#27bd4e',
+    rank: 'vip+',
+    benefits: ['VIP+ badge', 'Rank profile theme', 'Profile name font', '250 MB uploads', '20 packs per bundle', '8 saved searches', '10 members\' picks a week', '10,000 API calls a day'],
   },
   {
     id: 'rank-mvp',
@@ -383,10 +398,47 @@ const BUILTIN_SHOP_ITEMS = [
     type: 'Ranks',
     period: 'permanent',
     price: 5000,
+    priceUsdMinor: RANK_PRICES_USD_MINOR.mvp,
     icon: '★',
     color: '#ff8500',
     rank: 'mvp',
-    benefits: ['MVP badge', 'Priority community perks'],
+    benefits: ['MVP badge', 'Rank profile theme', 'Name font and profile banner', '300 MB uploads', '30 packs per bundle', '10 saved searches', '15 members\' picks a week', '20,000 API calls a day'],
+  },
+  {
+    id: 'rank-mvp-plus',
+    name: 'MVP+',
+    type: 'Ranks',
+    period: 'permanent',
+    price: null,
+    priceUsdMinor: RANK_PRICES_USD_MINOR['mvp+'],
+    icon: '✪',
+    color: '#ff6a00',
+    rank: 'mvp+',
+    benefits: ['MVP+ badge', 'Name font and profile banner', '400 MB uploads', 'Up to 100 packs per bundle', '15 saved searches', '20 members\' picks a week', 'Up to 25 mod sync packs', '30,000 API calls a day'],
+  },
+  {
+    id: 'rank-gold',
+    name: 'Gold',
+    type: 'Ranks',
+    period: 'permanent',
+    price: null,
+    priceUsdMinor: RANK_PRICES_USD_MINOR.gold,
+    icon: '♚',
+    color: '#ffd84f',
+    rank: 'gold',
+    benefits: ['Gold badge', 'Seller rights for paid packs', '500 MB uploads', 'Up to 100 packs per bundle', '20 saved searches', '25 members\' picks a week', '50 mod sync packs', '40,000 API calls a day'],
+  },
+  {
+    id: 'rank-gold-plus',
+    name: 'Gold+',
+    type: 'Ranks',
+    period: 'permanent',
+    price: null,
+    priceUsdMinor: RANK_PRICES_USD_MINOR['gold+'],
+    icon: '👑',
+    color: '#ffc400',
+    rank: 'gold+',
+    benefits: ['Gold+ badge', 'Seller rights for paid packs', 'All profile themes, fonts and banners', '600 MB uploads', 'Up to 100 packs per bundle', 'Unlimited saved searches', '25 members\' picks a week', 'Unlimited mod sync packs', '50,000 API calls a day'],
   },
 ];
 

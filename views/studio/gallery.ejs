@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/studio.css?v=20270101a">
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'studio' }) %>
+  <main class="studio-page">
+    <div class="studio-top">
+      <div>
+        <p class="studio-kicker">Studio · Pack gallery</p>
+        <h1 class="studio-title">Pack Gallery</h1>
+        <p class="studio-sub">Add up to <%= maxImages %> pictures to your pack page. Pick one picture as the main image on the pack page.</p>
+      </div>
+    </div>
+    <%- include('../partials/studio-nav', { studioTab: 'gallery' }) %>
+
+    <% if (!selected) { %>
+      <div class="studio-empty">
+        <strong>No pack to add pictures to yet</strong>
+        <p>Upload a pack first. Then come back to add gallery pictures.</p>
+        <a class="st-btn primary" href="/upload">Upload a pack</a>
+      </div>
+    <% } else { %>
+      <section class="studio-card" aria-labelledby="galleryUploadTitle">
+        <div class="studio-card-head" style="margin-bottom:0.6rem;">
+          <div><h2 id="galleryUploadTitle">Pictures for <%= selected.name %></h2><p>PNG, JPEG or WebP. Each picture is resized to fit 1600 × 1000 and must be under 2 MB after resizing.</p></div>
+          <span class="st-chip"><span id="galleryCount"><%= images.length %></span> / <%= maxImages %></span>
+        </div>
+        <% if (owned.length > 1) { %>
+          <label class="st-field" style="max-width:22rem;">Pack
+            <select class="st-select" id="galleryPack" aria-label="Choose a pack">
+              <% owned.forEach(function (pack) { %>
+                <option value="<%= pack._id %>" <%= String(pack._id) === String(selected._id) ? 'selected' : '' %>><%= pack.name %></option>
+              <% }); %>
+            </select>
+          </label>
+        <% } %>
+        <label class="st-field">Choose pictures
+          <input class="st-input" type="file" id="galleryFiles" accept="image/png,image/jpeg,image/webp" multiple>
+        </label>
+        <div class="st-meta">
+          <button class="st-btn primary" type="button" id="galleryUpload" data-pack-id="<%= selected._id %>" data-max="<%= maxImages %>" data-count="<%= images.length %>">Upload pictures</button>
+          <a class="st-btn" href="/packs/<%= selected._id %>">Open pack page</a>
+        </div>
+        <p class="st-status" id="galleryStatus" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="studio-card" aria-labelledby="thumbnailUploadTitle" style="margin-top:1rem;">
+        <div class="studio-card-head" style="margin-bottom:0.6rem;">
+          <div><h2 id="thumbnailUploadTitle">Update the pack thumbnail</h2><p>PNG, JPEG or WebP. The picture is cropped to 1280 × 720 and replaces the current thumbnail on every pack card and the pack page.</p></div>
+        </div>
+        <label class="st-field">Choose a new thumbnail
+          <input class="st-input" type="file" id="galleryThumbFile" accept="image/png,image/jpeg,image/webp">
+        </label>
+        <div class="st-meta">
+          <button class="st-btn primary" type="button" id="galleryThumbUpload" data-pack-id="<%= selected._id %>">Upload thumbnail</button>
+          <a class="st-btn" href="/studio/cover?pack=<%= selected._id %>">Make a cover instead</a>
+        </div>
+        <p class="st-status" id="galleryThumbStatus" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="studio-card" aria-labelledby="galleryVideoTitle" style="margin-top:1rem;">
+        <div class="studio-card-head" style="margin-bottom:0.6rem;">
+          <div><h2 id="galleryVideoTitle">Videos in the pack preview</h2><p>MP4 or WebM, up to 25 MB each. Videos play under the pack images on the pack page.</p></div>
+          <span class="st-chip"><span id="videoCount"><%= videos.length %></span> / <%= maxVideos %></span>
+        </div>
+        <label class="st-field">Choose a video
+          <input class="st-input" type="file" id="galleryVideoFiles" accept="video/mp4,video/webm">
+        </label>
+        <div class="st-meta">
+          <button class="st-btn primary" type="button" id="galleryVideoUpload" data-pack-id="<%= selected._id %>" data-max="<%= maxVideos %>" data-count="<%= videos.length %>">Upload video</button>
+        </div>
+        <p class="st-status" id="galleryVideoStatus" role="status" aria-live="polite"></p>
+        <% if (videos.length) { %>
+          <div class="pack-video-grid" id="galleryVideoList" style="margin-top:0.8rem;">
+            <% videos.forEach(function (video, index) { %>
+              <div class="gallery-item" data-gallery-video="<%= video.id %>">
+                <video controls playsinline preload="metadata" src="<%= video.url %>" aria-label="<%= selected.name %> video <%= index + 1 %>"></video>
+                <div class="gallery-item-bar">
+                  <span>Video <%= index + 1 %></span>
+                  <div class="gallery-item-actions">
+                    <button class="st-btn small" type="button" data-gallery-video-remove="<%= video.id %>" data-pack-id="<%= selected._id %>">Remove</button>
+                  </div>
+                </div>
+              </div>
+            <% }); %>
+          </div>
+        <% } else { %>
+          <p class="st-muted" style="margin-top:0.6rem;">No videos yet. The pack preview shows images only.</p>
+        <% } %>
+      </section>
+
+      <section class="studio-card" aria-labelledby="galleryListTitle" style="margin-top:1rem;">
+        <div class="studio-card-head" style="margin-bottom:0.6rem;">
+          <div><h2 id="galleryListTitle">Gallery on the pack page</h2><p>The main image shows first on the pack page. Pick the thumbnail or a gallery picture.</p></div>
+        </div>
+        <div class="gallery-grid" id="galleryList">
+          <div class="gallery-item<%= mainImageId ? '' : ' is-main' %>" data-gallery-item="thumbnail">
+            <img src="/packs/<%= selected._id %>/thumbnail" alt="<%= selected.name %> thumbnail" loading="lazy">
+            <div class="gallery-item-bar">
+              <span><%= mainImageId ? 'Thumbnail' : 'Main image · thumbnail' %></span>
+              <div class="gallery-item-actions">
+                <% if (mainImageId) { %><button class="st-btn small" type="button" data-gallery-main="" data-pack-id="<%= selected._id %>">Set as main</button><% } %>
+                <a class="st-btn small" href="/studio/cover?pack=<%= selected._id %>">Change</a>
+              </div>
+            </div>
+          </div>
+          <% images.forEach(function (image, index) { %>
+            <div class="gallery-item<%= image.id === mainImageId ? ' is-main' : '' %>" data-gallery-item="<%= image.id %>">
+              <img src="<%= image.url %>" alt="<%= selected.name %> gallery picture <%= index + 1 %>" loading="lazy">
+              <div class="gallery-item-bar">
+                <span><%= image.id === mainImageId ? 'Main image' : 'Gallery picture ' + (index + 1) %></span>
+                <div class="gallery-item-actions">
+                  <% if (image.id !== mainImageId) { %><button class="st-btn small" type="button" data-gallery-main="<%= image.id %>" data-pack-id="<%= selected._id %>">Set as main</button><% } %>
+                  <button class="st-btn small" type="button" data-gallery-remove="<%= image.id %>" data-pack-id="<%= selected._id %>">Remove</button>
+                </div>
+              </div>
+            </div>
+          <% }); %>
+        </div>
+        <% if (!images.length) { %>
+          <p class="st-muted" id="galleryEmpty">No gallery pictures yet. The pack page shows the thumbnail only.</p>
+        <% } %>
+      </section>
+    <% } %>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+  <script src="/js/csrf-fetch.js"></script>
+  <script src="/js/gallery-studio.js?v=20270101a"></script>
+</body>
+</html>

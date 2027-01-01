@@ -1,0 +1,66 @@
+<%# The library filter form. It keeps the current sort, and the sort chips keep every filter. %>
+<% const hasChoice = (list, value) => !value || list.some((item) => String(item.value).toLowerCase() === String(value).toLowerCase()); %>
+<form action="/packs" method="GET" class="glass-card mt-8 p-5 sm:p-6" aria-label="Filter texture packs">
+  <% if (sort !== 'newest') { %><input type="hidden" name="sort" value="<%= sort %>"><% } %>
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <label class="block">
+      <span class="field-label">Play style</span>
+      <select name="play" class="field-select">
+        <option value="">All play styles</option>
+        <% if (filters.play && !hasChoice(options.playStyles, filters.play)) { %>
+          <option value="<%= filters.play %>" selected><%= playLabel(filters.play) %></option>
+        <% } %>
+        <% options.playStyles.forEach(function(item) { %>
+          <option value="<%= item.value %>"<%= filters.play === item.value ? ' selected' : '' %>><%= item.label %><% if (item.count) { %> (<%= item.count %>)<% } %></option>
+        <% }); %>
+      </select>
+    </label>
+
+    <label class="block">
+      <span class="field-label">Category</span>
+      <select name="category" class="field-select">
+        <option value="">All categories</option>
+        <% if (filters.category && !hasChoice(options.categories, filters.category)) { %>
+          <option value="<%= filters.category %>" selected><%= filters.category %></option>
+        <% } %>
+        <% options.categories.forEach(function(item) { %>
+          <option value="<%= item.value %>"<%= filters.category === item.value ? ' selected' : '' %>><%= item.label %><% if (item.count) { %> (<%= item.count %>)<% } %></option>
+        <% }); %>
+      </select>
+    </label>
+
+    <label class="block">
+      <span class="field-label">Resolution</span>
+      <select name="resolution" class="field-select">
+        <option value="">All resolutions</option>
+        <% if (filters.resolution && !hasChoice(options.resolutions, filters.resolution)) { %>
+          <option value="<%= filters.resolution %>" selected><%= filters.resolution.toUpperCase() %></option>
+        <% } %>
+        <% options.resolutions.forEach(function(item) { %>
+          <option value="<%= item.value %>"<%= filters.resolution === item.value ? ' selected' : '' %>><%= item.label %><% if (item.count) { %> (<%= item.count %>)<% } %></option>
+        <% }); %>
+      </select>
+    </label>
+
+    <label class="block">
+      <span class="field-label">Minecraft version</span>
+      <select name="version" class="field-select">
+        <option value="">All versions</option>
+        <% if (filters.version && !hasChoice(options.versions, filters.version)) { %>
+          <option value="<%= filters.version %>" selected><%= filters.version %></option>
+        <% } %>
+        <% options.versions.forEach(function(item) { %>
+          <option value="<%= item.value %>"<%= filters.version.toLowerCase() === String(item.value).toLowerCase() ? ' selected' : '' %>><%= item.value %><% if (item.count) { %> (<%= item.count %>)<% } %></option>
+        <% }); %>
+      </select>
+    </label>
+  </div>
+
+  <div class="mt-4 flex flex-wrap items-center gap-3">
+    <button type="submit" class="btn-primary rounded-full px-5 py-2 text-sm">Apply filters</button>
+    <% if (activeFilters.length) { %>
+      <a href="/packs<%= sort !== 'newest' ? '?sort=' + encodeURIComponent(sort) : '' %>" class="btn-secondary rounded-full px-5 py-2 text-sm">Clear filters</a>
+    <% } %>
+    <span class="text-xs text-gray-500">Showing <%= total %> pack<%= total === 1 ? '' : 's' %></span>
+  </div>
+</form>

@@ -2,6 +2,8 @@
    left, a wide WebGL stage on the right, scene tabs along the top and the
    armour material buttons under the stage. */
 .pv-page { max-width: 1480px; margin: 0 auto; padding: 1rem 0.75rem 5rem; }
+.pv-skip { position: fixed; left: 1rem; top: 1rem; z-index: 60; padding: 0.6rem 1rem; border-radius: 999px; background: #f472b6; color: #111018; font-size: 0.82rem; font-weight: 700; text-decoration: none; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35); opacity: 0; pointer-events: none; transform: translateY(-12px); transition: opacity 0.15s, transform 0.15s; }
+.pv-skip:focus { opacity: 1; pointer-events: auto; transform: translateY(0); }
 @media (min-width: 900px) { .pv-page { padding: 1rem 1.25rem 5rem; } }
 .pv-shell { display: grid; grid-template-columns: 1fr; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 1.25rem; overflow: hidden; background: #0c0b10; min-height: 640px; }
 @media (min-width: 980px) { .pv-shell { grid-template-columns: 300px minmax(0, 1fr); min-height: 720px; } }
@@ -34,6 +36,8 @@
 @media (max-width: 620px) { .pv-stage { aspect-ratio: 4 / 3; } }
 .pv-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .pv-stage canvas:active { cursor: grabbing; }
+.pv-stage canvas:focus-visible { outline: 2px solid #f472b6; outline-offset: -4px; }
+.pv-actions:focus { outline: none; }
 .pv-stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 70px 18px rgba(0, 0, 0, 0.42); border-radius: inherit; }
 .pv-items { position: absolute; inset: 0; pointer-events: none; display: none; padding: 4.5% 6% 5%; flex-direction: column; justify-content: space-between; z-index: 2; }
 .pv-stage[data-scene='hotbar'] .pv-items { display: flex; }

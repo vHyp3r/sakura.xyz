@@ -2,7 +2,10 @@ const crypto = require('crypto');
 const { getAccountCollection } = require('./accountStore');
 const { RANKS, getBadges, getRank, normalizeBadges, normalizeRank } = require('./ranks');
 const { hasCosmetic } = require('./shopPurchase');
-const { AVATAR_COSMETICS, SLOT_GROUPS, resolveCosmetic } = require('./cosmetics');
+const { AVATAR_COSMETICS, SLOT_GROUPS, profileThemeOptions, resolveCosmetic } = require('./cosmetics');
+const {
+  NAME_FONTS, NAME_FONT_IDS, PAID_TIERS, RANK_ORDER, crownFor, limitsFor, normalizePlan, planFor, planLabel,
+} = require('./entitlements');
 
 function normalizeUsername(username) {
   return String(username || '').trim().toLowerCase();
@@ -25,9 +28,20 @@ function verifyPassword(password, storedHash) {
 function publicAccount(account) {
   if (!account) return null;
   const { passwordHash, ...safeAccount } = account;
+  const plan = planFor(safeAccount);
   // rankId keeps the raw id next to the display object so the shop can tell
-  // which rank an account already has.
-  return { ...safeAccount, rank: getRank(safeAccount.rank), rankId: normalizeRank(safeAccount.rank), badges: getBadges(safeAccount.badges) };
+  // which rank an account already has. limits and crown follow the effective
+  // plan, so the pages and API never work out perks on their own.
+  return {
+    ...safeAccount,
+    rank: getRank(safeAccount.rank),
+    rankId: normalizeRank(safeAccount.rank),
+    badges: getBadges(safeAccount.badges),
+    plan,
+    planLabel: planLabel(plan),
+    limits: limitsFor(plan),
+    crown: crownFor(safeAccount),
+  };
 }
 
 function publicSearchAccount(account) {
@@ -69,10 +83,16 @@ async function registerAccount({ username, email, password }) {
     equippedCosmetic: null,
     profileBackground: '',
     profileTheme: '',
+    nameFont: '',
+    profileBanner: '',
     savedPacks: [],
     likedPacks: [],
     discordLinks: [],
     rank: 'member',
+    rankSince: null,
+    rankSource: '',
+    rankOrderId: '',
+    planOverride: '',
     badges: [],
     discoverable: true,
     createdAt: now,
@@ -91,6 +111,114 @@ async function authenticateAccount(username, password) {
   });
   if (!account || !verifyPassword(password, account.passwordHash)) return null;
   return publicAccount(account);
+}
+
+function accountError(message, status = 400, code = '') {
+  const error = new Error(message);
+  error.status = status;
+  if (code) error.code = code;
+  return error;
+}
+
+function clerkUsernameSeed(profile) {
+  const fromClerk = normalizeUsername(profile.username);
+  if (/^[a-z0-9_]{3,24}$/.test(fromClerk)) return fromClerk;
+  const local = String(profile.email || '').split('@')[0].toLowerCase()
+    .replace(/[^a-z0-9_]/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 20);
+  if (/^[a-z0-9_]{3,24}$/.test(local)) return local;
+  const idPart = String(profile.clerkUserId || '').replace(/[^a-z0-9]/gi, '').toLowerCase().slice(-6);
+  const fallback = `user_${idPart || crypto.randomBytes(3).toString('hex')}`.slice(0, 24);
+  return /^[a-z0-9_]{3,24}$/.test(fallback) ? fallback : `user_${crypto.randomBytes(3).toString('hex')}`;
+}
+
+// Signs in through Clerk. A returning Clerk user is matched by clerkUserId, an
+// existing password account is linked once by its email address, and a new
+// account is created otherwise. The Clerk email must be verified.
+async function loginOrCreateClerkAccount(profile = {}) {
+  const clerkUserId = String(profile.clerkUserId || '').trim();
+  if (!clerkUserId) throw accountError('The Clerk account is missing an id.', 400, 'invalid_clerk_user');
+  if (!profile.emailVerified) throw accountError('Verify your email address in Clerk before you continue.', 403, 'email_unverified');
+  const email = String(profile.email || '').trim().toLowerCase();
+  if (!/^\S+@\S+\.\S+$/.test(email)) throw accountError('Your Clerk account needs a valid email address.', 400, 'invalid_email');
+
+  const collection = await getAccountCollection();
+  const linked = await collection.findOne({ clerkUserId });
+  if (linked) return publicAccount(linked);
+
+  const linkExisting = async (existing) => {
+    if (existing.clerkUserId && existing.clerkUserId !== clerkUserId) {
+      throw accountError('This email is linked to another Clerk account.', 409, 'clerk_conflict');
+    }
+    const now = new Date();
+    const updates = { clerkUserId, updatedAt: now };
+    if (!existing.displayName) {
+      updates.displayName = String(profile.displayName || profile.username || existing.username).trim().slice(0, 60) || existing.username;
+    }
+    await collection.updateOne({ _id: existing._id }, { $set: updates });
+    return publicAccount(await collection.findOne({ _id: existing._id }));
+  };
+
+  const existingByEmail = await collection.findOne({ email });
+  if (existingByEmail) return linkExisting(existingByEmail);
+
+  const base = clerkUsernameSeed(profile);
+  const displayName = String(profile.displayName || profile.username || base).trim().slice(0, 60) || base;
+  const now = new Date();
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    let username = base;
+    if (attempt > 0) {
+      const suffix = String(Math.floor(Math.random() * 9000) + 1000);
+      username = `${base.slice(0, 24 - suffix.length)}${suffix}`;
+    }
+    const account = {
+      username,
+      email,
+      // A Clerk account has no Sakura password. This random hash can never be
+      // matched by a password login because nobody sees the random value.
+      passwordHash: hashPassword(crypto.randomBytes(32).toString('hex')),
+      clerkUserId,
+      displayName,
+      bio: '',
+      pronouns: '',
+      location: '',
+      website: '',
+      profilePicture: '',
+      equippedCosmetic: null,
+      profileBackground: '',
+      profileTheme: '',
+      nameFont: '',
+      profileBanner: '',
+      savedPacks: [],
+      likedPacks: [],
+      discordLinks: [],
+      rank: 'member',
+      rankSince: null,
+      rankSource: '',
+      rankOrderId: '',
+      planOverride: '',
+      badges: [],
+      discoverable: true,
+      createdAt: now,
+      updatedAt: now,
+    };
+    try {
+      const result = await collection.insertOne(account);
+      account._id = result.insertedId;
+      return publicAccount(account);
+    } catch (error) {
+      if (!error || error.code !== 11000) throw error;
+      // Another request may have created or linked the same account meanwhile.
+      const raced = await collection.findOne({ clerkUserId });
+      if (raced) return publicAccount(raced);
+      const racedEmail = await collection.findOne({ email });
+      if (racedEmail) return linkExisting(racedEmail);
+      // Otherwise the username is taken; try again with a numeric suffix.
+    }
+  }
+  throw accountError('Could not create a unique username for the Clerk account.', 409, 'username_conflict');
 }
 
 async function resetAccountPassword(identifier, password) {
@@ -116,22 +244,36 @@ async function resetAccountPassword(identifier, password) {
 // Applies a rank upgrade with one conditional update: the account must still
 // hold the rank the buyer saw when they clicked. Two requests that read the same
 // starting rank cannot both match, so a double click buys the upgrade once.
-async function claimRankUpgrade(username, fromRank, toRank) {
+async function claimRankUpgrade(username, fromRank, toRank, meta = {}) {
+  const source = String(meta.source || 'coins').trim().slice(0, 40) || 'coins';
+  const now = new Date();
   const account = await (await getAccountCollection()).findOneAndUpdate(
     { username: normalizeUsername(username), rank: normalizeRank(fromRank) },
-    { $set: { rank: normalizeRank(toRank), updatedAt: new Date() } },
+    [{
+      $set: {
+        rank: normalizeRank(toRank),
+        rankSource: source,
+        // The time crown counts from the first paid rank. An upgrade keeps it.
+        rankSince: { $ifNull: ['$rankSince', now] },
+        updatedAt: now,
+      },
+    }],
     { returnDocument: 'after' }
   );
-  return account ? publicAccount(account.value || account) : null;
+  const document = account && (account.value || account);
+  return document ? publicAccount(document) : null;
 }
 
 // Used when the coins or the key could not be settled. It only moves the account
 // back while it still holds the rank this request applied, so a later gift key
 // is never undone.
-async function releaseRankUpgrade(username, fromRank, toRank) {
+async function releaseRankUpgrade(username, fromRank, toRank, previous = {}) {
+  const changes = { rank: normalizeRank(fromRank), updatedAt: new Date() };
+  if (previous && previous.rankSource !== undefined) changes.rankSource = String(previous.rankSource || '');
+  if (previous && previous.rankSince !== undefined) changes.rankSince = previous.rankSince || null;
   await (await getAccountCollection()).updateOne(
     { username: normalizeUsername(username), rank: normalizeRank(toRank) },
-    { $set: { rank: normalizeRank(fromRank), updatedAt: new Date() } }
+    { $set: changes }
   );
 }
 
@@ -148,10 +290,14 @@ async function findAccountAdmin(identifier) {
     rankId: normalizeRank(account.rank),
     rank: getRank(account.rank),
     badges: normalizeBadges(account.badges),
+    plan: planFor(account),
+    planLabel: planLabel(planFor(account)),
+    planOverride: normalizePlan(account.planOverride),
+    rankSince: account.rankSince || null,
   };
 }
 
-async function updateAccountRank(identifier, rank, badges) {
+async function updateAccountRank(identifier, rank, badges, options = {}) {
   const login = String(identifier || '').trim().toLowerCase();
   if (!login) throw new Error('Username or email is required.');
   const rankId = String(rank || '').trim().toLowerCase();
@@ -161,14 +307,129 @@ async function updateAccountRank(identifier, rank, badges) {
   });
   if (!account) return null;
 
-  const changes = { rank: rankId, updatedAt: new Date() };
+  const now = new Date();
+  const paid = PAID_TIERS.includes(rankId);
+  const previousRank = normalizeRank(account.rank);
+  const changes = { rank: rankId, updatedAt: now };
   if (badges !== undefined) changes.badges = normalizeBadges(badges);
+  if (paid) {
+    if (!account.rankSince) changes.rankSince = now;
+    if (options.source && (previousRank !== rankId || !account.rankSource)) {
+      changes.rankSource = String(options.source).slice(0, 40);
+    }
+    if (previousRank !== rankId) changes.rankOrderId = '';
+  } else {
+    changes.rankSince = null;
+    changes.rankSource = '';
+    changes.rankOrderId = '';
+  }
   await (await getAccountCollection()).updateOne({ _id: account._id }, { $set: changes });
   return {
     username: account.username,
     rankId,
     rank: getRank(rankId),
     badges: getBadges(changes.badges || account.badges),
+    rankSince: changes.rankSince !== undefined ? changes.rankSince : (account.rankSince || null),
+    rankSource: changes.rankSource !== undefined ? changes.rankSource : (account.rankSource || ''),
+  };
+}
+
+// Admin plan override. Empty means the plan follows the account rank again.
+async function setPlanOverride(identifier, plan) {
+  const login = String(identifier || '').trim().toLowerCase();
+  if (!login) {
+    const error = new Error('Username or email is required.');
+    error.status = 400;
+    throw error;
+  }
+  const raw = String(plan === undefined || plan === null ? '' : plan).trim().toLowerCase();
+  const override = raw === '' || raw === 'member' || raw === 'none' ? '' : normalizePlan(raw);
+  if (raw && raw !== 'member' && raw !== 'none' && !override) {
+    const error = new Error('Choose a valid plan.');
+    error.status = 400;
+    throw error;
+  }
+  const collection = await getAccountCollection();
+  const account = await collection.findOne({ $or: [{ username: login }, { email: login }] });
+  if (!account) return null;
+  await collection.updateOne(
+    { _id: account._id },
+    { $set: { planOverride: override, updatedAt: new Date() } },
+  );
+  return getAccountById(account._id);
+}
+
+// Grants a paid rank after a verified checkout payment. It reads the account
+// fresh and writes only while the account still holds the rank it saw, so two
+// payments cannot overwrite a higher rank. Returns one of:
+// { applied }, { already }, { higher }, { missing }, { conflict }.
+async function grantCheckoutRank({ accountId, rank, orderId }) {
+  const { ObjectId } = require('mongoose').Types;
+  const wanted = String(rank || '').trim().toLowerCase();
+  if (!ObjectId.isValid(accountId) || !PAID_TIERS.includes(wanted)) return { missing: true };
+  const collection = await getAccountCollection();
+  const previous = await collection.findOne({ _id: new ObjectId(accountId) });
+  if (!previous) return { missing: true };
+  const currentRank = normalizeRank(previous.rank);
+  if (currentRank === wanted && String(previous.rankOrderId || '') === String(orderId || '')) {
+    return { already: true };
+  }
+  const currentPower = Object.prototype.hasOwnProperty.call(RANK_ORDER, currentRank)
+    ? RANK_ORDER[currentRank]
+    : Number.POSITIVE_INFINITY;
+  if (currentPower >= RANK_ORDER[wanted]) return { higher: true };
+  const now = new Date();
+  const result = await collection.updateOne(
+    { _id: previous._id, rank: previous.rank },
+    {
+      $set: {
+        rank: wanted,
+        rankSource: 'checkout',
+        rankOrderId: String(orderId || ''),
+        rankSince: previous.rankSince || now,
+        updatedAt: now,
+      },
+    },
+  );
+  if (!result.modifiedCount) return { conflict: true };
+  return { applied: true };
+}
+
+// Takes a checkout rank back after a refund, but only when the account still
+// holds the rank that this order granted.
+async function revokeRankForOrder({ accountId, rank, orderId }) {
+  const { ObjectId } = require('mongoose').Types;
+  if (!ObjectId.isValid(accountId)) return false;
+  const result = await (await getAccountCollection()).updateOne(
+    {
+      _id: new ObjectId(accountId),
+      rank: String(rank || '').trim().toLowerCase(),
+      rankOrderId: String(orderId || ''),
+    },
+    { $set: { rank: 'member', rankSource: '', rankOrderId: '', rankSince: null, updatedAt: new Date() } },
+  );
+  return result.modifiedCount > 0;
+}
+
+// What a profile can use from its plan, for the settings page. Shop purchases
+// are still checked separately when a cosmetic is equipped.
+function profilePerksFor(account) {
+  const plan = planFor(account);
+  const limits = limitsFor(plan);
+  const perks = limits.profile;
+  const themes = profileThemeOptions();
+  let available = [];
+  if (perks.allThemes) available = themes;
+  else if (perks.rankTheme) available = themes.filter((theme) => theme.rankTheme);
+  return {
+    plan,
+    planLabel: planLabel(plan),
+    rankTheme: perks.rankTheme,
+    nameFont: perks.nameFont,
+    banner: perks.banner,
+    allThemes: perks.allThemes,
+    themes: available,
+    fonts: NAME_FONTS.map((font) => ({ ...font })),
   };
 }
 
@@ -186,8 +447,40 @@ async function updateAccount(id, updates) {
   const account = await collection.findOne({ _id: new ObjectId(id) });
   if (!account) return null;
 
-  const allowed = ['displayName', 'bio', 'pronouns', 'location', 'website', 'discoverable', 'equippedCosmetic', 'profileBackground', 'profileTheme', 'profileBackgroundSettings', 'profilePicture'];
+  const allowed = ['displayName', 'bio', 'pronouns', 'location', 'website', 'discoverable', 'equippedCosmetic', 'profileBackground', 'profileTheme', 'profileBackgroundSettings', 'profilePicture', 'nameFont', 'profileBanner'];
   const changes = Object.fromEntries(allowed.filter((key) => updates[key] !== undefined).map((key) => [key, updates[key]]));
+  const plan = planFor(account);
+  const profileLimits = limitsFor(plan).profile;
+
+  if (changes.nameFont !== undefined) {
+    const font = changes.nameFont === null ? '' : String(changes.nameFont).trim().toLowerCase();
+    if (font && !NAME_FONT_IDS.includes(font)) {
+      const error = new Error('Choose a valid name font.');
+      error.status = 400;
+      throw error;
+    }
+    if (font && !profileLimits.nameFont) {
+      const error = new Error('Name fonts are for VIP+ and higher.');
+      error.status = 403;
+      throw error;
+    }
+    changes.nameFont = font;
+  }
+
+  if (changes.profileBanner !== undefined) {
+    const banner = changes.profileBanner === null ? '' : String(changes.profileBanner).trim();
+    if (banner && !/^\/api\/profile-banners\/[a-f0-9]{24}$/i.test(banner)) {
+      const error = new Error('Profile banner must be an uploaded image.');
+      error.status = 400;
+      throw error;
+    }
+    if (banner && !profileLimits.banner) {
+      const error = new Error('Profile banners are for MVP and higher.');
+      error.status = 403;
+      throw error;
+    }
+    changes.profileBanner = banner;
+  }
 
   if (changes.profileBackgroundSettings !== undefined) {
     const raw = changes.profileBackgroundSettings;
@@ -263,9 +556,17 @@ async function updateAccount(id, updates) {
       error.status = 400;
       throw error;
     }
-    if (!(await hasCosmetic(account.username, value))) {
-      const error = new Error('You do not own that cosmetic.');
-      error.status = 400;
+    const owned = await hasCosmetic(account.username, value);
+    const isThemeSlot = group === 'profileTheme';
+    let allowed = owned;
+    // Gold+ can use every profile theme without a shop purchase. VIP and up
+    // can use the rank-only theme without a purchase.
+    if (!allowed && isThemeSlot && profileLimits.allThemes) allowed = true;
+    if (!allowed && isThemeSlot && cosmetic.rankTheme && profileLimits.rankTheme) allowed = true;
+    if (!allowed) {
+      const rankLocked = isThemeSlot && cosmetic.rankTheme;
+      const error = new Error(rankLocked ? 'The rank theme is for VIP and higher.' : 'You do not own that cosmetic.');
+      error.status = rankLocked ? 403 : 400;
       throw error;
     }
   }
@@ -336,6 +637,23 @@ async function searchAccounts(query, limit = 20) {
   return records.map(publicSearchAccount);
 }
 
+// Crown labels for a list of usernames, keyed by lowercase username. Used to
+// show the time crown next to comment authors without exposing account rows.
+async function getCrownsForUsernames(usernames) {
+  const list = [...new Set((Array.isArray(usernames) ? usernames : []).map((name) => normalizeUsername(name)).filter(Boolean))].slice(0, 200);
+  if (!list.length) return {};
+  const accounts = await (await getAccountCollection()).find(
+    { username: { $in: list } },
+    { projection: { _id: 0, username: 1, rank: 1, rankSince: 1, planOverride: 1 } }
+  ).toArray();
+  const crowns = {};
+  for (const account of accounts) {
+    const crown = crownFor(account);
+    if (crown) crowns[account.username] = { tier: crown.tier, label: crown.label };
+  }
+  return crowns;
+}
+
 // Public profile data only: no email, no saved or liked lists, no settings.
 async function getPublicProfile(username) {
   const login = String(username || '').trim().toLowerCase();
@@ -356,11 +674,35 @@ async function getPublicProfile(username) {
     profileBackground: account.profileBackground || null,
     profileTheme: account.profileTheme || null,
     profileBackgroundSettings: account.profileBackgroundSettings || null,
+    nameFont: String(account.nameFont || ''),
+    profileBanner: String(account.profileBanner || ''),
     rank: getRank(account.rank),
     badges: getBadges(account.badges),
+    crown: crownFor(account),
     discoverable: account.discoverable !== false,
     createdAt: account.createdAt || null,
   };
 }
 
-module.exports = { AVATAR_COSMETICS, authenticateAccount, claimRankUpgrade, countPackFavorites, findAccountAdmin, getAccountById, getPublicProfile, registerAccount, releaseRankUpgrade, resetAccountPassword, searchAccounts, toggleAccountPack, updateAccount, updateAccountRank };
+module.exports = {
+  AVATAR_COSMETICS,
+  authenticateAccount,
+  claimRankUpgrade,
+  countPackFavorites,
+  findAccountAdmin,
+  getAccountById,
+  getCrownsForUsernames,
+  getPublicProfile,
+  grantCheckoutRank,
+  loginOrCreateClerkAccount,
+  profilePerksFor,
+  registerAccount,
+  releaseRankUpgrade,
+  resetAccountPassword,
+  revokeRankForOrder,
+  searchAccounts,
+  setPlanOverride,
+  toggleAccountPack,
+  updateAccount,
+  updateAccountRank,
+};

@@ -34,9 +34,11 @@ const {
 } = require('../src/services/packService');
 const { validateMcpack } = require('../src/services/mcpackValidator');
 const { findAccountByDiscordId } = require('../src/services/discordLink');
+const { getAccountById } = require('../src/services/accountService');
+const { limitsFor, planFor } = require('../src/services/entitlements');
 const { UPLOAD } = require('../src/config/limits');
 
-const MAX_FILE_SIZE = 100 * 1024 * 1024;
+// The pack file limit follows the linked Sakura account's plan.
 const MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024;
 
 // Use the public site URL for links in Discord. A localhost link is not useful
@@ -144,12 +146,8 @@ async function handleUpload(interaction) {
     `Upload attempt from Discord user ${interaction.user.id}: ${packAttachment.name || 'unnamed'} ` +
     `(${packAttachment.size} bytes, ${packAttachment.contentType || 'unknown type'})`
   );
-  if (packAttachment.size > MAX_FILE_SIZE) {
-    throw new Error('That file is too large. The maximum size is 100 MB.');
-  }
-
   // The upload belongs to the Sakura account linked to this Discord user, so
-  // the bot and the site share one allowance and one owner.
+  // the bot and the site share one allowance, one file size limit and one owner.
   const linkedAccount = await findAccountByDiscordId(interaction.user.id);
   if (!linkedAccount) {
     const base = siteBase();
@@ -158,6 +156,11 @@ async function handleUpload(interaction) {
       `Open ${base}/auth/discord, sign in, and link Discord. Then run /upload again.`
     );
     return;
+  }
+
+  const uploadLimits = limitsFor(planFor(await getAccountById(linkedAccount.accountId).catch(() => null)));
+  if (packAttachment.size > uploadLimits.uploadMaxMb * 1024 * 1024) {
+    throw new Error(`That file is too large. @${linkedAccount.username} has a ${uploadLimits.uploadMaxMb} MB upload limit for its plan.`);
   }
 
   const thumbnailAttachment = interaction.options.getAttachment('thumbnail');

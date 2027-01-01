@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en" class="dark"<% if (typeof themeId !== 'undefined' && themeId) { %> data-theme="<%= themeId %>"<% } %>>
+<head>
+  <%- include('partials/head') %>
+</head>
+<body class="pb-20">
+  <%- include('partials/nav', { active: 'shop' }) %>
+
+  <main class="mx-auto mt-8 max-w-xl px-4 sm:px-6 lg:px-8">
+    <span class="section-label">Shop order</span>
+    <% if (order.status === 'paid') { %>
+      <h1 class="page-title mt-3">Payment received</h1>
+      <p class="page-subtitle">Your <%= rankLabel %> rank is active on your account. The rank badge and its perks are ready to use.</p>
+    <% } else if (order.status === 'pending_payment') { %>
+      <h1 class="page-title mt-3">Payment pending</h1>
+      <p class="page-subtitle">We have not received the payment confirmation yet. This page updates after the provider confirms it.</p>
+    <% } else if (order.status === 'refunded') { %>
+      <h1 class="page-title mt-3">Payment refunded</h1>
+      <p class="page-subtitle">
+        <% if (order.refundReason === 'already_has_rank') { %>
+          You already had this rank or a higher one, so this payment was refunded.
+        <% } else { %>
+          This payment was refunded. Your rank did not change if it came from this order.
+        <% } %>
+      </p>
+    <% } else if (order.status === 'needs_review') { %>
+      <h1 class="page-title mt-3">Payment under review</h1>
+      <p class="page-subtitle">We are checking this payment before we apply the rank. Support will contact you if more information is needed.</p>
+    <% } else if (order.status === 'expired') { %>
+      <h1 class="page-title mt-3">Checkout expired</h1>
+      <p class="page-subtitle">This checkout timed out before a payment was made. You can start a new checkout from the shop.</p>
+    <% } else { %>
+      <h1 class="page-title mt-3">Checkout cancelled</h1>
+      <p class="page-subtitle">This checkout was cancelled. No rank was applied and no payment was taken.</p>
+    <% } %>
+
+    <% if (order.status === 'paid' && account && account.crown) { %>
+      <p class="mt-4 inline-flex items-center gap-2 rounded-full border border-yellow-400/30 bg-yellow-400/10 px-4 py-2 text-sm text-yellow-200">♛ Time crown: <%= account.crown.label %></p>
+    <% } %>
+
+    <section class="glass-card mt-6 p-6">
+      <dl class="space-y-3 text-sm">
+        <div class="flex items-center justify-between gap-4">
+          <dt class="text-gray-400">Rank</dt>
+          <dd class="font-semibold text-white"><%= rankLabel %></dd>
+        </div>
+        <div class="flex items-center justify-between gap-4">
+          <dt class="text-gray-400">Amount</dt>
+          <dd class="font-semibold text-white"><%= amountText %> <%= order.currency %></dd>
+        </div>
+        <div class="flex items-center justify-between gap-4">
+          <dt class="text-gray-400">Order</dt>
+          <dd class="font-mono text-xs text-gray-300"><%= order._id %></dd>
+        </div>
+        <div class="flex items-center justify-between gap-4">
+          <dt class="text-gray-400">Status</dt>
+          <dd class="font-semibold text-white"><%= order.status %></dd>
+        </div>
+        <% if (account && account.rank) { %>
+          <div class="flex items-center justify-between gap-4">
+            <dt class="text-gray-400">Current rank</dt>
+            <dd class="font-semibold text-white"><%= account.rank.label %></dd>
+          </div>
+        <% } %>
+      </dl>
+      <div class="mt-6 flex flex-wrap gap-3">
+        <a class="btn-primary rounded-full px-5 py-3" href="/profile">Open profile settings</a>
+        <a class="btn-secondary rounded-full px-5 py-3" href="/texture-packs/members">Open Members' vault</a>
+        <a class="btn-secondary rounded-full px-5 py-3" href="/shop">Back to the shop</a>
+      </div>
+    </section>
+  </main>
+
+  <%- include('partials/footer') %>
+  <script src="/js/main.js"></script>
+  <% if (order.status === 'pending_payment') { %>
+    <script>window.setTimeout(function () { window.location.reload(); }, 4000);</script>
+  <% } %>
+</body>
+</html>

@@ -101,6 +101,21 @@ app.use(session({
 // Cookie parser (required for CSRF cookie-based protection)
 app.use(cookieParser());
 
+// Payment webhooks verify a signature over the raw request body, so this route
+// sits before express.json() consumes the body. The handler checks the event
+// signature and only grants a rank after the payment event is verified.
+app.post('/api/webhooks/payments', express.raw({ type: 'application/json', limit: '1mb' }), async (req, res) => {
+  try {
+    const { processPaymentWebhook } = require('./src/services/rankCheckout');
+    const result = await processPaymentWebhook(req.body, req.headers);
+    res.json(result);
+  } catch (error) {
+    const status = Number(error && error.status) || 400;
+    if (status >= 500) console.error('Payment webhook failed:', error.message);
+    res.status(status).json({ error: status >= 500 ? 'Webhook processing failed.' : (error.message || 'Invalid webhook.') });
+  }
+});
+
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
@@ -275,7 +290,7 @@ app.get('/redeem', (req, res) => res.render('redeem', { title: 'Redeem a rank ke
 app.get('/donate', (req, res) => res.render('donate', { title: 'Donate for Donator', active: 'donate' }));
 
 // Protected pages that serve HTML (need CSRF for forms)
-app.get(['/admin', '/admin/overview', '/admin/collections', '/admin/activity', '/admin/balances', '/admin/shop'], requireAdmin, csrfProtection, (req, res) => res.sendFile(path.join(__dirname, 'html', 'adminPanel.html')));
+app.get(['/admin', '/admin/overview', '/admin/collections', '/admin/activity', '/admin/balances', '/admin/orders', '/admin/shop'], requireAdmin, csrfProtection, (req, res) => res.sendFile(path.join(__dirname, 'html', 'adminPanel.html')));
 app.get('/profile', requireAccount, csrfProtection, (req, res) => res.render('profile/settings', { title: 'Profile settings | Sakura', active: 'profile' }));
 
 // Expose CSRF token to templates for routes that have CSRF protection
@@ -333,6 +348,7 @@ if (!mongoConfigured && !firebaseConfigured) {
 
 const indexRouter = require('./routes/index');
 const packsRouter = require('./routes/packs');
+const hubsRouter = require('./routes/hubs');
 const uploadRouter = require('./routes/upload');
 const searchRouter = require('./routes/search');
 const discoverRouter = require('./routes/discover');
@@ -344,6 +360,7 @@ const publicProfileRouter = require('./routes/publicProfile');
 const favoritesRouter = require('./routes/favorites');
 const discordAuthRouter = require('./routes/discordAuth');
 const studioRouter = require('./routes/studio');
+const checkoutRouter = require('./routes/checkout');
 
 // Absolute origin used for canonical and social-preview URLs. Crawlers reject
 // relative og:image paths, and behind Render's proxy req.protocol needs trust proxy.
@@ -355,6 +372,7 @@ app.use((req, res, next) => {
 
 app.use('/', indexRouter);
 app.use('/packs', packsRouter);
+app.use('/texture-packs', hubsRouter);
 // The upload form is multipart, so the CSRF check must run after multer reads
 // the body. routes/upload.js applies csrfProtection on its own routes.
 app.use('/upload', uploadRouter);
@@ -374,6 +392,8 @@ app.use('/studio', studioRouter);
 app.use('/api', converterRouter);
 // Apply CSRF to API routes that need it (csrf-token, login, register), but skip webhook
 app.use('/api', apiCsrfProtection, apiRouter);
+// Order status page and the fake provider's test checkout pages.
+app.use('/', checkoutRouter);
 
 app.use((req, res) => {
   if (req.path.startsWith('/api/')) {

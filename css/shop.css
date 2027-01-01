@@ -115,8 +115,14 @@ body {
 .shop-buy { width: 100%; margin-top: auto; padding: 0.7rem; border: 0; border-radius: 0.6rem; background: linear-gradient(to right, #ec4899, #db2777); color: #fff; font-weight: 700; cursor: pointer; }
 .shop-buy:hover:not(:disabled), .shop-buy:focus-visible { background: linear-gradient(to right, #f472b6, #ec4899); transform: translateY(-1px); outline: 2px solid rgba(249, 168, 212, 0.55); outline-offset: 2px; }
 .shop-buy:disabled, .daily-claim:disabled { background: rgba(255, 255, 255, 0.1); color: #6b7280; cursor: not-allowed; }
+.shop-buy-alt { margin-top: 0; background: rgba(255, 255, 255, 0.06); color: #fff; border: 1px solid rgba(255, 255, 255, 0.18); }
+.shop-buy-alt:hover:not(:disabled), .shop-buy-alt:focus-visible { background: rgba(255, 255, 255, 0.12); }
 .shop-message { min-height: 1.3em; color: var(--shop-pink-light); font-size: 0.9rem; }
 .shop-message:empty { visibility: hidden; }
+.shop-plan { display: flex; flex-wrap: wrap; gap: 0.35rem 1.25rem; margin: 0 0 0.6rem; padding: 0.65rem 0.9rem; border: 1px solid var(--shop-border); border-radius: 0.75rem; background: rgba(255, 255, 255, 0.04); color: var(--shop-muted); font-size: 0.85rem; }
+.shop-plan:empty { display: none; }
+.shop-plan strong { color: var(--shop-ink); }
+.shop-plan-rule { margin: 0 0 0.9rem; color: var(--shop-muted); font-size: 0.8rem; }
 .redeem-form { display: grid; gap: 0.75rem; max-width: 34rem; margin-top: 1.5rem; }
 .redeem-form label { color: var(--shop-muted); font-size: 0.85rem; font-weight: 700; }
 .redeem-form input { width: 100%; padding: 0.75rem 0.85rem; border: 1px solid var(--shop-border); border-radius: 0.6rem; background: rgba(255, 255, 255, 0.05); color: var(--shop-ink); font: inherit; }

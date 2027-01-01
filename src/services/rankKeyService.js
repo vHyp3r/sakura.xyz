@@ -1,13 +1,15 @@
 const crypto = require('crypto');
 const { getAccountConnection } = require('./accountStore');
 
+const { PAID_TIERS } = require('./entitlements');
+
 const RANK_KEY_PATTERN = /^[A-Z0-9]{5}(?:-[A-Z0-9]{5}){2}$/;
-const RANKS = new Set(['donator', 'vip', 'mvp']);
+const RANKS = new Set(PAID_TIERS);
 const KEY_CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 
 function normalizeRank(rank) {
   const value = String(rank || '').trim().toLowerCase();
-  if (!RANKS.has(value)) throw new Error('That rank cannot be purchased.');
+  if (!RANKS.has(value)) throw new Error('That rank is not available.');
   return value;
 }
 

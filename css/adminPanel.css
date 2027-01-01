@@ -541,6 +541,12 @@ h1, h2, h3 { font-family: 'Space Grotesk', 'DM Sans', sans-serif; color: var(--t
 .shop-delete:hover { background: rgba(248, 113, 113, 0.2); }
 
 .row-actions { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.orders-panel { max-width: 1100px; }
+.order-id { color: var(--pink-light); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; }
+.order-note { color: var(--muted); font-size: 11px; }
+.plan-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.plan-current { margin: 14px 0 0; color: var(--body); font-size: 12px; }
+.plan-help { margin: 4px 0 0; color: var(--muted); font-size: 11px; }
 .shop-toggle {
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -557,6 +563,7 @@ h1, h2, h3 { font-family: 'Space Grotesk', 'DM Sans', sans-serif; color: var(--t
 .status-pill { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 600; }
 .status-pill.is-on { color: #6ee7b7; background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.25); }
 .status-pill.is-off { color: #fcd34d; background: rgba(251, 191, 36, 0.1); border: 1px solid rgba(251, 191, 36, 0.25); }
+.status-pill.is-neutral { color: #cbd5e1; background: rgba(148, 163, 184, 0.12); border: 1px solid rgba(148, 163, 184, 0.25); }
 .logout-button {
   width: calc(100% - 24px);
   margin: 10px 12px 0;

@@ -16,6 +16,8 @@
 		const settingsKey = 'sakura-profile-settings';
 		const appearanceKey = 'sakura-appearance';
 		let currentUsername = '';
+		let currentAccount = null;
+		let profilePerks = null;
 		const adminAccess = document.querySelector('#adminAccess');
 		const adminAccessButton = document.querySelector('#adminAccessButton');
 		const accountIdentity = document.querySelector('#accountIdentity');
@@ -28,6 +30,19 @@
 		const profileHeroAvatar = document.querySelector('#profileHeroAvatar');
 		const profileHeroCover = document.querySelector('#profileHeroCover');
 		const bannerInput = document.querySelector('#bannerInput');
+		const nameFontSelect = document.querySelector('#nameFont');
+		const profileBannerInput = document.querySelector('#profileBannerInput');
+		const profileBannerPreview = document.querySelector('#profileBannerPreview');
+		const profileBannerRemove = document.querySelector('#profileBannerRemove');
+		const perksStatus = document.querySelector('#perksStatus');
+		const perksPlanLabel = document.querySelector('#perksPlanLabel');
+		const nameFontHint = document.querySelector('#nameFontHint');
+		const profileBannerHint = document.querySelector('#profileBannerHint');
+		const NAME_FONT_CSS = {
+			serif: "Georgia, 'Times New Roman', serif",
+			mono: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+			rounded: "'Trebuchet MS', 'DM Sans', sans-serif"
+		};
 		const consoleName = document.querySelector('#consoleName');
 		const accountSearch = document.querySelector('#accountSearch');
 		const accountSearchResults = document.querySelector('#accountSearchResults');
@@ -372,7 +387,8 @@
 			renderBackgroundControls();
 
 			if (profileHeroCover) {
-				const banner = readStorage(bannerPhotoKey, '');
+				const serverBanner = currentAccount && currentAccount.profileBanner ? String(currentAccount.profileBanner) : '';
+				const banner = serverBanner || readStorage(bannerPhotoKey, '');
 				const defaultBanner = theme
 					? `linear-gradient(120deg, ${rgbaText(accentRgb, 0.8)}, ${rgbaText(accentRgb, 0.32)} 48%, rgba(8,12,14,.95)), repeating-linear-gradient(135deg, rgba(255,255,255,.06) 0 1px, transparent 1px 28px)`
 					: 'linear-gradient(120deg,rgba(236,72,153,.7),rgba(86,25,78,.6) 45%,rgba(8,12,14,.95)), repeating-linear-gradient(135deg,rgba(255,255,255,.06) 0 1px,transparent 1px 28px)';
@@ -943,6 +959,67 @@
 			}
 		};
 
+		const applyProfilePerks = (perks) => {
+			profilePerks = perks || null;
+			if (!profilePerks || !Array.isArray(profilePerks.themes)) return;
+			profilePerks.themes.forEach(theme => {
+				if (!theme || !theme.id) return;
+				if (!cosmeticCatalog[theme.id]) {
+					cosmeticCatalog[theme.id] = {
+						group: 'profileTheme',
+						label: theme.label || 'Rank theme',
+						accent: theme.accent,
+						soft: theme.soft,
+						rankTheme: Boolean(theme.rankTheme)
+					};
+				}
+				if (!ownedCosmetics.some(item => item.id === theme.id)) {
+					ownedCosmetics.push({
+						id: theme.id,
+						group: 'profileTheme',
+						label: (theme.label || 'Rank theme') + (theme.rankTheme ? ' · Rank' : ' · Plan'),
+						accent: theme.accent,
+						soft: theme.soft,
+						entitled: true
+					});
+				}
+			});
+		};
+
+		const setPerksStatus = (message) => {
+			if (perksStatus) perksStatus.textContent = message || '';
+		};
+
+		const renderPerkControls = () => {
+			const perks = profilePerks || {};
+			if (perksPlanLabel) perksPlanLabel.textContent = (perks.planLabel || (currentAccount && currentAccount.planLabel)) || 'Member';
+			const account = currentAccount || {};
+			if (nameFontSelect) {
+				nameFontSelect.value = account.nameFont || '';
+				nameFontSelect.disabled = !perks.nameFont;
+			}
+			if (nameFontHint) {
+				nameFontHint.textContent = perks.nameFont ? 'Included with your plan.' : 'Name fonts are for VIP+ and higher.';
+			}
+			if (profileBannerInput) profileBannerInput.disabled = !perks.banner;
+			if (profileBannerHint) {
+				profileBannerHint.textContent = perks.banner
+					? 'Resized to 1280 x 360. PNG, JPEG, WebP or GIF up to 8 MB.'
+					: 'Banners are for MVP and higher.';
+			}
+			const banner = account.profileBanner || '';
+			if (profileBannerPreview) {
+				if (banner) {
+					profileBannerPreview.src = banner;
+					profileBannerPreview.hidden = false;
+				} else {
+					profileBannerPreview.removeAttribute('src');
+					profileBannerPreview.hidden = true;
+				}
+			}
+			if (profileBannerRemove) profileBannerRemove.hidden = !banner;
+		};
+
 		const loadAccount = async () => {
 			const response = await fetch('/api/account/me');
 			const result = await response.json();
@@ -951,11 +1028,15 @@
 				return false;
 			}
 			const account = result.account;
+			currentAccount = account;
 			backgroundSettings = normalizeBackgroundSettings(account.profileBackgroundSettings);
 			currentUsername = String(account.username || '').trim().toLowerCase();
 			saveJson(storageKey, account);
 			const accountName = account.displayName || account.username;
-			if (profileHeroName) profileHeroName.textContent = accountName;
+			if (profileHeroName) {
+				profileHeroName.textContent = accountName;
+				profileHeroName.style.fontFamily = NAME_FONT_CSS[account.nameFont] || '';
+			}
 			if (profileHeroHandle) profileHeroHandle.textContent = `@${account.username}`;
 			const publicProfileLink = document.querySelector('#publicProfileLink');
 			if (publicProfileLink) {
@@ -964,7 +1045,7 @@
 			}
 			if (consoleName) consoleName.textContent = accountName;
 			if (accountRank && account.rank) {
-				accountRank.textContent = account.rank.label;
+				accountRank.textContent = account.crown ? '♛ ' + account.rank.label + ' · ' + account.crown.label + ' crown' : account.rank.label;
 				accountRank.style.backgroundColor = account.rank.color;
 			}
 			if (accountBadges) accountBadges.innerHTML = (account.badges || []).map((badge) => {
@@ -988,6 +1069,8 @@
 			if (accountIdentity) accountIdentity.textContent = `Signed in as ${account.email}`;
 			await loadCosmeticCatalog();
 			await loadServerPurchases();
+			applyProfilePerks(result.profilePerks);
+			renderPerkControls();
 			applyAppearance();
 			await loadDiscordLinks();
 			renderCosmetics();
@@ -1099,12 +1182,12 @@
 
 		logoutButton?.addEventListener('click', async () => {
 			await fetch('/api/account/logout', { method: 'POST' });
-			window.location.href = '/login';
+			window.location.href = '/login?logout=1';
 		});
 
 		heroLogoutButton?.addEventListener('click', async () => {
 			await fetch('/api/account/logout', { method: 'POST' });
-			window.location.href = '/login';
+			window.location.href = '/login?logout=1';
 		});
 
 		const chooseImage = (accept, maxSize, onLoad, message) => {
@@ -1141,6 +1224,90 @@
 				setStatus('Profile banner updated');
 			};
 			reader.readAsDataURL(file);
+		});
+
+		nameFontSelect?.addEventListener('change', async () => {
+			if (!currentAccount) return;
+			const value = nameFontSelect.value || '';
+			const previous = currentAccount.nameFont || '';
+			setPerksStatus('Saving name font…');
+			try {
+				const response = await fetch('/api/account/profile', {
+					method: 'PATCH',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ nameFont: value })
+				});
+				const result = await response.json().catch(() => ({}));
+				if (!response.ok) throw new Error(result.error || 'Could not save the name font.');
+				currentAccount = result.account || { ...currentAccount, nameFont: value };
+				if (profileHeroName) profileHeroName.style.fontFamily = NAME_FONT_CSS[currentAccount.nameFont] || '';
+				renderPerkControls();
+				setPerksStatus(currentAccount.nameFont ? 'Name font saved.' : 'Default name font restored.');
+			} catch (error) {
+				nameFontSelect.value = previous;
+				renderPerkControls();
+				setPerksStatus(error.message || 'Could not save the name font.');
+			}
+		});
+
+		profileBannerInput?.addEventListener('change', async () => {
+			const file = profileBannerInput.files && profileBannerInput.files[0];
+			if (!file) return;
+			if (!file.type.startsWith('image/')) {
+				profileBannerInput.value = '';
+				return setPerksStatus('Choose a PNG, JPEG, WebP or GIF image.');
+			}
+			if (file.size > 8 * 1024 * 1024) {
+				profileBannerInput.value = '';
+				return setPerksStatus('Choose a banner image under 8 MB.');
+			}
+			setPerksStatus('Uploading banner…');
+			profileBannerInput.disabled = true;
+			try {
+				const formData = new FormData();
+				formData.append('image', file);
+				const uploadResponse = await fetch('/api/account/profile/banner', { method: 'POST', body: formData });
+				const uploaded = await uploadResponse.json().catch(() => ({}));
+				if (!uploadResponse.ok) throw new Error(uploaded.error || 'Banner upload failed.');
+				const saveResponse = await fetch('/api/account/profile', {
+					method: 'PATCH',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ profileBanner: uploaded.url })
+				});
+				const saved = await saveResponse.json().catch(() => ({}));
+				if (!saveResponse.ok) throw new Error(saved.error || 'Could not save the banner.');
+				currentAccount = saved.account || { ...currentAccount, profileBanner: uploaded.url };
+				profileBannerInput.value = '';
+				renderPerkControls();
+				applyAppearance();
+				setPerksStatus('Profile banner saved.');
+			} catch (error) {
+				profileBannerInput.value = '';
+				renderPerkControls();
+				setPerksStatus(error.message || 'Banner upload failed.');
+			} finally {
+				profileBannerInput.disabled = !(profilePerks && profilePerks.banner);
+			}
+		});
+
+		profileBannerRemove?.addEventListener('click', async () => {
+			if (!currentAccount) return;
+			setPerksStatus('Removing banner…');
+			try {
+				const response = await fetch('/api/account/profile', {
+					method: 'PATCH',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ profileBanner: '' })
+				});
+				const result = await response.json().catch(() => ({}));
+				if (!response.ok) throw new Error(result.error || 'Could not remove the banner.');
+				currentAccount = result.account || { ...currentAccount, profileBanner: '' };
+				renderPerkControls();
+				applyAppearance();
+				setPerksStatus('Profile banner removed.');
+			} catch (error) {
+				setPerksStatus(error.message || 'Could not remove the banner.');
+			}
 		});
 
 		// Re-run the page-background cover whenever appearance already changed

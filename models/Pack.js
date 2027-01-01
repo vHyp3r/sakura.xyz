@@ -20,6 +20,34 @@ const packSchema = new mongoose.Schema(
     // that change still carry an inline `thumbnailData` string, which the
     // thumbnail route reads until scripts/migrate-thumbnails.js runs.
     thumbnailStorageId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    // Extra pictures for the pack page gallery. Each blob lives in the same
+    // packThumbnails GridFS bucket as the thumbnail. Only ids and names are
+    // stored here, so list queries stay small; the document whitelist in
+    // packService keeps this list out of pack cards.
+    galleryImages: {
+      type: [{
+        storageId: { type: mongoose.Schema.Types.ObjectId, required: true },
+        filename: { type: String, default: '' },
+        contentType: { type: String, default: 'image/jpeg' },
+        uploadedAt: { type: Date, default: Date.now },
+      }],
+      default: [],
+    },
+    // Short showcase videos for the pack preview. Each blob lives in the
+    // packVideos GridFS bucket; only ids and names are stored here.
+    galleryVideos: {
+      type: [{
+        storageId: { type: mongoose.Schema.Types.ObjectId, required: true },
+        filename: { type: String, default: '' },
+        contentType: { type: String, default: 'video/mp4' },
+        size: { type: Number, default: 0 },
+        uploadedAt: { type: Date, default: Date.now },
+      }],
+      default: [],
+    },
+    // The gallery picture the owner picked as the main image on the pack page.
+    // Empty means the thumbnail is the main image, as before.
+    mainImageStorageId: { type: mongoose.Schema.Types.ObjectId, default: null },
     file: { type: String, required: true },
     fileStorageId: { type: mongoose.Schema.Types.ObjectId, default: null },
     // Size of the stored archive, used for the per-account upload allowance.
@@ -39,9 +67,10 @@ const packSchema = new mongoose.Schema(
       type: [{
         accountId: String,
         value: Number,
-        // How much this vote counts, from the age of the voting account at the
-        // time of the vote. Votes written before this field existed count as 1.
-        weight: { type: Number, default: 1 },
+        // The day the voter's account was made. The weight of the vote comes
+        // from this date at read time, so a voter who stays counts more. A row
+        // with no date counts as a full vote.
+        voterCreatedAt: { type: Date, default: null },
         createdAt: { type: Date, default: Date.now },
       }],
       default: [],
@@ -63,6 +92,13 @@ const packSchema = new mongoose.Schema(
     },
     isPort: { type: Boolean, default: false },
     isRecolor: { type: Boolean, default: false },
+    // Who can download the pack: free for everyone, or members only through a
+    // weekly claim in the Members' vault. Paid packs are reserved for a later step.
+    access: {
+      type: String,
+      enum: ['free', 'members', 'paid'],
+      default: 'free',
+    },
     // Uploads start as pending and are hidden from the public library until a
     // moderator approves them. Packs created before moderation existed have no
     // status field and stay visible.
@@ -86,6 +122,10 @@ packSchema.index({
   resolution: 'text',
   uploader: 'text',
 });
+
+// Exact tag lookup: a text search tokenizes punctuation and stems words, so a
+// tag like "low-fire" or "1.21" needs its own index to match as written.
+packSchema.index({ tags: 1 });
 
 // Every public query filters on status first, so the status prefix lets MongoDB
 // serve the sort from the index instead of sorting the collection in memory.
@@ -124,16 +164,19 @@ const RATING_MAX = 5;
 // the list cannot skew a card.
 //
 // The sum and the count stay plain, so a card can say "3 ratings". The average
-// uses the weight on each row, so a new account moves it less than an old one.
-function summarizeRatings(ratings) {
+// weighs each row by the age of its voter at the moment of this write, so a new
+// account moves it less than an old one. The detail page works the same average
+// out again on each read, so the stored copy only lags until the next vote or
+// repair.
+function summarizeRatings(ratings, at = new Date()) {
   const list = (Array.isArray(ratings) ? ratings : []).filter((rating) => {
     const value = Number(rating && rating.value);
     return Number.isFinite(value) && value >= RATING_MIN && value <= RATING_MAX;
   });
   const count = list.length;
   const sum = list.reduce((total, rating) => total + Number(rating.value), 0);
-  const totalWeight = list.reduce((total, rating) => total + rowWeight(rating), 0);
-  const weightedSum = list.reduce((total, rating) => total + Number(rating.value) * rowWeight(rating), 0);
+  const totalWeight = list.reduce((total, rating) => total + rowWeight(rating, at), 0);
+  const weightedSum = list.reduce((total, rating) => total + Number(rating.value) * rowWeight(rating, at), 0);
   return {
     ratingSum: sum,
     ratingCount: count,
@@ -141,8 +184,8 @@ function summarizeRatings(ratings) {
   };
 }
 
-function writeRatingSummary(doc) {
-  const summary = summarizeRatings(doc.ratings);
+function writeRatingSummary(doc, at = new Date()) {
+  const summary = summarizeRatings(doc.ratings, at);
   doc.ratingSum = summary.ratingSum;
   doc.ratingCount = summary.ratingCount;
   doc.ratingAverage = summary.ratingAverage;

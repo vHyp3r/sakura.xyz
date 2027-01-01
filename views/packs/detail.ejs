@@ -2,7 +2,7 @@
 <html lang="en" class="dark"<% if (typeof themeId !== 'undefined' && themeId) { %> data-theme="<%= themeId %>"<% } %>>
 <head>
   <%- include('../partials/head') %>
-  <link rel="stylesheet" href="/css/studio.css?v=20261219a">
+  <link rel="stylesheet" href="/css/studio.css?v=20270101a">
   <% if (typeof noindex !== 'undefined' && noindex) { %><meta name="robots" content="noindex, nofollow"><% } %>
   <meta name="description" content="<%= share.description %>">
   <link rel="canonical" href="<%= share.url %>">
@@ -49,29 +49,63 @@
     <% } %>
 
     <div class="mt-6 grid gap-6 lg:grid-cols-2">
+      <%
+        // The main image comes first: the picture the owner picked, or the
+        // thumbnail when no gallery picture is picked. The thumbnail and the
+        // other gallery pictures follow it.
+        const extraGallery = (typeof gallery !== 'undefined' && Array.isArray(gallery)) ? gallery : [];
+        const mainId = (typeof mainImageId !== 'undefined' && mainImageId) ? String(mainImageId) : '';
+        const mainExtra = mainId ? extraGallery.find(function (image) { return image.id === mainId; }) : null;
+        const thumbSrc = thumbnailUrl(pack);
+        const orderedSources = mainExtra
+          ? [mainExtra.url, thumbSrc].concat(extraGallery.filter(function (image) { return image.id !== mainId; }).map(function (image) { return image.url; }))
+          : [thumbSrc].concat(extraGallery.map(function (image) { return image.url; }));
+        const galleryImages = orderedSources.map(function (src, index) {
+          return { src: src, alt: pack.name + ' screenshot' + (index ? ' ' + (index + 1) : '') };
+        });
+      %>
       <section aria-labelledby="galleryTitle">
         <h2 id="galleryTitle" class="sr-only">Preview</h2>
         <div class="overflow-hidden rounded-2xl border border-white/10 bg-white/5">
-          <img id="galleryMain" src="<%= thumbnailUrl(pack) %>"
-            alt="<%= pack.name %> screenshot" class="aspect-video w-full object-cover" width="800" height="450"
+          <img id="galleryMain" src="<%= galleryImages[0].src %>"
+            alt="<%= galleryImages[0].alt %>" class="aspect-video w-full object-cover" width="800" height="450"
             data-fallback="/images/default-thumbnail.svg">
         </div>
-        <div class="mt-3 flex gap-2" role="group" aria-label="Pack images">
-          <button type="button" data-gallery-src="<%= thumbnailUrl(pack) %>" aria-current="true"
-            class="h-14 w-20 shrink-0 overflow-hidden rounded-xl border-2 border-pink-400/70 transition-colors hover:border-pink-300">
-            <img src="<%= thumbnailUrl(pack) %>" alt="<%= pack.name %> image 1 of 1"
-              class="h-full w-full object-cover" width="80" height="56"
-              data-fallback="/images/default-thumbnail.svg">
-          </button>
+        <div class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Pack images">
+          <% galleryImages.forEach(function (image, index) { %>
+            <button type="button" data-gallery-src="<%= image.src %>"<%= index === 0 ? ' aria-current="true"' : ' aria-current="false"' %>
+              class="h-14 w-20 shrink-0 overflow-hidden rounded-xl border-2 <%= index === 0 ? 'border-pink-400/70' : 'border-white/10' %> transition-colors hover:border-pink-300"
+              aria-label="Show image <%= index + 1 %> of <%= galleryImages.length %>">
+              <img src="<%= image.src %>" alt="<%= pack.name %> image <%= index + 1 %> of <%= galleryImages.length %>"
+                class="h-full w-full object-cover" width="80" height="56" loading="lazy"
+                data-fallback="/images/default-thumbnail.svg">
+            </button>
+          <% }); %>
         </div>
         <p class="mt-3 text-xs text-gray-500">
-          1 image · <%= pack.resolution || 'Resolution not specified' %>
+          <%= galleryImages.length %> image<%= galleryImages.length === 1 ? '' : 's' %> · <%= pack.resolution || 'Resolution not specified' %>
         </p>
+        <% const packVideoList = (typeof videos !== 'undefined' && Array.isArray(videos)) ? videos : []; %>
+        <% if (packVideoList.length) { %>
+          <div class="mt-4" aria-labelledby="packVideosTitle">
+            <h3 id="packVideosTitle" class="text-sm font-semibold text-white">Videos</h3>
+            <div class="pack-video-grid mt-2">
+              <% packVideoList.forEach(function (video, index) { %>
+                <div class="pack-video-card">
+                  <video controls playsinline preload="metadata" src="<%= video.url %>" aria-label="<%= pack.name %> video <%= index + 1 %>"></video>
+                </div>
+              <% }); %>
+            </div>
+          </div>
+        <% } %>
       </section>
 
       <div>
         <div class="flex flex-wrap items-center gap-2">
           <span class="rounded-full border border-pink-400/20 bg-pink-500/10 px-3 py-1 text-xs font-medium uppercase tracking-wider text-pink-300"><%= pack.category || 'Texture pack' %></span>
+          <% if (pack.access === 'members') { %>
+            <span class="badge badge-pink">Members' vault</span>
+          <% } %>
           <% if (typeof isOwner !== 'undefined' && isOwner) { %>
             <span class="badge badge-pink">Your pack</span>
           <% } %>
@@ -81,6 +115,9 @@
 
         <p class="mt-2 text-sm text-gray-400">
           by <span class="font-medium text-gray-200"><%= pack.uploader || 'Anonymous' %></span>
+          <% if (typeof owner !== 'undefined' && owner && owner.crown) { %>
+            <span class="badge badge-neutral ml-1"><%= owner.rank ? owner.rank.label : 'Paid' %> · ♛ <%= owner.crown.label %> crown</span>
+          <% } %>
           · updated <%= new Date(pack.updatedAt || pack.createdAt).toLocaleDateString() %>
           · <%= pack.resolution || 'Bedrock' %>
         </p>
@@ -127,9 +164,24 @@
           </noscript>
         </div>
 
+        <%
+          const accessState = (typeof downloadAccess !== 'undefined' && downloadAccess) ? downloadAccess : { allowed: true, reason: 'free' };
+          const canDownloadNow = accessState.allowed;
+        %>
+        <% if (fileAvailable && accessState.reason === 'members_only') { %>
+          <p class="mt-4 rounded-xl border border-pink-400/20 bg-pink-500/10 px-4 py-3 text-sm text-pink-100">This pack is in the Members' vault. VIP+ and higher ranks can claim it with their weekly picks.</p>
+        <% } %>
         <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <% if (fileAvailable) { %>
+          <% if (fileAvailable && canDownloadNow) { %>
             <a class="btn-primary detail-download min-w-0 whitespace-nowrap rounded-full py-3 sm:flex-1" href="/packs/<%= pack._id %>/download">⇩ Download pack</a>
+          <% } else if (fileAvailable && accessState.reason === 'members_only') { %>
+            <% if (typeof signedIn !== 'undefined' && signedIn) { %>
+              <a class="btn-primary detail-download min-w-0 whitespace-nowrap rounded-full py-3 sm:flex-1" href="/texture-packs/members">♛ Claim in Members' vault</a>
+            <% } else { %>
+              <a class="btn-primary detail-download min-w-0 whitespace-nowrap rounded-full py-3 sm:flex-1" href="/login?returnTo=<%= encodeURIComponent('/packs/' + pack._id) %>">Sign in to claim</a>
+            <% } %>
+          <% } else if (fileAvailable && accessState.reason === 'purchase_required') { %>
+            <span class="flex min-w-0 items-center justify-center rounded-full border border-white/10 bg-white/5 px-4 py-3 text-sm text-gray-400 sm:flex-1">Paid pack · checkout coming soon</span>
           <% } else { %>
             <span class="flex min-w-0 items-center justify-center rounded-full border border-white/10 bg-white/5 px-4 py-3 text-sm text-gray-400 sm:flex-1">Download file unavailable</span>
           <% } %>
@@ -141,6 +193,7 @@
           <a class="st-btn small primary" href="/studio/preview/<%= pack._id %>">▶ Open 3D preview</a>
           <button class="st-btn small" type="button" data-add-bundle="<%= pack._id %>" data-pack-name="<%= pack.name %>" data-pack-image="<%= thumbnailUrl(pack) %>" data-pack-resolution="<%= pack.resolution || '' %>">+ Add to bundle</button>
           <a class="st-btn small" href="/studio/compare?ids=<%= pack._id %>">⇄ Compare</a>
+          <% if (isOwner) { %><a class="st-btn small" href="/studio/gallery?pack=<%= pack._id %>">🖼 Manage gallery</a><% } %>
         </div>
         <div class="collection-add">
           <label class="sr-only" for="collectionSelect">Choose a collection</label>
@@ -223,6 +276,13 @@
             <label class="block">
               <span class="field-label">Java pack (.zip)</span>
               <input class="field-input" name="javaFile" type="file" accept=".zip">
+            </label>
+            <label class="block">
+              <span class="field-label">Access</span>
+              <select class="field-input" name="access">
+                <option value="free"<%= (pack.access || 'free') === 'free' ? ' selected' : '' %>>Free for everyone</option>
+                <option value="members"<%= pack.access === 'members' ? ' selected' : '' %>>Members' vault (VIP+ and higher ranks)</option>
+              </select>
             </label>
             <button type="submit" class="btn-primary w-full rounded-full">Save pack details</button>
             <p class="text-sm text-pink-300" id="packEditStatus" aria-live="polite"></p>
@@ -334,12 +394,18 @@
   <%# Inside the iOS app a download goes to the app, then to Minecraft. %>
   <script src="/js/native-pack.js?v=20261216b"></script>
   <script>
-    // Gallery: one thumbnail per image. More images add more buttons.
+    // Gallery: the thumbnail plus any pictures the owner added. A click swaps
+    // the large image and moves the accent border to the chosen thumbnail.
     const galleryButtons = document.querySelectorAll('[data-gallery-src]');
     galleryButtons.forEach((button) => {
       button.addEventListener('click', () => {
         document.querySelector('#galleryMain').src = button.dataset.gallerySrc;
-        galleryButtons.forEach((item) => item.setAttribute('aria-current', item === button ? 'true' : 'false'));
+        galleryButtons.forEach((item) => {
+          const current = item === button;
+          item.setAttribute('aria-current', current ? 'true' : 'false');
+          item.classList.toggle('border-pink-400/70', current);
+          item.classList.toggle('border-white/10', !current);
+        });
       });
     });
 

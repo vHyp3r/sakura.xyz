@@ -4,6 +4,19 @@
 (function () {
   var BUNDLE_KEY = 'sakura_bundle_v1';
   var MAX_BUNDLE = 12;
+  var BUNDLE_CAP = 100;
+
+  // The bundle limit follows the account plan. Signed-out visitors keep the
+  // member limit; a plan with no bundle limit uses the server's hard cap.
+  fetch('/api/account/me', { cache: 'no-store' }).then(function (response) {
+    return response.ok ? response.json() : null;
+  }).then(function (data) {
+    if (!data || !data.authenticated || !data.account || !data.account.limits) return;
+    var limit = data.account.limits.bundlePacks;
+    if (limit === null || limit === undefined) MAX_BUNDLE = BUNDLE_CAP;
+    else if (Number(limit) > 0) MAX_BUNDLE = Math.min(BUNDLE_CAP, Number(limit));
+    if (document.getElementById('bundleList')) renderBundle();
+  }).catch(function () { /* the member limit stays */ });
 
   function statusFor(element) {
     var scope = element && element.closest ? element.closest('section, .studio-card') : null;
@@ -146,7 +159,7 @@
         id: button.getAttribute('data-pack-id') || button.getAttribute('data-add-bundle'),
         name: button.getAttribute('data-pack-name'), image: button.getAttribute('data-pack-image'), resolution: button.getAttribute('data-pack-resolution')
       }]);
-      if (result.full && !result.added) showStatus(button, 'Your bundle is full (12 packs).', 'error');
+      if (result.full && !result.added) showStatus(button, 'Your bundle is full (' + MAX_BUNDLE + ' packs).', 'error');
       else if (!result.added) showStatus(button, 'That pack is already in your bundle.', 'ok');
       else {
         showStatus(button, 'Added to your bundle. ' + bundleCount() + ' of ' + MAX_BUNDLE + ' selected.', 'ok');
@@ -168,7 +181,7 @@
         } catch (error) { /* skip an unavailable pack */ }
       }
       var result = addBundleItems(items);
-      showStatus(button, result.added ? 'Added ' + result.added + ' pack' + (result.added === 1 ? '' : 's') + ' to your bundle.' : (result.full ? 'Your bundle is full (12 packs).' : 'Those packs are already in your bundle.'), result.added ? 'ok' : 'error');
+      showStatus(button, result.added ? 'Added ' + result.added + ' pack' + (result.added === 1 ? '' : 's') + ' to your bundle.' : (result.full ? 'Your bundle is full (' + MAX_BUNDLE + ' packs).' : 'Those packs are already in your bundle.'), result.added ? 'ok' : 'error');
     });
   });
 
@@ -582,7 +595,10 @@
           button.addEventListener('click', function () {
             if (ids.length >= 4) return;
             ids.push(String(pack.id));
-            window.location.href = '/studio/compare?ids=' + encodeURIComponent(ids.join(','));
+            // Keep the current pair and 3D switches while adding a pack.
+            var url = new URL(window.location.href);
+            url.searchParams.set('ids', ids.join(','));
+            window.location.href = url.pathname + url.search + url.hash;
           });
           suggestions.appendChild(button);
         });

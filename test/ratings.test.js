@@ -280,14 +280,80 @@ test('a new account moves the average less than an old one', async () => {
   assert.equal(stored.ratingAverage, 4.2, 'the stored average must weigh the votes');
 
   const rows = await storedRatings(pack._id);
-  const weights = rows.map((row) => Number(row.weight)).sort((a, b) => a - b);
-  assert.deepEqual(weights, [0.25, 1], 'each row must keep the weight of its vote');
+  assert.ok(rows.every((row) => row.voterCreatedAt), 'each row must keep the day its voter joined');
+  assert.ok(rows.every((row) => row.weight === undefined), 'a row must not keep a frozen weight');
 
-  // The guard works the weighted average out again when a row changes.
+  // The guard works the weighted average out again when a voter date changes.
   const rowIndex = rows.findIndex((row) => String(row.accountId) === String(newAccount._id));
-  await Pack.updateOne({ _id: pack._id }, { $set: { [`ratings.${rowIndex}.weight`]: 1 } });
+  await Pack.updateOne(
+    { _id: pack._id },
+    { $set: { [`ratings.${rowIndex}.voterCreatedAt`]: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000) } }
+  );
   const guarded = await Pack.findById(pack._id).lean();
-  assert.equal(guarded.ratingAverage, 3, 'an equal weight must give the plain average');
+  assert.equal(guarded.ratingAverage, 3, 'a voter of 90 days must count as a full vote');
+});
+
+test('a vote counts more as its voter stays, without a new vote', async () => {
+  const pack = await createPack('Vote grows');
+  const oldAccount = await createAccount();
+  const newAccount = await createAccount();
+
+  await (await getAccountCollection()).updateOne(
+    { username: oldAccount.username },
+    { $set: { createdAt: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000) } }
+  );
+
+  await rate(oldAccount, pack._id, 5);
+  const voted = await rate(newAccount, pack._id, 1);
+  assert.equal(voted.res.body.average, 4.2, 'the new vote must count for a quarter');
+
+  const today = summarizeRatings(await getPackById(String(pack._id)), newAccount._id);
+  assert.equal(today.average, 4.2, 'the vote must still count for a quarter on the day it is cast');
+
+  // The voter stays. No second vote is cast, so the same row must count more
+  // once the account behind it is 30 days old.
+  const later = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  const reread = summarizeRatings(await getPackById(String(pack._id)), newAccount._id, later);
+  assert.equal(reread.average, 3, 'the read must weigh the vote by the age of its voter');
+  assert.equal(reread.count, 2, 'the count must not change');
+  assert.equal(reread.value, 1, 'the viewer must still see their own value');
+
+  // The stored copy on a card moves only when a vote or a repair writes it.
+  const stored = await Pack.findById(pack._id).lean();
+  assert.equal(stored.ratingAverage, 4.2);
+});
+
+test('the repair gives an old vote the date of its voter', async () => {
+  const fresh = await createAccount();
+  // A raw insert, so the pack keeps the state the old code left behind: a vote
+  // with no voter date, and a vote that still holds a frozen weight.
+  const { insertedIds } = await Pack.collection.insertMany([
+    {
+      name: 'Old vote',
+      file: 'gridfs:test',
+      status: 'approved',
+      ratings: [
+        { accountId: String(fresh._id), value: 1 },
+        { accountId: '66554433221100aabbccddee', value: 5, weight: 0.25 },
+      ],
+    },
+  ]);
+  const id = Object.values(insertedIds)[0];
+
+  const report = await rebuildPackRatings({ apply: true });
+
+  assert.ok(report.dated >= 1, 'the voter date must be filled from the account');
+  const rows = (await Pack.findById(id).lean()).ratings || [];
+  assert.equal(rows.length, 2);
+  const mine = rows.find((row) => String(row.accountId) === String(fresh._id));
+  assert.ok(mine.voterCreatedAt, 'the old vote must carry the account date now');
+  assert.equal(mine.weight, undefined, 'the frozen weight must be gone');
+
+  const stored = await Pack.findById(id).lean();
+  assert.equal(stored.ratingCount, 2, 'the count stays plain');
+  // 1 at a quarter and 5 at full weight: 5.25 / 1.25 = 4.2. The voter with no
+  // account record keeps a full vote.
+  assert.equal(stored.ratingAverage, 4.2);
 });
 
 test('a vote of zero takes the rating back', async () => {

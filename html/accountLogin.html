@@ -21,32 +21,114 @@
       color:var(--text); font:15px/1.5 'DM Sans', system-ui, -apple-system, sans-serif;
     }
     main { width:min(420px,100%); padding:32px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 24px 80px rgba(0,0,0,.45); backdrop-filter:blur(18px) }
-    h1 { margin:0 0 6px; font:700 28px 'Space Grotesk', 'DM Sans', sans-serif; letter-spacing:-.02em; color:#fff }
-    p { margin:0 0 25px; color:var(--muted) }
-    label { display:block; margin-top:15px; color:var(--muted); font-size:13px; font-weight:700 }
-    input { width:100%; margin-top:6px; padding:12px; border:1px solid var(--line); border-radius:8px; background:rgba(255,255,255,.04); color:#f3f4f6; font:inherit; outline:none; transition:border-color .2s, box-shadow .2s }
-    input:focus { border-color:rgba(244,114,182,.6); box-shadow:0 0 0 3px rgba(236,72,153,.15) }
-    button { width:100%; margin-top:24px; padding:12px; border:0; border-radius:8px; background-image:linear-gradient(to right,#ec4899,#db2777); color:#fff; font:inherit; font-weight:700; cursor:pointer; box-shadow:0 10px 25px rgba(236,72,153,.25); transition:transform .2s }
-    button:hover:not(:disabled) { background-image:linear-gradient(to right,#f472b6,#ec4899); transform:translateY(-1px) }
-    button:disabled { opacity:.6; cursor:wait }
+    #clerkAuth > h1, #passwordAuth > h1 { margin:0 0 6px; font:700 28px 'Space Grotesk', 'DM Sans', sans-serif; letter-spacing:-.02em; color:#fff }
+    #clerkAuth > p, #passwordAuth > p { margin:0 0 25px; color:var(--muted) }
+    #accountForm label { display:block; margin-top:15px; color:var(--muted); font-size:13px; font-weight:700 }
+    #accountForm input { width:100%; margin-top:6px; padding:12px; border:1px solid var(--line); border-radius:8px; background:rgba(255,255,255,.04); color:#f3f4f6; font:inherit; outline:none; transition:border-color .2s, box-shadow .2s }
+    #accountForm input:focus { border-color:rgba(244,114,182,.6); box-shadow:0 0 0 3px rgba(236,72,153,.15) }
+    #accountForm button { width:100%; margin-top:24px; padding:12px; border:0; border-radius:8px; background-image:linear-gradient(to right,#ec4899,#db2777); color:#fff; font:inherit; font-weight:700; cursor:pointer; box-shadow:0 10px 25px rgba(236,72,153,.25); transition:transform .2s }
+    #accountForm button:hover:not(:disabled) { background-image:linear-gradient(to right,#f472b6,#ec4899); transform:translateY(-1px) }
+    #accountForm button:disabled { opacity:.6; cursor:wait }
     .switch { margin-top:20px; text-align:center; font-size:13px; color:var(--muted) }
-    a { color:var(--accent-text); cursor:pointer; text-decoration:none; transition:color .2s }
-    a:hover { color:#fbcfe8; text-decoration:underline }
+    .switch a { color:var(--accent-text); cursor:pointer; text-decoration:none; transition:color .2s }
+    .switch a:hover { color:#fbcfe8; text-decoration:underline }
     .error { min-height:21px; margin:13px 0 0; color:var(--error); font-size:13px }
+    .clerk-mount { margin:8px 0 0; min-height:120px; }
+    .clerk-mount .cl-rootBox, .clerk-mount .cl-cardBox { width:100%; }
+    .clerk-loading { margin:18px 0; color:var(--muted); font-size:13px; }
   </style>
 <style>[hidden]{display:none!important}</style>
 </head>
-<body><main><h1 id="title">Welcome back</h1><p id="subtitle">Sign in to your own Sakura account.</p><form id="accountForm"><label id="usernameLabel">Username or email<input name="username" autocomplete="username" required></label><label id="emailLabel" hidden>Email<input name="email" type="email" autocomplete="email"></label><label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label><button id="submit" type="submit">Sign in</button><div class="error" id="error" role="alert"></div></form><div class="switch"><span id="switchText">New here?</span> <a id="switchMode">Create an account</a></div></main>
+<body>
+<main>
+  <div id="clerkAuth" hidden>
+    <h1>Welcome to Sakura</h1>
+    <p>Sign in or create your account with Apple, Google, GitHub, Microsoft, email, or another option.</p>
+    <div id="clerkMount" class="clerk-mount"><p class="clerk-loading">Loading sign-in options...</p></div>
+    <div class="error" id="clerkError" role="alert"></div>
+    <div class="switch"><a id="usePasswordLink" href="#">Use Sakura username and password instead</a></div>
+  </div>
+  <div id="passwordAuth">
+    <h1 id="title">Welcome back</h1>
+    <p id="subtitle">Sign in to your own Sakura account.</p>
+    <form id="accountForm">
+      <label id="usernameLabel">Username or email<input name="username" autocomplete="username" required></label>
+      <label id="emailLabel" hidden>Email<input name="email" type="email" autocomplete="email"></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label>
+      <button id="submit" type="submit">Sign in</button>
+      <div class="error" id="error" role="alert"></div>
+    </form>
+    <div class="switch"><span id="switchText">New here?</span> <a id="switchMode">Create an account</a></div>
+    <div class="switch" id="clerkSwitch" hidden><a id="useClerkLink" href="#">Sign in with Apple, Google, GitHub, Microsoft, or another option</a></div>
+  </div>
+</main>
 <script>
-  const form = document.querySelector('#accountForm'); const error = document.querySelector('#error'); const params = new URLSearchParams(location.search); let register = false;
-  const render = () => { document.querySelector('#title').textContent = register ? 'Create your account' : 'Welcome back'; document.querySelector('#subtitle').textContent = register ? 'Your profile will be saved to your account.' : 'Sign in to your own Sakura account.'; document.querySelector('#emailLabel').hidden = !register; document.querySelector('#emailLabel input').required = register; document.querySelector('#submit').textContent = register ? 'Create account' : 'Sign in'; document.querySelector('#switchText').textContent = register ? 'Already have an account?' : 'New here?'; document.querySelector('#switchMode').textContent = register ? 'Sign in' : 'Create an account'; };
+(function () {
+  const params = new URLSearchParams(location.search);
+  const passwordAuth = document.querySelector('#passwordAuth');
+  const clerkAuth = document.querySelector('#clerkAuth');
+  const clerkMount = document.querySelector('#clerkMount');
+  const clerkError = document.querySelector('#clerkError');
+  const clerkSwitch = document.querySelector('#clerkSwitch');
+  const form = document.querySelector('#accountForm');
+  const error = document.querySelector('#error');
+  let register = params.get('mode') === 'signup';
+  let clerkConfig = null;
+  let clerkInstance = null;
+  let clerkListenerAdded = false;
+  let exchangeInFlight = false;
+
+  const safeReturnTo = () => {
+    const value = params.get('returnTo') || '';
+    // Only same-origin paths: a leading // would redirect off-site. Never send
+    // the user back to /login, which would start the sign-in flow again.
+    if (!/^\/(?!\/)/.test(value)) return '/profile';
+    const path = value.split('?')[0];
+    if (path === '/login' || path.startsWith('/login/')) return '/profile';
+    return value;
+  };
+
+  const render = () => {
+    document.querySelector('#title').textContent = register ? 'Create your account' : 'Welcome back';
+    document.querySelector('#subtitle').textContent = register ? 'Your profile will be saved to your account.' : 'Sign in to your own Sakura account.';
+    document.querySelector('#emailLabel').hidden = !register;
+    document.querySelector('#emailLabel input').required = register;
+    document.querySelector('#submit').textContent = register ? 'Create account' : 'Sign in';
+    document.querySelector('#switchText').textContent = register ? 'Already have an account?' : 'New here?';
+    document.querySelector('#switchMode').textContent = register ? 'Sign in' : 'Create an account';
+  };
+
+  const showPassword = (show) => {
+    passwordAuth.hidden = !show;
+    clerkAuth.hidden = show;
+    if (clerkSwitch) clerkSwitch.hidden = !show || !clerkConfig || !clerkConfig.clerkEnabled;
+  };
+
+  const showClerkError = (message) => {
+    if (clerkError) clerkError.textContent = message || '';
+  };
+
+  async function readCsrfToken() {
+    const tokenResponse = await fetch('/api/csrf-token', { cache: 'no-store' });
+    const result = await tokenResponse.json();
+    return result.csrfToken;
+  }
+
   document.querySelector('#switchMode').onclick = () => { register = !register; render(); };
+  document.querySelector('#usePasswordLink')?.addEventListener('click', (event) => {
+    event.preventDefault();
+    showPassword(true);
+  });
+  document.querySelector('#useClerkLink')?.addEventListener('click', (event) => {
+    event.preventDefault();
+    startClerk();
+  });
+
   form.onsubmit = async (event) => {
     event.preventDefault();
     error.textContent = '';
     try {
-      const tokenResponse = await fetch('/api/csrf-token', { cache: 'no-store' });
-      const { csrfToken } = await tokenResponse.json();
+      const csrfToken = await readCsrfToken();
       const response = await fetch(register ? '/api/account/register' : '/api/account/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
@@ -54,12 +136,137 @@
       });
       const result = await response.json();
       if (!response.ok) { error.textContent = result.error || 'Unable to continue.'; return; }
-      const returnTo = params.get('returnTo') || '';
-      // Only same-origin paths: a leading // would redirect off-site.
-      location.href = /^\/(?!\/)/.test(returnTo) ? returnTo : '/profile';
+      location.href = safeReturnTo();
     } catch (loginError) {
       error.textContent = loginError.message || 'Unable to continue.';
     }
   };
+
+  const loadScript = (src, attributes = {}) => new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = true;
+    Object.entries(attributes).forEach(([name, value]) => script.setAttribute(name, value));
+    script.onload = resolve;
+    script.onerror = () => reject(new Error('Could not load Clerk. Use your Sakura password instead.'));
+    document.head.appendChild(script);
+  });
+
+  const CLERK_APPEARANCE = {
+    variables: {
+      colorPrimary: '#ec4899',
+      colorBackground: 'transparent',
+      colorText: '#f9fafb',
+      colorTextSecondary: '#9ca3af',
+      colorInputBackground: 'rgba(255,255,255,.04)',
+      colorInputText: '#f3f4f6',
+      colorNeutral: '#f9fafb',
+      borderRadius: '8px',
+      fontFamily: "'DM Sans', system-ui, -apple-system, sans-serif",
+    },
+    elements: {
+      card: 'background: transparent; box-shadow: none; border: 0; padding: 0;',
+    },
+  };
+
+  async function exchangeClerkSession(clerk) {
+    if (exchangeInFlight || !clerk || !clerk.session) return;
+    exchangeInFlight = true;
+    showClerkError('');
+    try {
+      const token = await clerk.session.getToken();
+      if (!token) throw new Error('Clerk did not return a session token.');
+      const csrfToken = await readCsrfToken();
+      const response = await fetch('/api/account/clerk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+        body: JSON.stringify({ token }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Could not finish sign in.');
+      location.href = safeReturnTo();
+    } catch (err) {
+      exchangeInFlight = false;
+      showClerkError(err.message || 'Could not finish sign in.');
+    }
+  }
+
+  async function loadClerk() {
+    if (clerkInstance) return clerkInstance;
+    const api = clerkConfig.frontendApi;
+    await loadScript(`https://${api}/npm/@clerk/ui@1/dist/ui.browser.js`, { crossorigin: 'anonymous' });
+    await loadScript(`https://${api}/npm/@clerk/clerk-js@6/dist/clerk.browser.js`, {
+      crossorigin: 'anonymous',
+      'data-clerk-publishable-key': clerkConfig.publishableKey,
+    });
+    let clerk = window.Clerk;
+    if (clerk && typeof clerk.load !== 'function' && typeof clerk === 'function') {
+      try { clerk = new clerk(clerkConfig.publishableKey); } catch (_) { /* fall through to the error below */ }
+    }
+    if (!clerk || typeof clerk.load !== 'function') throw new Error('Clerk did not start. Use your Sakura password instead.');
+    const ui = window.__internal_ClerkUICtor ? { ClerkUI: window.__internal_ClerkUICtor } : undefined;
+    await clerk.load({ ...(ui ? { ui } : {}), appearance: CLERK_APPEARANCE });
+    clerkInstance = clerk;
+    return clerk;
+  }
+
+  async function startClerk() {
+    if (!clerkConfig || !clerkConfig.clerkEnabled) return;
+    showPassword(false);
+    showClerkError('');
+    if (clerkMount && !clerkInstance) clerkMount.innerHTML = '<p class="clerk-loading">Loading sign-in options...</p>';
+    try {
+      const clerk = await loadClerk();
+      if (params.get('logout') === '1' && clerk.isSignedIn) {
+        await clerk.signOut();
+        params.delete('logout');
+        window.history.replaceState({}, '', location.pathname + (params.toString() ? `?${params.toString()}` : ''));
+      }
+      if (clerk.isSignedIn || clerk.session) {
+        await exchangeClerkSession(clerk);
+        return;
+      }
+      const redirectUrl = `${location.origin}/login?returnTo=${encodeURIComponent(safeReturnTo())}`;
+      const baseUrl = `${location.origin}/login`;
+      const props = {
+        signInUrl: baseUrl,
+        signUpUrl: `${baseUrl}?mode=signup`,
+        forceRedirectUrl: redirectUrl,
+        fallbackRedirectUrl: redirectUrl,
+        appearance: CLERK_APPEARANCE,
+      };
+      if (clerkMount) {
+        clerkMount.replaceChildren();
+        if (params.get('mode') === 'signup') clerk.mountSignUp(clerkMount, props);
+        else clerk.mountSignIn(clerkMount, props);
+      }
+      if (!clerkListenerAdded) {
+        clerkListenerAdded = true;
+        clerk.addListener((resources) => {
+          if (resources && resources.session) exchangeClerkSession(clerk);
+        });
+      }
+    } catch (err) {
+      showClerkError(err.message || 'Could not start Clerk sign-in.');
+      showPassword(true);
+    }
+  }
+
   render();
-</script></body></html>
+
+  (async () => {
+    try {
+      const response = await fetch('/api/auth/config', { cache: 'no-store' });
+      clerkConfig = response.ok ? await response.json() : null;
+    } catch (_) {
+      clerkConfig = null;
+    }
+    if (clerkConfig && clerkConfig.clerkEnabled) {
+      showPassword(false);
+      await startClerk();
+    }
+  })();
+})();
+</script>
+</body>
+</html>

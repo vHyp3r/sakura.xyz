@@ -86,7 +86,10 @@
     items.forEach((comment) => {
       const element = document.createElement('article');
       element.className = 'pack-comment';
-      element.innerHTML = `<strong>${escapeHtml(comment.username)}</strong><time>${new Date(comment.createdAt).toLocaleDateString()}</time><p>${escapeHtml(comment.body)}</p>`;
+      const crown = comment.crown && comment.crown.label
+        ? ` <span class="badge badge-neutral">♛ ${escapeHtml(comment.crown.label)} crown</span>`
+        : '';
+      element.innerHTML = `<strong>${escapeHtml(comment.username)}${crown}</strong><time>${new Date(comment.createdAt).toLocaleDateString()}</time><p>${escapeHtml(comment.body)}</p>`;
       comments.appendChild(element);
     });
   };

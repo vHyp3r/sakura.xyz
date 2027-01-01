@@ -27,16 +27,20 @@
     const bestDownloads = bestIndex('downloads', 'max');
     const bestRating = bestIndex('rating', 'max');
     const bestTextures = bestIndex('textures', 'max');
+    const idOf = function (row) { return String(row.pack._id); };
+    const leftRow = rows.find(function (row) { return idOf(row) === leftId; }) || rows[0];
+    const rightRow = rows.find(function (row) { return idOf(row) === rightId && row !== leftRow; }) || rows.find(function (row) { return row !== leftRow; });
   %>
 <!doctype html>
 <html lang="en" class="dark">
 <head>
   <%- include('../partials/head') %>
-  <link rel="stylesheet" href="/css/studio.css?v=20261220d">
+  <link rel="stylesheet" href="/css/studio.css?v=20261221b">
 </head>
 <body class="pb-20">
   <%- include('../partials/nav', { active: 'studio' }) %>
   <main class="studio-page">
+    <% if (rows.length > 1) { %><a class="st-skip" href="#compareTable">Skip the 3D comparison to the table</a><% } %>
     <div class="studio-top">
       <div>
         <p class="studio-kicker">Studio · Side-by-side</p>
@@ -48,15 +52,28 @@
     <%- include('../partials/studio-nav', { studioTab: 'compare' }) %>
 
     <% if (rows.length > 1) {
-         const leftPack = rows[0].pack;
-         const rightPack = rows[1].pack;
+         const leftPack = leftRow.pack;
+         const rightPack = rightRow.pack;
     %>
     <section class="studio-card compare-visual" id="compareVisual" data-pack-left="<%= leftPack._id %>" data-pack-right="<%= rightPack._id %>" data-pack-left-name="<%= leftPack.name %>" data-pack-right-name="<%= rightPack.name %>">
       <div class="studio-card-head">
         <div>
           <h2>3D scene comparison</h2>
-          <p>Same scene, same angle, with each pack's real textures where the archive has them. Pick a scene, then change the skin, armour material, or held items for both sides. Drag the slider to reveal each side.<% if (rows.length > 2) { %> Showing the first two packs in your list. Remove a pack above or below to change the pair.<% } %></p>
+          <p>Same scene, same angle, with each pack's real textures where the archive has them. Pick a scene, then change the skin, armour material, or held items for both sides. Drag the slider or the stage to compare. You can also drag the stage or use the left and right arrow keys to turn both models.<% if (rows.length > 2) { %> Choose which two packs the 3D view shows below.<% } %></p>
         </div>
+      </div>
+      <div class="compare-pair" role="group" aria-label="3D comparison pair">
+        <label class="compare-pair-field">Left side
+          <select class="st-select" data-compare-left aria-label="Pack on the left side">
+            <% rows.forEach(function (row) { const pid = String(row.pack._id); %><option value="<%= pid %>" <%= pid === leftId ? 'selected' : '' %>><%= row.pack.name %></option><% }); %>
+          </select>
+        </label>
+        <button class="st-btn small" type="button" data-compare-swap>Swap sides</button>
+        <label class="compare-pair-field">Right side
+          <select class="st-select" data-compare-right aria-label="Pack on the right side">
+            <% rows.forEach(function (row) { const pid = String(row.pack._id); %><option value="<%= pid %>" <%= pid === rightId ? 'selected' : '' %>><%= row.pack.name %></option><% }); %>
+          </select>
+        </label>
       </div>
       <div class="compare-controls">
         <div class="compare-control" role="group" aria-label="Compare scene">
@@ -91,21 +108,42 @@
           <button class="st-btn small" type="button" data-compare-held="more" aria-pressed="false">More</button>
         </div>
       </div>
-      <div class="compare-visual-stage" id="compareVisualStage" style="--compare-split: 50%;">
+      <div class="compare-visual-stage" id="compareVisualStage" tabindex="0" role="group" aria-label="3D comparison of <%= leftPack.name %> on the left and <%= rightPack.name %> on the right. Drag or use the left and right arrow keys to turn both models." style="--compare-split: 50%;">
         <canvas id="compareLeftCanvas" aria-label="3D scene with <%= leftPack.name %> textures"></canvas>
         <canvas id="compareRightCanvas" aria-label="3D scene with <%= rightPack.name %> textures"></canvas>
         <div class="compare-visual-divider" aria-hidden="true"></div>
       </div>
       <div class="compare-visual-legend">
-        <span><b><%= leftPack.name %></b> · left pack</span>
-        <span>right pack · <b><%= rightPack.name %></b></span>
+        <div class="compare-legend-side">
+          <span><b><%= leftPack.name %></b> · left pack</span>
+          <span class="compare-coverage" data-compare-coverage="left">Reading textures…</span>
+        </div>
+        <div class="compare-legend-side compare-legend-right">
+          <span>right pack · <b><%= rightPack.name %></b></span>
+          <span class="compare-coverage" data-compare-coverage="right">Reading textures…</span>
+        </div>
       </div>
       <div class="compare-reveal">
         <label for="compareReveal">Reveal</label>
         <input id="compareReveal" type="range" min="0" max="100" step="1" value="50" aria-label="Reveal left or right pack">
         <output id="compareRevealValue" for="compareReveal">50%</output>
       </div>
+      <div class="compare-actions-row">
+        <button class="st-btn small" type="button" id="compareCopyLink">Copy link</button>
+        <button class="st-btn small" type="button" id="compareSavePicture">Save picture ↓</button>
+        <span class="compare-action-status" id="compareActionStatus" role="status" aria-live="polite"></span>
+      </div>
       <p class="compare-visual-status" id="compareVisualStatus" role="status" aria-live="polite">Loading both pack textures…</p>
+      <div class="compare-textures">
+        <details class="compare-texture-panel" data-compare-texture-panel="left">
+          <summary>Textures from <b><%= leftPack.name %></b> in this view</summary>
+          <div class="compare-texture-body" data-compare-texture-body="left"><span class="st-muted">Waiting for the scene…</span></div>
+        </details>
+        <details class="compare-texture-panel" data-compare-texture-panel="right">
+          <summary>Textures from <b><%= rightPack.name %></b> in this view</summary>
+          <div class="compare-texture-body" data-compare-texture-body="right"><span class="st-muted">Waiting for the scene…</span></div>
+        </details>
+      </div>
     </section>
     <% } %>
 
@@ -125,7 +163,7 @@
         <div class="st-meta" style="justify-content:center;"><a class="st-btn" href="/packs">Browse the library</a></div>
       </div>
     <% } else { %>
-      <div class="compare-scroll">
+      <div class="compare-scroll" id="compareTable" tabindex="-1">
         <table class="compare-table">
           <thead>
             <tr>
@@ -207,9 +245,9 @@
   <script src="/js/csrf-fetch.js"></script>
   <script>window.studioCsrf = '<%= csrfToken %>';</script>
   <% if (rows.length > 1) { %>
-  <script src="/js/pack-preview.js?v=20261220q"></script>
-  <script src="/js/compare-visual.js?v=20261220g"></script>
+  <script src="/js/pack-preview.js?v=20261221b"></script>
+  <script src="/js/compare-visual.js?v=20261221c"></script>
   <% } %>
-  <script src="/js/studio.js?v=20261219a"></script>
+  <script src="/js/studio.js?v=20261221b"></script>
 </body>
 </html>

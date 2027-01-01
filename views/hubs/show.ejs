@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en" class="dark"<% if (typeof themeId !== 'undefined' && themeId) { %> data-theme="<%= themeId %>"<% } %>>
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'hubs' }) %>
+
+  <main class="mx-auto mt-8 max-w-7xl px-4 sm:px-6 lg:px-8">
+    <nav class="flex flex-wrap items-center gap-1 text-sm text-gray-500" aria-label="Breadcrumb">
+      <a href="/texture-packs" class="rounded-full px-1 transition-colors hover:text-pink-300">‹ All hubs</a>
+      <span aria-hidden="true">/</span>
+      <span class="px-1 text-gray-300"><%= hub.label || hub.value %></span>
+    </nav>
+
+    <div class="mt-4"><span class="section-label">Hub</span></div>
+    <h1 class="page-title mt-2"><%= hub.title %></h1>
+    <p class="page-subtitle"><%= hub.intro %> <%= total %> pack<%= total === 1 ? '' : 's' %> here now.</p>
+
+    <div class="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <%- include('../partials/library-sort-chips') %>
+      <a href="<%= hub.libraryHref %>" class="text-sm text-pink-300 hover:text-pink-200">Open this hub in the library →</a>
+    </div>
+
+    <% if (!packs.length) { %>
+      <div class="empty-state mt-8">
+        <h2 class="text-xl font-semibold text-white">No packs in this hub yet</h2>
+        <p class="mt-2">No approved pack matches this choice right now. Try another hub or browse the whole library.</p>
+        <a href="/texture-packs" class="btn-secondary mt-6">See all hubs</a>
+        <a href="/packs" class="btn-primary mt-6">Browse all packs</a>
+      </div>
+    <% } else { %>
+      <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <% packs.forEach(function(pack, index) { %>
+          <%- include('../partials/pack-card', {
+            pack: pack,
+            myVote: myRatings.get(String(pack._id)) || 0,
+            position: (pagination.page - 1) * pagination.limit + index + 1
+          }) %>
+        <% }); %>
+      </div>
+
+      <% if (pagination.totalPages > 1) { %>
+        <nav class="mt-10 flex items-center justify-center gap-3" aria-label="Pack pagination">
+          <% if (pagination.hasPrev) { %>
+            <a class="pagination-link" href="?<%= makeQuery({ page: pagination.page - 1 }) %>">← Previous</a>
+          <% } %>
+          <span class="text-sm text-gray-500">Page <%= pagination.page %> of <%= pagination.totalPages %></span>
+          <% if (pagination.hasNext) { %>
+            <a class="pagination-link" href="?<%= makeQuery({ page: pagination.page + 1 }) %>">Next →</a>
+          <% } %>
+        </nav>
+      <% } %>
+    <% } %>
+
+    <section class="mt-12 border-t border-white/10 pt-8" aria-labelledby="more-hubs">
+      <h2 id="more-hubs" class="text-lg font-semibold text-white">More hubs</h2>
+      <div class="mt-4 space-y-5 text-sm">
+        <div>
+          <p class="text-xs uppercase tracking-wider text-gray-500">Categories</p>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <% options.categories.filter(function(item) { return item.count > 0; }).forEach(function(item) { %>
+              <a class="chip" href="/texture-packs/category/<%= encodeURIComponent(item.value) %>"><%= item.label %><span class="ml-1 text-gray-500"><%= item.count %></span></a>
+            <% }); %>
+          </div>
+        </div>
+        <div>
+          <p class="text-xs uppercase tracking-wider text-gray-500">Resolutions</p>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <% options.resolutions.filter(function(item) { return item.count > 0; }).forEach(function(item) { %>
+              <a class="chip" href="/texture-packs/resolution/<%= encodeURIComponent(item.value) %>"><%= item.label %><span class="ml-1 text-gray-500"><%= item.count %></span></a>
+            <% }); %>
+          </div>
+        </div>
+        <div>
+          <p class="text-xs uppercase tracking-wider text-gray-500">Minecraft versions</p>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <% options.versions.slice(0, 16).forEach(function(item) { %>
+              <a class="chip" href="/texture-packs/version/<%= encodeURIComponent(item.value) %>"><%= item.value %><span class="ml-1 text-gray-500"><%= item.count %></span></a>
+            <% }); %>
+          </div>
+        </div>
+        <div>
+          <p class="text-xs uppercase tracking-wider text-gray-500">Tags</p>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <% options.tags.slice(0, 20).forEach(function(item) { %>
+              <a class="chip" href="/texture-packs/tag/<%= encodeURIComponent(item.value) %>">#<%= item.value %><span class="ml-1 text-gray-500"><%= item.count %></span></a>
+            <% }); %>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+</body>
+</html>

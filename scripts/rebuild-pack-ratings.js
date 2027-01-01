@@ -29,6 +29,7 @@ async function main() {
 
   console.log(`Checked ${report.packs} packs.`);
   console.log(`Packs with a second row for one account: ${report.duplicates}.`);
+  console.log(`Votes given the date of their voter: ${report.dated}.`);
   console.log(`Packs that need a fix: ${report.changed}.`);
   console.log(apply ? 'Changes written.' : 'Dry run only. Add --apply to write the changes.');
 

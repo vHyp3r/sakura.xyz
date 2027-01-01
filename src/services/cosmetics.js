@@ -17,6 +17,7 @@ const COSMETICS = {
   'blush-pink': { group: 'profileTheme', label: 'Blush Pink', accent: '#ffd1ec', soft: '#fff4fa' },
   'lemon-drop': { group: 'profileTheme', label: 'Electric Shine', accent: '#ffe042', soft: '#fff7d0' },
   'snow-white': { group: 'profileTheme', label: 'Snow White', accent: '#ffffff', soft: '#f2f2f2' },
+  'rank-blossom': { group: 'profileTheme', label: 'Rank Blossom', accent: '#ff4f9a', soft: '#ffd1e8', rankTheme: true },
 };
 
 // Which account field holds which kind of cosmetic.
@@ -46,6 +47,20 @@ function groupForType(type) {
 
 function getCosmetic(id) {
   return COSMETICS[String(id || '').trim()] || null;
+}
+
+// Built-in profile themes a rank can unlock without a shop purchase. Shop
+// purchases and admin-created themes are checked separately.
+function profileThemeOptions() {
+  return Object.entries(COSMETICS)
+    .filter(([, cosmetic]) => cosmetic.group === 'profileTheme')
+    .map(([id, cosmetic]) => ({
+      id,
+      label: cosmetic.label,
+      accent: cosmetic.accent,
+      soft: cosmetic.soft,
+      rankTheme: Boolean(cosmetic.rankTheme),
+    }));
 }
 
 function describeShopItem(document) {
@@ -113,5 +128,6 @@ module.exports = {
   describeAppearance,
   getCosmetic,
   groupForType,
+  profileThemeOptions,
   resolveCosmetic,
 };

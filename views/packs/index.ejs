@@ -11,35 +11,38 @@
       <div>
         <span class="section-label">Community library</span>
         <h1 class="page-title mt-4">Texture packs</h1>
-        <p class="page-subtitle"><%= total %> pack<%= total === 1 ? '' : 's' %> available right now.</p>
+        <p class="page-subtitle"><%= total %> pack<%= total === 1 ? '' : 's' %> match these choices right now.</p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
         <a href="/upload" class="btn-primary">↥ Upload a pack</a>
         <a href="/search" class="btn-secondary">⌕ Search</a>
+        <a href="/texture-packs" class="btn-secondary">◈ Browse hubs</a>
       </div>
     </div>
 
-    <div class="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <nav class="flex flex-wrap gap-2" aria-label="Library filters">
-        <a href="/packs" class="chip"<%= byRating ? '' : ' aria-current="page"' %>>◈ Newest</a>
-        <a href="/packs?sort=rated" class="chip"<%= byRating ? ' aria-current="page"' : '' %>>★ Top rated</a>
-        <a href="/discover" class="chip">◉ Popular</a>
-        <a href="/search?q=downloads" class="chip">⇩ Downloads</a>
-        <a href="/search?q=liked" class="chip">♡ Liked</a>
-        <a href="/search?q=new" class="chip">◷ Added</a>
-      </nav>
-      <form action="/search" method="GET" class="flex w-full max-w-md items-center gap-3">
-        <input type="search" name="q" placeholder="Search the library..." aria-label="Search the library" class="field-input">
-        <button type="submit" class="btn-secondary whitespace-nowrap">Search</button>
-      </form>
+    <%- include('../partials/library-filter-form') %>
+
+    <div class="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <%- include('../partials/library-sort-chips') %>
+      <p class="text-sm text-gray-500"><%= total %> pack<%= total === 1 ? '' : 's' %> · page <%= pagination.page %> of <%= Math.max(1, pagination.totalPages) %></p>
     </div>
 
+    <% if (activeFilters.length) { %>
+      <div class="mt-4 flex flex-wrap items-center gap-2 text-xs">
+        <span class="text-gray-500">Active filters:</span>
+        <% activeFilters.forEach(function(item) { %>
+          <a href="<%= item.remove %>" class="badge badge-pink" aria-label="Remove filter <%= item.label %>"><%= item.label %> ×</a>
+        <% }); %>
+        <a href="/packs<%= sort !== 'newest' ? '?sort=' + encodeURIComponent(sort) : '' %>" class="text-gray-400 hover:text-pink-300">Clear all</a>
+      </div>
+    <% } %>
+
     <% if (!packs.length) { %>
-      <div class="empty-state">
-        <% if (byRating) { %>
-          <h2 class="text-xl font-semibold text-white">No pack has enough votes yet</h2>
-          <p class="mt-2">A pack needs three votes before it can join the top rated list.</p>
-          <a href="/packs" class="btn-secondary mt-6">Newest packs</a>
+      <div class="empty-state mt-8">
+        <% if (filtered) { %>
+          <h2 class="text-xl font-semibold text-white">No packs match these filters</h2>
+          <p class="mt-2">Try a different play style, category, resolution or version. You can also clear the filters and look at every pack.</p>
+          <a href="/packs" class="btn-secondary mt-6">Clear filters</a>
         <% } else { %>
           <h2 class="text-xl font-semibold text-white">No packs yet</h2>
           <p class="mt-2">Upload the first texture pack to start the library.</p>
@@ -51,7 +54,7 @@
         <% packs.forEach(function(pack, index) { %>
           <%- include('../partials/pack-card', {
             pack: pack,
-            myVote: myRatings.get(String(pack._id)),
+            myVote: myRatings.get(String(pack._id)) || 0,
             position: (pagination.page - 1) * pagination.limit + index + 1
           }) %>
         <% }); %>
@@ -60,11 +63,11 @@
       <% if (pagination.totalPages > 1) { %>
         <nav class="mt-10 flex items-center justify-center gap-3" aria-label="Pack pagination">
           <% if (pagination.hasPrev) { %>
-            <a class="pagination-link" href="/packs?page=<%= pagination.page - 1 %>">← Previous</a>
+            <a class="pagination-link" href="?<%= makeQuery({ page: pagination.page - 1 }) %>">← Previous</a>
           <% } %>
           <span class="text-sm text-gray-500">Page <%= pagination.page %> of <%= pagination.totalPages %></span>
           <% if (pagination.hasNext) { %>
-            <a class="pagination-link" href="/packs?page=<%= pagination.page + 1 %>">Next →</a>
+            <a class="pagination-link" href="?<%= makeQuery({ page: pagination.page + 1 }) %>">Next →</a>
           <% } %>
         </nav>
       <% } %>

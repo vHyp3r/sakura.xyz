@@ -46,6 +46,16 @@ async function getAccountCollection() {
     indexesReady = Promise.all([
       collection.createIndex({ username: 1 }, { unique: true }),
       collection.createIndex({ email: 1 }, { unique: true }),
+      // Clerk-linked accounts store the Clerk user id. The partial filter keeps
+      // password-only accounts (which have no such field) out of the index.
+      collection.createIndex(
+        { clerkUserId: 1 },
+        {
+          unique: true,
+          partialFilterExpression: { clerkUserId: { $exists: true } },
+          name: 'clerk_user_id_unique',
+        }
+      ),
       collection.createIndex({ discoverable: 1, username: 1 }),
       // A pack page counts its favorites with countDocuments({ savedPacks: id }).
       // Without this index every pack view would read the whole account

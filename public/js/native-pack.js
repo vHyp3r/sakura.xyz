@@ -27,6 +27,12 @@
     if (status) { status.textContent = text; }
   }
 
+  function sizeText(bytes) {
+    if (bytes >= 1024 * 1024) { return (bytes / (1024 * 1024)).toFixed(1) + ' MB'; }
+    if (bytes >= 1024) { return Math.round(bytes / 1024) + ' KB'; }
+    return Math.round(bytes) + ' bytes';
+  }
+
   function noHandler() {
     say('This version of the app cannot open the share sheet. Install the newest version of the app, then try again.');
   }
@@ -38,6 +44,21 @@
   // The app calls this to show a step before the final result.
   window.sakuraImportNote = function (message) {
     if (message) { say(message); }
+  };
+
+  // The app calls this while the file downloads. expected is 0 when the server
+  // does not give the full size.
+  window.sakuraImportProgress = function (requestId, received, expected) {
+    if (!waiting || waiting.requestId !== requestId) { return; }
+
+    var got = Math.max(0, Number(received) || 0);
+    var total = Math.max(0, Number(expected) || 0);
+    if (total > 0) {
+      var percent = Math.min(100, Math.floor((got / total) * 100));
+      say('Downloading the pack… ' + percent + '% (' + sizeText(got) + ' of ' + sizeText(total) + ')');
+    } else {
+      say('Downloading the pack… ' + sizeText(got));
+    }
   };
 
   // The app calls this when the download ends or the share sheet closes.

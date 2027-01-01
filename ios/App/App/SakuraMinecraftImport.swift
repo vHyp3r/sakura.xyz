@@ -1,10 +1,13 @@
 import Compression
+import Darwin
 import Foundation
 
 // Writes a downloaded .mcpack straight into Minecraft's resource_packs folder,
-// so the share sheet is not needed. This works only when the app runs without
-// the filesystem sandbox: the IPA carries the entitlements in App.entitlements,
-// and TrollStore keeps them. When the app cannot reach the game folder, install
+// so the share sheet is not needed. For a resource pack, it also adds the pack
+// to minecraftpe/global_resource_packs.json, so the pack is already on when
+// Minecraft opens. This works only when the app runs without the filesystem
+// sandbox: the IPA carries the entitlements in App.entitlements, and
+// TrollStore keeps them. When the app cannot reach the game folder, install
 // throws a Failure and the caller opens the share sheet as before.
 enum SakuraMinecraftImport {
     enum Failure: Error {
@@ -14,6 +17,7 @@ enum SakuraMinecraftImport {
         case badArchive
         case tooLarge
         case writeFailed
+        case minecraftOpen
 
         // One line for the page, so the user knows why the share sheet opened.
         var note: String {
@@ -30,6 +34,8 @@ enum SakuraMinecraftImport {
                 return "The pack is too large for the app to unpack. The share sheet opened."
             case .writeFailed:
                 return "The app could not write the pack into Minecraft. The share sheet opened."
+            case .minecraftOpen:
+                return "Minecraft is open. Close Minecraft, then tap Download pack again. The pack is saved on this iPad."
             }
         }
     }
@@ -48,6 +54,12 @@ enum SakuraMinecraftImport {
 
         let container = try minecraftContainer()
         guard let game = gameFolder(in: container) else { throw Failure.noMinecraft }
+
+        // Minecraft holds its global pack list in memory while it runs and
+        // writes it back when it quits. A change made now would be lost, or the
+        // game could stop in the middle of a world save. So the import stops
+        // here and the user closes Minecraft first.
+        if isMinecraftRunning() { throw Failure.minecraftOpen }
 
         let data: Data
         do {
@@ -94,6 +106,7 @@ enum SakuraMinecraftImport {
               let uuid = header["uuid"] as? String, !uuid.isEmpty else {
             throw Failure.badArchive
         }
+        let version = versionNumbers(header["version"]) ?? [1, 0, 0]
 
         // A texture pack goes in resource_packs. A behavior pack goes in
         // behavior_packs.
@@ -159,8 +172,112 @@ enum SakuraMinecraftImport {
             throw Failure.writeFailed
         }
 
+        // A resource pack becomes a global pack, so Minecraft turns it on by
+        // itself at the next start. Behavior packs have no global list.
+        if targetFolder == "resource_packs" {
+            try enableResourcePack(in: game, uuid: uuid, version: version)
+        }
+
         print("SakuraMinecraftImport: pack \(uuid) is at \(destination.path)")
         return finalName
+    }
+
+    // Adds the pack to Minecraft's global pack list, which Minecraft reads when
+    // it opens. An older entry for the same pack is replaced. The rest of the
+    // list stays as it is.
+    private static func enableResourcePack(in game: URL, uuid: String, version: [Int]) throws {
+        let fm = FileManager.default
+        let folder = game.appendingPathComponent("minecraftpe", isDirectory: true)
+        let file = folder.appendingPathComponent("global_resource_packs.json")
+
+        do {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        } catch {
+            print("SakuraMinecraftImport: cannot create \(folder.path): \(error.localizedDescription)")
+            throw Failure.writeFailed
+        }
+
+        var entries: [[String: Any]] = []
+        if fm.fileExists(atPath: file.path) {
+            guard let data = try? Data(contentsOf: file) else {
+                print("SakuraMinecraftImport: cannot read \(file.path)")
+                throw Failure.writeFailed
+            }
+            let text = String(data: data, encoding: .utf8) ?? ""
+            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                // A file that holds bad JSON stays untouched, so the app does
+                // not erase packs the user turned on. The share sheet opens.
+                guard let parsed = try? JSONSerialization.jsonObject(with: data),
+                      let list = parsed as? [[String: Any]] else {
+                    print("SakuraMinecraftImport: \(file.path) is not a pack list")
+                    throw Failure.writeFailed
+                }
+                entries = list
+            }
+        }
+
+        var updated = entries.filter { entry in
+            let id = entry["pack_id"] as? String ?? ""
+            return id.lowercased() != uuid.lowercased()
+        }
+        updated.append(["pack_id": uuid, "version": version])
+
+        guard JSONSerialization.isValidJSONObject(updated),
+              let out = try? JSONSerialization.data(withJSONObject: updated, options: [.prettyPrinted]) else {
+            throw Failure.writeFailed
+        }
+
+        do {
+            try out.write(to: file, options: .atomic)
+        } catch {
+            print("SakuraMinecraftImport: cannot write \(file.path): \(error.localizedDescription)")
+            throw Failure.writeFailed
+        }
+        print("SakuraMinecraftImport: pack \(uuid) is on in global_resource_packs.json")
+    }
+
+    // Reads the manifest version [major, minor, patch]. The game needs the same
+    // numbers to match the pack with the global pack list.
+    private static func versionNumbers(_ value: Any?) -> [Int]? {
+        guard let list = value as? [Any], !list.isEmpty else { return nil }
+        var numbers: [Int] = []
+        for item in list {
+            guard let number = item as? NSNumber else { return nil }
+            numbers.append(number.intValue)
+        }
+        return numbers
+    }
+
+    // True when a process named Minecraft is running. iOS gives the app no
+    // clean way to quit another app, and a forced stop can lose world saves,
+    // so the caller asks the user to close Minecraft instead. When the app
+    // cannot read the process list, this returns false and the import goes on.
+    private static func isMinecraftRunning() -> Bool {
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_ALL]
+        var size = 0
+        guard sysctl(&mib, UInt32(mib.count), nil, &size, nil, 0) == 0, size > 0 else {
+            return false
+        }
+        let stride = MemoryLayout<kinfo_proc>.stride
+        guard stride > 0 else { return false }
+        var processes = [kinfo_proc](repeating: kinfo_proc(), count: size / stride + 1)
+        let listed = processes.withUnsafeMutableBytes { raw -> Bool in
+            sysctl(&mib, UInt32(mib.count), raw.baseAddress, &size, nil, 0) == 0
+        }
+        guard listed, size > 0 else { return false }
+
+        let own = getpid()
+        let count = min(size / stride, processes.count)
+        for index in 0..<count {
+            var info = processes[index]
+            if info.kp_proc.p_pid == own || info.kp_proc.p_pid == 0 { continue }
+            let name = withUnsafeBytes(of: &info.kp_proc.p_comm) { raw -> String in
+                let bytes = raw.prefix { $0 != 0 }
+                return String(decoding: bytes, as: UTF8.self)
+            }
+            if name.lowercased().contains("minecraft") { return true }
+        }
+        return false
     }
 
     // Finds Minecraft's data container by its metadata plist. The container

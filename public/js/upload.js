@@ -8,7 +8,9 @@
   const form = document.getElementById('uploadForm');
   if (!form) return;
 
-  const MAX_PACK_BYTES = 100 * 1024 * 1024;
+  const planMaxMb = Number(form.dataset.maxFileMb);
+  const MAX_PACK_MB = Number.isFinite(planMaxMb) && planMaxMb > 0 ? planMaxMb : 100;
+  const MAX_PACK_BYTES = MAX_PACK_MB * 1024 * 1024;
   const MAX_THUMB_BYTES = 2 * 1024 * 1024;
 
   const packInput = document.getElementById('packFile');
@@ -71,7 +73,7 @@
     } else if (file.size > MAX_PACK_BYTES) {
       showError(
         packError,
-        'That pack is ' + formatSize(file.size) + '. The maximum size is 100 MB.'
+        'That pack is ' + formatSize(file.size) + '. Your plan allows pack files up to ' + MAX_PACK_MB + ' MB.'
       );
     }
   });
@@ -127,7 +129,7 @@
       showError(packError, 'That file is not a .mcpack pack. Choose a file whose name ends in .mcpack.');
       ok = false;
     } else if (pack.size > MAX_PACK_BYTES) {
-      showError(packError, 'That pack is ' + formatSize(pack.size) + '. The maximum size is 100 MB.');
+      showError(packError, 'That pack is ' + formatSize(pack.size) + '. Your plan allows pack files up to ' + MAX_PACK_MB + ' MB.');
       ok = false;
     }
 

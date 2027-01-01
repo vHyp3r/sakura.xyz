@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en" class="dark"<% if (typeof themeId !== 'undefined' && themeId) { %> data-theme="<%= themeId %>"<% } %>>
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'hubs' }) %>
+
+  <main class="mx-auto mt-8 max-w-7xl px-4 sm:px-6 lg:px-8">
+    <span class="section-label">Browse</span>
+    <h1 class="page-title mt-4">Texture pack hubs</h1>
+    <p class="page-subtitle"><%= total %> pack<%= total === 1 ? '' : 's' %> in the library. Pick a category, version, resolution or tag to find your next pack.</p>
+
+    <section class="mt-10" aria-labelledby="hub-bedrock">
+      <h2 id="hub-bedrock" class="text-xl font-semibold text-white">Bedrock</h2>
+      <div class="mt-4 flex flex-wrap gap-3">
+        <a href="/texture-packs/bedrock" class="glass-card-hover inline-flex items-center gap-2 rounded-2xl px-5 py-4 text-sm font-semibold text-white">
+          Minecraft Bedrock texture packs <span class="text-gray-500"><%= total %></span>
+        </a>
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="hub-members">
+      <h2 id="hub-members" class="text-xl font-semibold text-white">Members' vault</h2>
+      <p class="mt-1 text-sm text-gray-500">Packs that VIP+ and higher ranks can claim with their weekly picks. A claim lasts forever.</p>
+      <div class="mt-4 flex flex-wrap gap-3">
+        <a href="/texture-packs/members" class="glass-card-hover inline-flex items-center gap-2 rounded-2xl px-5 py-4 text-sm font-semibold text-white">
+          ♛ Open the Members' vault
+        </a>
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="hub-categories">
+      <h2 id="hub-categories" class="text-xl font-semibold text-white">Categories</h2>
+      <% const usedCategories = options.categories.filter(function(item) { return item.count > 0; }); %>
+      <% if (!usedCategories.length) { %>
+        <p class="mt-2 text-sm text-gray-500">No category has a pack yet.</p>
+      <% } else { %>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <% usedCategories.forEach(function(item) { %>
+            <a class="chip" href="/texture-packs/category/<%= encodeURIComponent(item.value) %>"><%= item.label %><span class="ml-1 text-gray-500"><%= item.count %></span></a>
+          <% }); %>
+        </div>
+      <% } %>
+    </section>
+
+    <section class="mt-10" aria-labelledby="hub-play">
+      <h2 id="hub-play" class="text-xl font-semibold text-white">Play styles</h2>
+      <p class="mt-1 text-sm text-gray-500">Play styles filter the library by category or tag. Pick one, then switch the sort on the library page.</p>
+      <% const usedPlayStyles = options.playStyles.filter(function(item) { return item.count > 0; }); %>
+      <% if (!usedPlayStyles.length) { %>
+        <p class="mt-2 text-sm text-gray-500">No pack carries a play style tag yet.</p>
+      <% } else { %>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <% usedPlayStyles.forEach(function(item) { %>
+            <a class="chip" href="/packs?play=<%= encodeURIComponent(item.value) %>"><%= item.label %><span class="ml-1 text-gray-500"><%= item.count %></span></a>
+          <% }); %>
+        </div>
+      <% } %>
+    </section>
+
+    <section class="mt-10" aria-labelledby="hub-versions">
+      <h2 id="hub-versions" class="text-xl font-semibold text-white">Minecraft versions</h2>
+      <div class="mt-4 flex flex-wrap gap-2">
+        <% if (!options.versions.length) { %>
+          <p class="text-sm text-gray-500">No version has been set on a pack yet. Pack owners can add a Bedrock or Java version on the pack page.</p>
+        <% } %>
+        <% options.versions.forEach(function(item) { %>
+          <a class="chip" href="/texture-packs/version/<%= encodeURIComponent(item.value) %>"><%= item.value %><span class="ml-1 text-gray-500"><%= item.count %></span></a>
+        <% }); %>
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="hub-resolutions">
+      <h2 id="hub-resolutions" class="text-xl font-semibold text-white">Resolutions</h2>
+      <div class="mt-4 flex flex-wrap gap-2">
+        <% options.resolutions.filter(function(item) { return item.count > 0; }).forEach(function(item) { %>
+          <a class="chip" href="/texture-packs/resolution/<%= encodeURIComponent(item.value) %>"><%= item.label %><span class="ml-1 text-gray-500"><%= item.count %></span></a>
+        <% }); %>
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="hub-tags">
+      <h2 id="hub-tags" class="text-xl font-semibold text-white">Tags</h2>
+      <% if (!options.tags.length) { %>
+        <p class="mt-2 text-sm text-gray-500">No tags yet. Add tags when you upload a pack.</p>
+      <% } else { %>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <% options.tags.forEach(function(item) { %>
+            <a class="chip" href="/texture-packs/tag/<%= encodeURIComponent(item.value) %>">#<%= item.value %><span class="ml-1 text-gray-500"><%= item.count %></span></a>
+          <% }); %>
+        </div>
+      <% } %>
+    </section>
+  </main>
+
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+</body>
+</html>

@@ -6,6 +6,8 @@
 <% const accentRgb = hexRgb(accent) || '236, 72, 153'; %>
 <% const softRgb = hexRgb(soft) || '255, 228, 240'; %>
 <% const cover = appearance.background ? appearance.background.color : '#14141c'; %>
+<% const bannerUrl = /^\/api\/profile-banners\/[a-f0-9]{24}$/i.test(String(profile.profileBanner || '')) ? profile.profileBanner : ''; %>
+<% const nameFontCss = ({ serif: "Georgia, 'Times New Roman', serif", mono: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', rounded: "'Trebuchet MS', 'DM Sans', sans-serif" })[String(profile.nameFont || '')] || ''; %>
 <% const slots = [
   { label: 'Avatar cosmetic', icon: '🙂', cosmetic: appearance.avatar },
   { label: 'Profile background', icon: '◧', cosmetic: appearance.background },
@@ -27,7 +29,7 @@
   <main class="mx-auto mt-8 max-w-4xl px-4 sm:px-6 lg:px-8">
     <article class="glass-card overflow-hidden" style="border-color: <%= accent %>4d;">
       <div class="relative h-40 w-full"
-           style="background-color: <%= cover %>; background-image: radial-gradient(120% 150% at 15% 0%, <%= accent %>66 0%, transparent 55%), linear-gradient(120deg, <%= accent %>33, transparent 70%);">
+           <% if (bannerUrl) { %>style="background-color: <%= cover %>; background-image: linear-gradient(120deg, rgba(8,12,14,.34), rgba(8,12,14,.55)), url('<%= bannerUrl %>'); background-size: cover; background-position: center;"<% } else { %>style="background-color: <%= cover %>; background-image: radial-gradient(120% 150% at 15% 0%, <%= accent %>66 0%, transparent 55%), linear-gradient(120deg, <%= accent %>33, transparent 70%);"<% } %>>
         <div class="absolute inset-x-0 bottom-0 h-1" style="background-image: linear-gradient(90deg, <%= accent %>, <%= soft %>);"></div>
       </div>
 
@@ -47,7 +49,7 @@
 
           <div class="min-w-0 flex-1 pb-1">
             <p class="text-xs uppercase tracking-wider muted">Creator profile</p>
-            <h1 class="page-title mt-1"><%= profile.displayName %></h1>
+            <h1 class="page-title mt-1"<% if (nameFontCss) { %> style="font-family: <%= nameFontCss %>;"<% } %>><%= profile.displayName %></h1>
             <p class="mt-1 text-sm muted">@<%= profile.username %></p>
             <% if (isOwner && !profile.discoverable) { %>
               <p class="mt-2 text-xs muted">Your profile is hidden from search. Anyone with the link can still open it.</p>
@@ -61,6 +63,9 @@
 
         <div class="mt-5 flex flex-wrap items-center gap-2">
           <span class="badge" style="background-color: <%= profile.rank.color %>; color: #0b0b10;"><%= profile.rank.label %></span>
+          <% if (profile.crown) { %>
+            <span class="badge badge-neutral" title="Time with a paid rank">♛ <%= profile.crown.label %> crown</span>
+          <% } %>
           <% profile.badges.forEach(function (badge) { %>
             <span class="badge badge-neutral"><%= badge.icon %> <%= badge.label %></span>
           <% }); %>
