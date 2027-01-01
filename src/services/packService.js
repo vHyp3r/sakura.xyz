@@ -328,38 +328,42 @@ async function deletePack(id, ownerId) {
   }).lean();
   if (!pack) return null;
 
-  const { Collection, PackEvent, PackRequest, PackUpdate, IssueReport } = require('../../models/Studio');
   const packId = String(pack._id);
-
-  const cleanup = [
-    ['pack views', () => PackView.deleteMany({ packId: pack._id })],
-    ['creator events', () => PackEvent.deleteMany({ packId: pack._id })],
-    ['pack updates', () => PackUpdate.deleteMany({ packId: pack._id })],
-    ['issue reports', () => IssueReport.deleteMany({ packId: pack._id })],
-    ['collections', () => Collection.updateMany({ packIds: packId }, { $pull: { packIds: packId } })],
-    ['pack requests', () => PackRequest.updateMany({ packId }, { $set: { packId: '' } })],
-    ['Bedrock file', () => deletePackFile(pack.fileStorageId)],
-    ['Java file', () => deletePackFile(pack.javaFileStorageId)],
-    ['thumbnail', () => deleteThumbnail(pack.thumbnailStorageId)],
-    ['local Bedrock file', () => deleteLocalPackUpload(pack.file)],
-    ['local Java file', () => deleteLocalPackUpload(pack.javaFile)],
-    ['local thumbnail', () => deleteLocalPackUpload(pack.thumbnail)],
-    ['saved and liked packs', async () => {
-      const accountCollection = await getAccountCollection();
-      await accountCollection.updateMany(
-        { $or: [{ savedPacks: packId }, { likedPacks: packId }] },
-        { $pull: { savedPacks: packId, likedPacks: packId } },
-      );
-    }],
-  ];
-  const results = await Promise.allSettled(cleanup.map(([, action]) => Promise.resolve().then(action)));
   const cleanupWarnings = [];
-  results.forEach((result, index) => {
-    if (result.status !== 'rejected') return;
-    const [label] = cleanup[index];
-    console.error(`Pack ${packId} was deleted, but ${label} cleanup failed:`, result.reason);
-    cleanupWarnings.push(label);
-  });
+  try {
+    const { Collection, PackEvent, PackRequest, PackUpdate, IssueReport } = require('../../models/Studio');
+    const cleanup = [
+      ['pack views', () => PackView.deleteMany({ packId: pack._id })],
+      ['creator events', () => PackEvent.deleteMany({ packId: pack._id })],
+      ['pack updates', () => PackUpdate.deleteMany({ packId: pack._id })],
+      ['issue reports', () => IssueReport.deleteMany({ packId: pack._id })],
+      ['collections', () => Collection.updateMany({ packIds: packId }, { $pull: { packIds: packId } })],
+      ['pack requests', () => PackRequest.updateMany({ packId }, { $set: { packId: '' } })],
+      ['Bedrock file', () => deletePackFile(pack.fileStorageId)],
+      ['Java file', () => deletePackFile(pack.javaFileStorageId)],
+      ['thumbnail', () => deleteThumbnail(pack.thumbnailStorageId)],
+      ['local Bedrock file', () => deleteLocalPackUpload(pack.file)],
+      ['local Java file', () => deleteLocalPackUpload(pack.javaFile)],
+      ['local thumbnail', () => deleteLocalPackUpload(pack.thumbnail)],
+      ['saved and liked packs', async () => {
+        const accountCollection = await getAccountCollection();
+        await accountCollection.updateMany(
+          { $or: [{ savedPacks: packId }, { likedPacks: packId }] },
+          { $pull: { savedPacks: packId, likedPacks: packId } },
+        );
+      }],
+    ];
+    const results = await Promise.allSettled(cleanup.map(([, action]) => Promise.resolve().then(action)));
+    results.forEach((result, index) => {
+      if (result.status !== 'rejected') return;
+      const [label] = cleanup[index];
+      console.error(`Pack ${packId} was deleted, but ${label} cleanup failed:`, result.reason);
+      cleanupWarnings.push(label);
+    });
+  } catch (error) {
+    console.error(`Pack ${packId} was deleted, but cleanup could not be completed:`, error);
+    cleanupWarnings.push('associated data and files');
+  }
 
   return { id: packId, cleanupWarnings };
 }
