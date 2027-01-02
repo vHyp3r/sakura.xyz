@@ -98,7 +98,7 @@
         </div>
         <div class="gallery-grid" id="galleryList">
           <div class="gallery-item<%= mainImageId ? '' : ' is-main' %>" data-gallery-item="thumbnail">
-            <img src="/packs/<%= selected._id %>/thumbnail" alt="<%= selected.name %> thumbnail" loading="lazy">
+            <img src="<%= thumbnailUrl(selected) %>" alt="<%= selected.name %> thumbnail" loading="lazy">
             <div class="gallery-item-bar">
               <span><%= mainImageId ? 'Thumbnail' : 'Main image · thumbnail' %></span>
               <div class="gallery-item-actions">

@@ -556,7 +556,7 @@ router.get('/gallery', requirePageAccount, async (req, res, next) => {
   try {
     const session = viewer(req);
     const owned = await Pack.find(ownedPackFilter(session))
-      .select('_id name uploader thumbnail thumbnailStorageId galleryImages mainImageStorageId updatedAt')
+      .select('_id name uploader thumbnail thumbnailStorageId galleryImages galleryVideos mainImageStorageId updatedAt')
       .sort({ createdAt: -1 })
       .lean();
     let selected = null;
