@@ -1,15 +1,30 @@
 import UIKit
-import Capacitor
 
-// UIKit entry point. The app must not import SwiftUI: the iOS 18 SDK links
-// SwiftUICore into the binary, and iOS 16 does not have that library, so the
-// app dies at launch with "Library not loaded: SwiftUICore".
-@main
+// UIKit entry point. The app must not import SwiftUI: the current SDK links
+// SwiftUICore into the binary, and iOS before 16 does not have that library.
+//
+// On iOS 13 and later the window comes from SceneDelegate. On iOS 9 to 12 there
+// are no scenes, so this delegate makes the window itself.
+@UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
-    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+    var window: UIWindow?
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+    ) -> Bool {
+        if #available(iOS 13.0, *) {
+            // SceneDelegate makes the window.
+        } else {
+            let window = UIWindow(frame: UIScreen.main.bounds)
+            window.rootViewController = SakuraWebViewController()
+            self.window = window
+            window.makeKeyAndVisible()
+        }
         return true
     }
 
+    @available(iOS 13.0, *)
     func application(
         _ application: UIApplication,
         configurationForConnecting connectingSceneSession: UISceneSession,
@@ -24,6 +39,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         _ application: UIApplication,
         supportedInterfaceOrientationsFor window: UIWindow?
     ) -> UIInterfaceOrientationMask {
-        ApplicationDelegateProxy.shared.application(application, supportedInterfaceOrientationsFor: window)
+        return UIDevice.current.userInterfaceIdiom == .pad ? .all : .allButUpsideDown
     }
 }

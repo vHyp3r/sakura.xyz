@@ -416,7 +416,11 @@ running game, has no injection, and has no console proxy.
 
 ## iOS app
 
-`ios/` holds a small Capacitor shell that opens the mobile gallery on an iPad.
+`ios/` holds a small native WebKit shell that opens the mobile gallery on iPhone
+and iPad. It targets iOS 9 and later. It does not use Capacitor (Capacitor 9
+needs iOS 16), so the shell uses `WKWebView` directly and guards the APIs that
+are newer than iOS 9 (SF Symbols, safe-area guides, `FileManager.temporaryDirectory`,
+and the scene delegate on iOS 13+).
 `.github/workflows/ios.yml` builds an ad-hoc signed `Sakura.ipa` on a macOS runner;
 install it with TrollStore or AppSync Unified. The app adds a native message handler
 (`ios/App/App/SakuraPackShare.swift`, name `sakuraImport`): a download in the app

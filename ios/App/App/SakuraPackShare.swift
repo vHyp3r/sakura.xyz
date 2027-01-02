@@ -237,7 +237,8 @@ final class SakuraPackShare: NSObject, WKScriptMessageHandler {
     }
 
     private static func store(_ location: URL, as name: String) throws -> URL {
-        let folder = FileManager.default.temporaryDirectory
+        // FileManager.temporaryDirectory is iOS 10 only, so use NSTemporaryDirectory.
+        let folder = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
             .appendingPathComponent("SakuraImports", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 

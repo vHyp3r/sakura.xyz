@@ -1,9 +1,14 @@
 name: iOS app
 
-# Build an ad-hoc signed IPA for a jailbroken iPad. The app is a Capacitor
-# shell around the live mobile page, so it needs no Apple account to build.
-# iOS refuses a binary with no signature at all, so the build signs the app with
-# an empty identity. Install the IPA with AppSync Unified or TrollStore.
+# Build an ad-hoc signed IPA for a jailbroken iPad/iPhone. The app is a native
+# WebKit shell around the live mobile page and targets iOS 9 and later, so it
+# needs no Apple account to build. iOS refuses a binary with no signature at
+# all, so the build signs the app with an empty identity. Install the IPA with
+# AppSync Unified or TrollStore.
+#
+# Note: Xcode 16 (the macOS 15 runner image) can build arm64 only and supports
+# deployment targets down to iOS 12. Supporting iOS 9 devices (32-bit armv7)
+# needs a legacy Xcode 10/11 toolchain and SDK, which is not on this runner.
 on:
   workflow_dispatch:
   push:
@@ -56,11 +61,7 @@ jobs:
             '<widget version="1.0.0" xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0">' \
             '  <access origin="*" />' \
             '</widget>' > ios/App/App/config.xml
-          mkdir -p ios/App/CapApp-SPM/symlinks
-          ln -sfn ../../../../node_modules/@capacitor/ios ios/App/CapApp-SPM/symlinks/capacitor-ios
           test -f ios/App/App/public/index.html
-          test -d ios/App/CapApp-SPM/symlinks/capacitor-ios
-          ls -l ios/App/CapApp-SPM/symlinks
           xcodebuild -version
 
       # No certificate: the build only needs to compile.
@@ -90,11 +91,12 @@ jobs:
           echo "Packing $app"
           mkdir -p out/Payload
           cp -R "$app" out/Payload/App.app
-          # SwiftUICore does not exist before iOS 18. Stop the build if the app
-          # links it, so a broken IPA cannot reach the device again.
+          # SwiftUICore does not exist before iOS 16 (and not at all on iOS 9).
+          # Stop the build if the app links it, so a broken IPA cannot reach
+          # the device again.
           otool -L out/Payload/App.app/App
           if otool -L out/Payload/App.app/App | grep -q SwiftUICore; then
-            echo 'The app links SwiftUICore, which iOS 16 does not have'; exit 1
+            echo 'The app links SwiftUICore, which older iOS versions do not have'; exit 1
           fi
           ENTITLEMENTS=ios/App/App/App.entitlements
           test -f "$ENTITLEMENTS" || { echo "Missing $ENTITLEMENTS"; exit 1; }

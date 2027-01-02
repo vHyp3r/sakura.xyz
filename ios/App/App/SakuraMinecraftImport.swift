@@ -1,6 +1,9 @@
 import Compression
 import Foundation
 
+// The Compression framework (raw DEFLATE) is in iOS 9 and later, so the
+// deployment target of 9.0 can use it.
+
 // Writes a downloaded .mcpack straight into Minecraft's resource_packs folder,
 // so the share sheet is not needed. This works only when the app runs without
 // the filesystem sandbox: the IPA carries the entitlements in App.entitlements,

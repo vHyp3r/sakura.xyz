@@ -10,6 +10,7 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
+      min-height: 100vh;
       min-height: 100svh;
       display: flex;
       flex-direction: column;
@@ -44,7 +45,7 @@
 </head>
 <body>
   <h1>Sakura <span class="dot" aria-hidden="true"></span></h1>
-  <p id="status" role="status">Connecting to sakura.xyz. This can take a minute.</p>
+  <p id="status">Connecting to sakura.xyz. This can take a minute.</p>
   <button id="retry" type="button" hidden>Try again</button>
   <script>
     // The app starts on this local page, not on the live site. The server sleeps
@@ -103,28 +104,32 @@
         if (busy || done) { return; }
         busy = true;
 
-        var stop = new AbortController();
-        var cutoff = setTimeout(function () { stop.abort(); }, CHECK_TIMEOUT_MS);
+        // XMLHttpRequest works on iOS 9, where fetch and AbortController do not.
+        var request = new XMLHttpRequest();
+        var settled = false;
+        function done() {
+          if (settled) { return; }
+          settled = true;
+          busy = false;
+        }
 
-        fetch(CHECK, { cache: 'no-store', signal: stop.signal })
-          .then(function (res) {
-            if (!res.ok) { throw new Error('Server answered ' + res.status); }
-            return res.json();
-          })
-          .then(function (body) {
-            clearTimeout(cutoff);
-            busy = false;
-            if (body && body.ok === true) {
-              openGallery();
-              return;
-            }
-            wait();
-          })
-          .catch(function () {
-            clearTimeout(cutoff);
-            busy = false;
-            wait();
-          });
+        request.open('GET', CHECK + '?t=' + Date.now(), true);
+        request.timeout = CHECK_TIMEOUT_MS;
+        request.onreadystatechange = function () {
+          if (request.readyState !== 4) { return; }
+          if (request.status !== 200) { done(); wait(); return; }
+          var body = null;
+          try { body = JSON.parse(request.responseText); } catch (error) {}
+          done();
+          if (body && body.ok === true) {
+            openGallery();
+            return;
+          }
+          wait();
+        };
+        request.ontimeout = function () { done(); wait(); };
+        request.onerror = function () { done(); wait(); };
+        request.send();
       }
 
       retryEl.addEventListener('click', function () {
@@ -138,6 +143,7 @@
       // step. Do not jump forward to the gallery at once: wait for a tap.
       function wasRestoredFromHistory() {
         try {
+          if (!window.performance || !performance.getEntriesByType) { return false; }
           var entry = performance.getEntriesByType('navigation')[0];
           return Boolean(entry && entry.type === 'back_forward');
         } catch (error) {
