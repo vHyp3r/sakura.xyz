@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/studio.css?v=20261219a">
+  <link rel="stylesheet" href="/css/studio-tools.css?v=20270102a">
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'studio' }) %>
+  <main class="studio-page">
+    <div class="studio-top">
+      <div>
+        <p class="studio-kicker">Studio · Pack designer</p>
+        <h1 class="studio-title">Draw a texture pack in your browser</h1>
+        <p class="studio-sub">Draw at 16x16 or 32x32 pixels, choose the Minecraft texture it replaces, then export a ready pack for Bedrock (.mcpack) or Java (.zip). Nothing is uploaded; the pack is built on your device.</p>
+      </div>
+    </div>
+    <%- include('../partials/studio-nav', { studioTab: 'designer' }) %>
+
+    <div class="designer-layout">
+      <section class="studio-card" aria-labelledby="drawTitle">
+        <div class="studio-card-head">
+          <div>
+            <h2 id="drawTitle">Canvas</h2>
+            <p id="designSizeLabel">16 × 16 pixels</p>
+          </div>
+          <label class="st-field" style="width:150px;">Size
+            <select class="st-select" id="designSize">
+              <option value="16">16 × 16</option>
+              <option value="32">32 × 32</option>
+            </select>
+          </label>
+        </div>
+        <div class="designer-canvas-wrap">
+          <canvas id="designCanvas" width="16" height="16" aria-label="Pixel drawing canvas"></canvas>
+        </div>
+        <div class="designer-tools" role="group" aria-label="Drawing tools">
+          <button class="st-btn small on" type="button" data-design-tool="pencil" aria-pressed="true">Pencil</button>
+          <button class="st-btn small" type="button" data-design-tool="eraser" aria-pressed="false">Eraser</button>
+          <button class="st-btn small" type="button" data-design-tool="fill" aria-pressed="false">Fill</button>
+          <button class="st-btn small" type="button" id="designUndo">Undo</button>
+          <button class="st-btn small danger" type="button" id="designClear">Clear</button>
+        </div>
+        <div class="swatch-row">
+          <input type="color" id="designColor" value="#7c3aed" aria-label="Drawing colour">
+          <input class="st-input hex" id="designHex" value="#7c3aed" maxlength="7" aria-label="Drawing colour hex">
+          <span class="st-muted">Minecraft dye colours</span>
+        </div>
+        <div class="palette-grid" id="designPalette" role="group" aria-label="Colour palette"></div>
+        <p class="st-muted" style="margin-top:0.5rem;">Drag on the canvas to paint. On a phone, touch draws too.</p>
+      </section>
+
+      <section class="studio-card" aria-labelledby="exportTitle">
+        <div class="studio-card-head">
+          <div>
+            <h2 id="exportTitle">Texture and pack</h2>
+            <p>Pick the texture the canvas replaces, then add it to the pack. Add as many textures as you like.</p>
+          </div>
+        </div>
+        <label class="st-field">Texture name
+          <select class="st-select" id="designTexture">
+            <option value="textures/blocks/stone.png">Stone</option>
+            <option value="textures/blocks/dirt.png">Dirt</option>
+            <option value="textures/blocks/grass_top.png">Grass top</option>
+            <option value="textures/blocks/grass_side.png">Grass side</option>
+            <option value="textures/blocks/planks_oak.png">Oak planks</option>
+            <option value="textures/blocks/cobblestone.png">Cobblestone</option>
+            <option value="textures/blocks/sand.png">Sand</option>
+            <option value="textures/blocks/oak_log.png">Oak log</option>
+            <option value="textures/blocks/glass.png">Glass</option>
+            <option value="textures/blocks/bedrock.png">Bedrock</option>
+            <option value="textures/blocks/fire_0.png">Fire (frame 0)</option>
+            <option value="textures/items/diamond_sword.png">Diamond sword</option>
+            <option value="textures/items/iron_sword.png">Iron sword</option>
+            <option value="textures/items/apple_golden.png">Golden apple</option>
+            <option value="textures/items/totem.png">Totem of undying</option>
+            <option value="textures/items/bow_standby.png">Bow</option>
+            <option value="textures/ui/crosshair.png">Crosshair (GUI)</option>
+            <option value="textures/ui/hotbar.png">Hotbar (GUI)</option>
+          </select>
+        </label>
+        <div class="st-meta" style="margin-top:0.6rem;">
+          <button class="st-btn primary" type="button" id="designAddTexture">+ Add texture to pack</button>
+        </div>
+        <div class="pack-file-list" id="designFileList" aria-live="polite"></div>
+        <p class="st-muted" id="designFileEmpty">No textures added yet. Draw one above, choose its name and press “Add texture to pack”.</p>
+        <label class="st-field" style="margin-top:0.7rem;">Pack name
+          <input class="st-input" id="designPackName" maxlength="40" value="My Texture Pack">
+        </label>
+        <label class="st-field" style="margin-top:0.5rem;">Pack description
+          <input class="st-input" id="designPackDesc" maxlength="120" value="Made with Sakura Studio">
+        </label>
+        <div class="st-meta" style="margin-top:0.8rem;">
+          <button class="st-btn primary" type="button" id="designExportBedrock">Export Bedrock .mcpack ↓</button>
+          <button class="st-btn" type="button" id="designExportJava">Export Java .zip ↓</button>
+        </div>
+        <p class="st-status" id="designStatus" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+  <script src="/js/studio.js?v=20261219a"></script>
+  <script src="/js/studio-creative.js?v=20270102a"></script>
+</body>
+</html>

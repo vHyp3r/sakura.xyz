@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/studio.css?v=20261219a">
+  <link rel="stylesheet" href="/css/studio-tools.css?v=20270102a">
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'studio' }) %>
+  <main class="studio-page">
+    <div class="studio-top">
+      <div>
+        <p class="studio-kicker">Studio · Pack shrinker</p>
+        <h1 class="studio-title">Make a pack smaller</h1>
+        <p class="studio-sub">Store PNGs again in a tighter form, strip hidden data, minify JSON and drop stray files. With the texture size on “Keep”, every pixel stays the same. You can also downscale textures to 32x or 16x for a much smaller download.</p>
+      </div>
+    </div>
+    <%- include('../partials/studio-nav', { studioTab: 'shrink' }) %>
+    <%- include('../partials/tool-picker', { basePath: '/studio/shrink' }) %>
+
+    <% if (selected) { %>
+      <section class="studio-card" aria-labelledby="shrinkTitle">
+        <div class="studio-card-head">
+          <div>
+            <h2 id="shrinkTitle">What comes off</h2>
+            <p>The sizes before and after show when the download starts.</p>
+          </div>
+        </div>
+        <form data-tool-form="shrink" data-pack-id="<%= selected.id %>">
+          <label class="st-field" style="max-width:260px;">Texture size
+            <select class="st-select" name="width" id="shrinkWidth">
+              <option value="0">Keep original size (lossless)</option>
+              <option value="64">Downscale to 64x max</option>
+              <option value="32">Downscale to 32x max</option>
+              <option value="16">Downscale to 16x max (classic look)</option>
+            </select>
+          </label>
+          <div class="tool-options">
+            <label class="tool-option"><input type="checkbox" name="compactJson" checked><span>Minify JSON files<small>Manifest, models and language metadata without white space</small></span></label>
+            <label class="tool-option"><input type="checkbox" name="dropJunk" checked><span>Drop stray files<small>.DS_Store, Thumbs.db and __MACOSX folders</small></span></label>
+          </div>
+          <div class="st-meta">
+            <button class="st-btn primary" type="submit" data-tool-submit>Shrink and download .mcpack ↓</button>
+            <span class="st-muted">The original pack on Sakura is not changed.</span>
+          </div>
+          <p class="st-status" data-tool-status role="status" aria-live="polite"></p>
+        </form>
+      </section>
+    <% } %>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+  <script src="/js/csrf-fetch.js"></script>
+  <script>window.studioCsrf = '<%= csrfToken %>';</script>
+  <script src="/js/studio.js?v=20261219a"></script>
+  <script src="/js/studio-tools.js?v=20270102a"></script>
+</body>
+</html>

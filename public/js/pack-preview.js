@@ -9,6 +9,9 @@
     options = options || {};
     var standalone = options.standalone === true;
     var page = options.page || (standalone ? document.getElementById('previewPage') : null);
+    // Controls (scene, skin, armour, held, rotate, drag) are wired only for
+    // a full page or embedded viewer, not for the compare page instances.
+    var scope = page || document;
     var canvas = options.canvas || (standalone ? document.getElementById('previewCanvas') : null);
     if (!canvas) return null;
 
@@ -23,7 +26,7 @@
     var itemBox = standalone ? document.getElementById('previewItems') : null;
     var modelLabel = standalone ? document.getElementById('previewModelLabel') : null;
     var statusEl = options.statusEl || (standalone ? document.getElementById('pvStatus') : null);
-    var rotateBtn = standalone ? document.getElementById('pvRotate') : null;
+    var rotateBtn = standalone ? scope.querySelector('#pvRotate') : null;
 
   var ITEM_SPRITES = {
     diamond_sword: [32, 20], diamond_pickaxe: [28, 20], diamond_axe: [16, 20],
@@ -696,36 +699,64 @@
     return entry;
   }
 
+  // Pick the armour layers of one material from the pack. Layer 2 is optional
+  // (turtle armour and some packs only have layer 1).
+  function armorLayersFor(material) {
+    var roleOne = 'armor_' + material + '_1';
+    var roleTwo = 'armor_' + material + '_2';
+    return {
+      one: actualRole(roleOne) ? getTex(roleOne) : null,
+      two: actualRole(roleTwo) ? getTex(roleTwo) : null
+    };
+  }
+
+  // The first armour material the pack really has, in a stable order.
+  function firstArmourMaterial() {
+    var order = Object.keys(ARMOUR_LABELS);
+    var present = {};
+    Object.keys(state.actual).forEach(function (role) {
+      var match = /^armor_([a-z]+)_[12]$/.exec(role);
+      if (match) present[match[1]] = true;
+    });
+    for (var i = 0; i < order.length; i += 1) {
+      if (present[order[i]]) return order[i];
+    }
+    return '';
+  }
+
+  // Armour textures for the chosen material. When the pack does not have that
+  // material, use another armour the pack does have, so the model never shows
+  // a grey placeholder. When the pack has no armour at all, the figure shows
+  // only its own skin.
   function armorTextures(material) {
     if (material === 'block') {
       var blockRole = Object.keys(state.actual).filter(function (role) { return role.indexOf('block_') === 0; })[0];
-      var blockSource = blockRole ? state.sources[blockRole] : sampleBlockCanvas('stone');
-      var actual = Boolean(blockRole);
-      var key = 'armorblock';
-      if (!state.textures[key]) {
-        var tiled = pixelCanvas(64, 32);
-        var g = tiled.getContext('2d');
-        for (var y = 0; y < 32; y += 16) for (var x = 0; x < 64; x += 16) g.drawImage(blockSource, x, y, 16, 16);
-        state.textures[key] = { texture: makeTexture(tiled), actual: actual, source: tiled };
+      if (blockRole) {
+        var blockSource = state.sources[blockRole];
+        var key = 'armorblock';
+        if (!state.textures[key]) {
+          var tiled = pixelCanvas(64, 32);
+          var g = tiled.getContext('2d');
+          for (var y = 0; y < 32; y += 16) for (var x = 0; x < 64; x += 16) g.drawImage(blockSource, x, y, 16, 16);
+          state.textures[key] = { texture: makeTexture(tiled), actual: true, source: tiled };
+        }
+        var entry = state.textures[key];
+        return { one: entry, two: entry, actual: true, material: 'block' };
       }
-      var entry = state.textures[key];
-      return { one: entry, two: entry, actual: entry.actual };
     }
-    var roleOne = 'armor_' + material + '_1';
-    var roleTwo = 'armor_' + material + '_2';
-    var hasOne = actualRole(roleOne);
-    var hasTwo = actualRole(roleTwo);
-    if (!hasOne && !hasTwo) {
-      // Use sample art only when the pack has no layer for this material.
-      var sampleOne = getTex(roleOne, function () { return sampleArmourCanvas(1); });
-      var sampleTwo = getTex(roleTwo, function () { return sampleArmourCanvas(2); });
-      return { one: sampleOne, two: sampleTwo, actual: false };
+    var layers = armorLayersFor(material);
+    if (layers.one || layers.two) {
+      return { one: layers.one, two: layers.two, actual: true, material: material };
     }
-    // Draw only the layers the pack provides, so one-layer armour never mixes
-    // in sample leggings or a sample chestplate.
-    var one = hasOne ? getTex(roleOne) : null;
-    var two = hasTwo ? getTex(roleTwo) : null;
-    return { one: one, two: two, actual: true };
+    var fallback = firstArmourMaterial();
+    if (fallback && fallback !== material) {
+      var backup = armorLayersFor(fallback);
+      if (backup.one || backup.two) {
+        return { one: backup.one, two: backup.two, actual: true, material: fallback, swapped: true };
+      }
+    }
+    // No armour in the pack. The figure keeps its own skin, with no shells.
+    return { one: null, two: null, actual: false, material: material };
   }
 
   // A part of a figure, given as an offset from the figure centre. The frame
@@ -863,10 +894,10 @@
     return state.textures[key];
   }
 
-  // Update the selected state of one button group on the standalone preview.
+  // Update the selected state of one button group on the preview page.
   function updateButtons(attribute, active) {
     if (!standalone) return;
-    document.querySelectorAll('[' + attribute + ']').forEach(function (button) {
+    scope.querySelectorAll('[' + attribute + ']').forEach(function (button) {
       var on = button.getAttribute(attribute) === active;
       button.classList.toggle('on', on);
       button.setAttribute('aria-pressed', String(on));
@@ -922,6 +953,14 @@
     var scene = state.scene;
     var material = state.material;
     var armour = armorTextures(material);
+    var shownMaterial = armour.material || material;
+    var armourLabel = ARMOUR_LABELS[shownMaterial] || ARMOUR_LABELS[material] || shownMaterial;
+    var armourNote = '';
+    if (!armour.actual) {
+      armourNote = 'No armour textures were found in this pack, so the models show their own skin with no armour.';
+    } else if (armour.swapped) {
+      armourNote = 'This pack has no ' + (ARMOUR_LABELS[material] || material) + ' armour, so its ' + armourLabel + ' armour is shown instead.';
+    }
     var needed = 0, matched = 0;
     var actualNames = [];
     var label = '';
@@ -949,7 +988,8 @@
       var xs = [-37.8, -25.2, -12.6, 0, 12.6, 25.2, 37.8];
       var zs = [1.2, -0.6, 0.4, 0, -0.4, 0.4, 1.0];
       for (var i = 0; i < xs.length; i += 1) {
-        var tint = armour.actual ? (i === 3 ? [1, 1, 1] : LINE_TINTS[i].map(function (v) { return 0.62 + v * 0.38; })) : [ARMOUR_COLORS[material][0] * (i === 3 ? 1 : 0.7), ARMOUR_COLORS[material][1] * (i === 3 ? 1 : 0.7), ARMOUR_COLORS[material][2] * (i === 3 ? 1 : 0.7)];
+        var colour = ARMOUR_COLORS[shownMaterial] || ARMOUR_COLORS[material] || [1, 1, 1];
+        var tint = armour.actual ? (i === 3 ? [1, 1, 1] : LINE_TINTS[i].map(function (v) { return 0.62 + v * 0.38; })) : [colour[0] * (i === 3 ? 1 : 0.7), colour[1] * (i === 3 ? 1 : 0.7), colour[2] * (i === 3 ? 1 : 0.7)];
         state.calls = state.calls.concat(figure(xs[i], zs[i], (i - 3) * 0.05, 0.64, tint));
       }
       countArmour();
@@ -957,9 +997,9 @@
         needed += 1;
         if (actualRole('item_' + role)) { matched += 1; actualNames.push(role.replace(/_/g, ' ')); }
       });
-      label = ARMOUR_LABELS[material] + ' armour and the hotbar';
+      label = armourLabel + ' armour and the hotbar';
       captionTitleValue = label + ' from this pack';
-      captionBodyValue = (matched ? matched + ' of ' + needed + ' textures in this scene come from the pack.' : 'No model textures for this scene were found in the pack. Sample art is shown.') + ' Drag the stage to turn the models.';
+      captionBodyValue = (matched ? matched + ' of ' + needed + ' textures in this scene come from the pack.' : 'No model textures for this scene were found in the pack. Sample art is shown.') + (armourNote ? ' ' + armourNote : '') + ' Drag the stage to turn the models.';
     } else if (scene === 'armour') {
       // Three models, spaced by more than their 18-unit arm span at 1.15
       // scale (20.7 units), so the inflated armour shells do not touch.
@@ -970,10 +1010,10 @@
         state.calls = state.calls.concat(figure(x, index === 1 ? 0 : -1, index === 1 ? 0 : (index - 1) * 0.22, 1.15, t));
       });
       countArmour();
-      captionTitleValue = ARMOUR_LABELS[material] + ' armour model';
-      captionBodyValue = armour.actual
+      captionTitleValue = armourLabel + ' armour model';
+      captionBodyValue = (armour.actual
         ? 'The head, body, arms and legs use this pack\'s armour textures where its archive has them.'
-        : 'This material was not found in the pack, so sample art is shown with the material colour.';
+        : 'The figure shows its own skin because this pack has no armour textures.') + (armourNote && armour.actual ? ' ' + armourNote : '');
     } else if (scene === 'items') {
       // Two rows of sprites: tools and gear on top, food and useful items below.
       var cols = 7;
@@ -1012,19 +1052,33 @@
         if (entry.actual) { matched += 1; actualNames.push(role.replace(/_/g, ' ')); }
         state.calls.push(heldCall(x, squadScale, role, entry));
       });
-      label = ARMOUR_LABELS[material] + ' armour squad';
+      label = armourLabel + ' armour squad';
       captionTitleValue = label + ' from this pack';
-      captionBodyValue = matched + ' of ' + needed + ' textures in this scene come from the pack. Six models wear ' + ARMOUR_LABELS[material].toLowerCase() + ' armour and hold ' + heldSet.caption + '. Pick an armour material or held item group to swap the textures. Drag the stage to turn the models.';
+      captionBodyValue = matched + ' of ' + needed + ' textures in this scene come from the pack. Six models wear ' + armourLabel.toLowerCase() + ' armour and hold ' + heldSet.caption + '.' + (armourNote ? ' ' + armourNote : '') + ' Pick an armour material or held item group to swap the textures. Drag the stage to turn the models.';
     } else {
-      var blockRoles = Object.keys(state.actual).filter(function (role) { return role.indexOf('block_') === 0; }).slice(0, 5);
+      // One cube per block: skip the second face of a pair such as
+      // block_grass_top and block_grass_side so the scene is not two grass blocks.
+      var usedBlocks = {};
+      var blockRoles = Object.keys(state.actual).filter(function (role) {
+        if (role.indexOf('block_') !== 0) return false;
+        var stem = role.replace(/^block_/, '').replace(/_(top|side|bottom|front|back)$/, '');
+        if (usedBlocks[stem]) return false;
+        usedBlocks[stem] = true;
+        return true;
+      }).slice(0, 5);
       var samples = ['grass', 'stone', 'planks', 'dirt', 'cobble'];
+      var blockSamples = {};
       if (!blockRoles.length) blockRoles = samples.map(function (name) { return 'block_' + name; });
       while (blockRoles.length < 5) blockRoles.push('sample_' + blockRoles.length);
       blockRoles.forEach(function (role, index) {
         var isActual = actualRole(role);
         var entry;
         if (isActual) entry = getTex(role);
-        else entry = { texture: makeTexture(sampleBlockCanvas(samples[index % samples.length])), actual: false };
+        else {
+          var sampleName = samples[index % samples.length];
+          if (!blockSamples[sampleName]) blockSamples[sampleName] = { texture: makeTexture(sampleBlockCanvas(sampleName)), actual: false };
+          entry = blockSamples[sampleName];
+        }
         if (isActual) { matched += 1; actualNames.push(role.replace(/^block_/, '').replace(/_/g, ' ')); }
         needed += 1;
         state.calls.push({ mesh: fullCubeMesh(11), texture: entry.texture, tint: [1, 1, 1, 1], x: (index - 2) * 15, y: 5.5, z: 0, rot: -0.35, scale: 1, light: 1, spin: true });
@@ -1204,17 +1258,22 @@
     state.textures = {};
   }
 
+  function setText(id, value) {
+    var node = document.getElementById(id);
+    if (node) node.textContent = value;
+    return node;
+  }
+
   function updateFacts(info) {
-    document.getElementById('pvTextureCount').textContent = info.textureCount ? Number(info.textureCount).toLocaleString() : '0';
+    setText('pvTextureCount', info.textureCount ? Number(info.textureCount).toLocaleString() : '0');
     // The pack's own stated resolution wins over the most common PNG width,
     // because item textures are usually 16x even in a 32x pack.
-    document.getElementById('pvResolution').textContent = state.info.pack.resolution || (info.resolutions && info.resolutions[0]) || '—';
-    document.getElementById('pvPackVersion').textContent = (info.manifest && info.manifest.version) || 'Not set';
-    document.getElementById('pvGameVersion').textContent = (info.manifest && info.manifest.minEngine) ? info.manifest.minEngine + '+' : 'Not set';
+    setText('pvResolution', state.info.pack.resolution || (info.resolutions && info.resolutions[0]) || '—');
+    setText('pvPackVersion', (info.manifest && info.manifest.version) || 'Not set');
+    setText('pvGameVersion', (info.manifest && info.manifest.minEngine) ? info.manifest.minEngine + '+' : 'Not set');
     var failed = (info.checks || []).filter(function (check) { return !check.ok; });
-    var checkEl = document.getElementById('pvCheckState');
-    checkEl.textContent = failed.length ? failed.length + ' item' + (failed.length === 1 ? '' : 's') + ' to review' : '✓ Compatible';
-    checkEl.style.color = failed.length ? '#fde68a' : '#86efac';
+    var checkEl = setText('pvCheckState', failed.length ? failed.length + ' item' + (failed.length === 1 ? '' : 's') + ' to review' : '✓ Compatible');
+    if (checkEl) checkEl.style.color = failed.length ? '#fde68a' : '#86efac';
   }
 
   function showError(message) {
@@ -1264,7 +1323,7 @@
     state.scene = scene;
     if (stage) stage.setAttribute('data-scene', scene);
     if (standalone) {
-      document.querySelectorAll('[data-scene]').forEach(function (button) {
+      scope.querySelectorAll('[data-scene]').forEach(function (button) {
         if (button.hasAttribute('data-scene') && button.classList.contains('pv-pill')) {
           button.setAttribute('aria-selected', button.getAttribute('data-scene') === scene ? 'true' : 'false');
         }
@@ -1273,33 +1332,38 @@
     if (state.ready) buildScene();
   }
 
-  document.querySelectorAll('.pv-scenes [data-scene]').forEach(function (button) {
-    button.addEventListener('click', function () { selectScene(button.getAttribute('data-scene')); });
-  });
-
-  document.querySelectorAll('[data-armour]').forEach(function (button) {
-    button.addEventListener('click', function () {
-      applyMaterial(button.getAttribute('data-armour'));
-      if (state.scene === 'items' || state.scene === 'blocks') selectScene('armour');
-      else if (state.ready) buildScene();
+  // The page controls are wired only when this renderer owns a viewer page
+  // (the standalone preview page or the Studio viewer). The compare page has
+  // its own two-canvas controls and uses the instance methods instead.
+  if (standalone) {
+    scope.querySelectorAll('.pv-scenes [data-scene]').forEach(function (button) {
+      button.addEventListener('click', function () { selectScene(button.getAttribute('data-scene')); });
     });
-  });
 
-  document.querySelectorAll('[data-held]').forEach(function (button) {
-    button.addEventListener('click', function () {
-      applyHeld(button.getAttribute('data-held'));
-      if (state.scene !== 'squad') selectScene('squad');
-      else if (state.ready) buildScene();
+    scope.querySelectorAll('[data-armour]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        applyMaterial(button.getAttribute('data-armour'));
+        if (state.scene === 'items' || state.scene === 'blocks') selectScene('armour');
+        else if (state.ready) buildScene();
+      });
     });
-  });
 
-  document.querySelectorAll('[data-skin]').forEach(function (button) {
-    button.addEventListener('click', function () {
-      applySkin(button.getAttribute('data-skin'));
-      if (state.scene === 'items' || state.scene === 'blocks') selectScene('armour');
-      else if (state.ready) buildScene();
+    scope.querySelectorAll('[data-held]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        applyHeld(button.getAttribute('data-held'));
+        if (state.scene !== 'squad') selectScene('squad');
+        else if (state.ready) buildScene();
+      });
     });
-  });
+
+    scope.querySelectorAll('[data-skin]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        applySkin(button.getAttribute('data-skin'));
+        if (state.scene === 'items' || state.scene === 'blocks') selectScene('armour');
+        else if (state.ready) buildScene();
+      });
+    });
+  }
 
   if (rotateBtn) {
     rotateBtn.addEventListener('click', function () {
@@ -1310,21 +1374,22 @@
     });
   }
 
-  canvas.addEventListener('pointerdown', function (event) {
-    if (!standalone) return;
-    state.dragging = true;
-    state.lastX = event.clientX;
-    try { canvas.setPointerCapture(event.pointerId); } catch (error) { /* ignore */ }
-  });
-  canvas.addEventListener('pointermove', function (event) {
-    if (!state.dragging) return;
-    state.angle += (event.clientX - state.lastX) * 0.008;
-    state.lastX = event.clientX;
-  });
-  function endDrag() { state.dragging = false; }
-  canvas.addEventListener('pointerup', endDrag);
-  canvas.addEventListener('pointercancel', endDrag);
-  canvas.addEventListener('pointerleave', endDrag);
+  if (standalone) {
+    canvas.addEventListener('pointerdown', function (event) {
+      state.dragging = true;
+      state.lastX = event.clientX;
+      try { canvas.setPointerCapture(event.pointerId); } catch (error) { /* ignore */ }
+    });
+    canvas.addEventListener('pointermove', function (event) {
+      if (!state.dragging) return;
+      state.angle += (event.clientX - state.lastX) * 0.008;
+      state.lastX = event.clientX;
+    });
+    function endDrag() { state.dragging = false; }
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('pointerleave', endDrag);
+  }
 
   var saveBtn = document.getElementById('pvSavePicture');
   if (saveBtn) {

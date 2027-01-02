@@ -7,11 +7,12 @@ const express = require('express');
 const mongoose = require('mongoose');
 const rateLimit = require('express-rate-limit');
 const Pack = require('../models/Pack');
-const { getPacksByIds, getPackById, thumbnailUrl, isPackApproved, incrementDownloads, deleteThumbnail, storeThumbnailBuffer, getMyRatings, PUBLIC_PACK_FILTER } = require('../src/services/packService');
+const { getPacks, getPacksByIds, getPackById, thumbnailUrl, isPackApproved, incrementDownloads, deleteThumbnail, storeThumbnailBuffer, getMyRatings, PUBLIC_PACK_FILTER } = require('../src/services/packService');
 const { getAccountSession } = require('../src/services/accountAuth');
 const { getAdminSession } = require('../src/services/adminAuth');
 const { inspectPackCached, checkOnly, previewOnly, buildPackBundle } = require('../src/services/packArchive');
 const studio = require('../src/services/studioService');
+const packTools = require('../src/services/packTools');
 const csrfProtection = require('../src/lib/csrfProtection');
 
 let sharp = null;
@@ -501,5 +502,213 @@ router.post('/api/cover', apiLimiter, requireApiAccount, handleApi(async (req, r
   if (oldThumbnail) await deleteThumbnail(oldThumbnail).catch(() => {});
   res.json({ url: `/packs/${pack._id}/thumbnail?v=${Date.now()}`, id: String(storageId) });
 }));
+
+// ---- 13-20 Pack tools ----
+
+function pickerPack(pack) {
+  return {
+    id: String(pack._id),
+    name: pack.name,
+    uploader: pack.uploader || 'Anonymous',
+    resolution: pack.resolution || '',
+    thumbnail: thumbnailUrl(pack),
+    fileSize: Number(pack.fileSize) || 0,
+  };
+}
+
+async function toolContext(req) {
+  const session = viewer(req);
+  const rows = await getPacks({ limit: 48 });
+  const wanted = String(req.query.pack || '');
+  let selected = null;
+  let selectedPack = null;
+  if (wanted) {
+    const pack = await getPackById(wanted);
+    if (canViewPack(pack, req)) {
+      selectedPack = pack;
+      selected = pickerPack(pack);
+    }
+  }
+  return {
+    packs: rows.map(pickerPack),
+    selected,
+    selectedPack,
+    signedIn: Boolean(session),
+    csrfToken: pageToken(req),
+  };
+}
+
+async function requireViewablePack(req, id) {
+  const pack = await getPackById(id);
+  if (!canViewPack(pack, req)) throw Object.assign(new Error('Pack not found.'), { status: 404 });
+  return pack;
+}
+
+function sendZip(res, output) {
+  res.setHeader('Content-Type', 'application/zip');
+  res.setHeader('Content-Disposition', `attachment; filename="${String(output.filename || 'sakura-pack.zip').replace(/["\\]/g, '')}"`);
+  return res.send(output.buffer);
+}
+
+router.get('/viewer', async (req, res, next) => {
+  try {
+    const context = await toolContext(req);
+    return res.render('studio/viewer', {
+      title: 'Texture Viewer | Sakura',
+      active: 'studio',
+      packs: context.packs,
+      selected: context.selected,
+      signedIn: context.signedIn,
+      csrfToken: context.csrfToken,
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/api/packs/:id/textures', apiLimiter, handleApi(async (req, res) => {
+  const pack = await requireViewablePack(req, req.params.id);
+  const data = await packTools.listTextures(pack);
+  res.json({ pack: { id: String(pack._id), name: pack.name }, ...data });
+}));
+
+router.get('/api/packs/:id/texture', handleApi(async (req, res) => {
+  const pack = await requireViewablePack(req, req.params.id);
+  const buffer = await packTools.readTexture(pack, req.query.name);
+  res.setHeader('Content-Type', 'image/png');
+  res.setHeader('Cache-Control', 'private, max-age=60');
+  return res.send(buffer);
+}));
+
+router.get('/recolor', async (req, res, next) => {
+  try {
+    const context = await toolContext(req);
+    return res.render('studio/recolor', {
+      title: 'Recolor Studio | Sakura',
+      active: 'studio',
+      packs: context.packs,
+      selected: context.selected,
+      groups: packTools.TEXTURE_GROUPS,
+      signedIn: context.signedIn,
+      csrfToken: context.csrfToken,
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/api/tools/recolor', apiLimiter, handleApi(async (req, res) => {
+  const pack = await requireViewablePack(req, req.body && req.body.packId);
+  const output = await packTools.recolorPack(pack, req.body || {});
+  return sendZip(res, output);
+}));
+
+router.get('/shrink', async (req, res, next) => {
+  try {
+    const context = await toolContext(req);
+    return res.render('studio/shrink', {
+      title: 'Pack Shrinker | Sakura',
+      active: 'studio',
+      packs: context.packs,
+      selected: context.selected,
+      signedIn: context.signedIn,
+      csrfToken: context.csrfToken,
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/api/tools/shrink', apiLimiter, handleApi(async (req, res) => {
+  const pack = await requireViewablePack(req, req.body && req.body.packId);
+  const output = await packTools.shrinkPack(pack, req.body || {});
+  res.setHeader('X-Result-Json', '1');
+  res.setHeader('X-Shrink-Stats', JSON.stringify({
+    beforeBytes: output.beforeBytes,
+    afterBytes: output.afterBytes,
+    dropped: output.dropped,
+    resized: output.resized,
+    recompressed: output.recompressed,
+    filename: output.filename,
+  }));
+  return sendZip(res, output);
+}));
+
+router.get('/mixer', async (req, res, next) => {
+  try {
+    const context = await toolContext(req);
+    return res.render('studio/mixer', {
+      title: 'Pack Mixer | Sakura',
+      active: 'studio',
+      packs: context.packs,
+      selected: context.selected,
+      signedIn: context.signedIn,
+      csrfToken: context.csrfToken,
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/api/tools/mix', apiLimiter, handleApi(async (req, res) => {
+  const ids = validIds(req.body && req.body.ids).slice(0, 6);
+  if (ids.length < 2) return res.status(400).json({ error: 'Choose at least two packs to mix.' });
+  const packs = orderPacks(await getPacksByIds(ids), ids);
+  if (packs.length < 2) return res.status(404).json({ error: 'Those pack files are not available.' });
+  const output = await packTools.mixPacks(packs, req.body && req.body.name);
+  res.setHeader('X-Mix-Stats', JSON.stringify({ files: output.files, stats: output.stats, filename: output.filename }));
+  return sendZip(res, output);
+}));
+
+router.get('/tweaks', async (req, res, next) => {
+  try {
+    const context = await toolContext(req);
+    return res.render('studio/tweaks', {
+      title: 'PvP Tweaks | Sakura',
+      active: 'studio',
+      packs: context.packs,
+      selected: context.selected,
+      tweaks: packTools.TWEAKS,
+      signedIn: context.signedIn,
+      csrfToken: context.csrfToken,
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/api/tools/tweaks', apiLimiter, handleApi(async (req, res) => {
+  const pack = await requireViewablePack(req, req.body && req.body.packId);
+  const output = await packTools.pvpTweaks(pack, req.body || {});
+  res.setHeader('X-Tweak-Stats', JSON.stringify({ changed: output.changed, counts: output.counts, filename: output.filename }));
+  return sendZip(res, output);
+}));
+
+router.get('/designer', (req, res) => {
+  res.render('studio/designer', {
+    title: 'Pack Designer | Sakura',
+    active: 'studio',
+    signedIn: Boolean(viewer(req)),
+    csrfToken: pageToken(req),
+  });
+});
+
+router.get('/skins', (req, res) => {
+  res.render('studio/skins', {
+    title: 'Skin Tools | Sakura',
+    active: 'studio',
+    signedIn: Boolean(viewer(req)),
+    csrfToken: pageToken(req),
+  });
+});
+
+router.get('/text', (req, res) => {
+  res.render('studio/text', {
+    title: 'Minecraft Text Tools | Sakura',
+    active: 'studio',
+    signedIn: Boolean(viewer(req)),
+    csrfToken: pageToken(req),
+  });
+});
 
 module.exports = router;

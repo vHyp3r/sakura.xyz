@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/studio.css?v=20261219a">
+  <link rel="stylesheet" href="/css/studio-tools.css?v=20270102a">
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'studio' }) %>
+  <main class="studio-page">
+    <div class="studio-top">
+      <div>
+        <p class="studio-kicker">Studio · PvP tweaks</p>
+        <h1 class="studio-title">PvP tweaks for your pack</h1>
+        <p class="studio-sub">Pick the small changes PvP players ask for most. Sakura changes the matching textures from your chosen pack and gives you a new pack to put above or below your own in Minecraft. Where the pack has no matching texture, that tweak does nothing.</p>
+      </div>
+    </div>
+    <%- include('../partials/studio-nav', { studioTab: 'tweaks' }) %>
+    <%- include('../partials/tool-picker', { basePath: '/studio/tweaks' }) %>
+
+    <% if (selected) { %>
+      <section class="studio-card" aria-labelledby="tweaksTitle">
+        <div class="studio-card-head">
+          <div>
+            <h2 id="tweaksTitle">Choose tweaks</h2>
+            <p>The texture files each tweak changes are listed under its name. Your original pack on Sakura stays as it is.</p>
+          </div>
+        </div>
+        <form data-tool-form="tweaks" data-pack-id="<%= selected.id %>">
+          <div class="tool-options">
+            <label class="tool-option"><input type="checkbox" name="tweaks" value="lowfire" checked><span>Low fire<small>Fire on your screen sits lower, so you can see while you burn. Changes fire textures only.</small></span></label>
+            <label class="tool-option"><input type="checkbox" name="tweaks" value="nofire"><span>No fire on screen<small>Fire textures are cleared, so nothing covers your view when you are on fire.</small></span></label>
+            <label class="tool-option"><input type="checkbox" name="tweaks" value="smalltotem" checked><span>Small totem<small>The totem of undying sits smaller in your hand and when it pops.</small></span></label>
+            <label class="tool-option"><input type="checkbox" name="tweaks" value="clearwater"><span>Clear water<small>Water textures are more see-through.</small></span></label>
+            <label class="tool-option"><input type="checkbox" name="tweaks" value="clearglass"><span>Clear glass<small>Glass keeps its frame and loses the fill in the middle.</small></span></label>
+          </div>
+          <div class="st-meta">
+            <button class="st-btn primary" type="submit" data-tool-submit>Apply tweaks and download .mcpack ↓</button>
+            <span class="st-muted">A tweak with no matching texture in this pack is skipped and reported.</span>
+          </div>
+          <p class="st-status" data-tool-status role="status" aria-live="polite"></p>
+        </form>
+      </section>
+    <% } %>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+  <script src="/js/csrf-fetch.js"></script>
+  <script>window.studioCsrf = '<%= csrfToken %>';</script>
+  <script src="/js/studio.js?v=20261219a"></script>
+  <script src="/js/studio-tools.js?v=20270102a"></script>
+</body>
+</html>

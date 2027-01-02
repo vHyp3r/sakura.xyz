@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/studio.css?v=20261219a">
+  <link rel="stylesheet" href="/css/studio-tools.css?v=20270102a">
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'studio' }) %>
+  <main class="studio-page">
+    <div class="studio-top">
+      <div>
+        <p class="studio-kicker">Studio · Recolor</p>
+        <h1 class="studio-title">Recolor a pack to one colour</h1>
+        <p class="studio-sub">Pick a pack and a colour. The tool repaints the texture groups you choose and keeps their shading and transparency. Everything else stays exactly as it was. You get a new .mcpack to download.</p>
+      </div>
+    </div>
+    <%- include('../partials/studio-nav', { studioTab: 'recolor' }) %>
+    <%- include('../partials/tool-picker', { basePath: '/studio/recolor' }) %>
+
+    <% if (selected) { %>
+      <section class="studio-card" aria-labelledby="recolorTitle">
+        <div class="studio-card-head">
+          <div>
+            <h2 id="recolorTitle">Colour and groups</h2>
+            <p>Shading is kept: dark pixels stay dark and light pixels take the full colour. Transparent pixels stay clear.</p>
+          </div>
+        </div>
+        <form data-tool-form="recolor" data-pack-id="<%= selected.id %>">
+          <span class="st-field" style="margin-bottom:0.35rem;">Colour</span>
+          <div class="swatch-row">
+            <input type="color" id="recolorColor" value="#ec4899" aria-label="Pick a colour">
+            <input class="st-input hex" id="recolorHex" name="color" value="#ec4899" maxlength="7" aria-label="Colour hex code">
+            <button class="swatch" type="button" data-recolor-preset="#ec4899" style="background:#ec4899" aria-label="Sakura pink"></button>
+            <button class="swatch" type="button" data-recolor-preset="#6366f1" style="background:#6366f1" aria-label="Indigo"></button>
+            <button class="swatch" type="button" data-recolor-preset="#22c55e" style="background:#22c55e" aria-label="Green"></button>
+            <button class="swatch" type="button" data-recolor-preset="#f59e0b" style="background:#f59e0b" aria-label="Amber"></button>
+            <button class="swatch" type="button" data-recolor-preset="#06b6d4" style="background:#06b6d4" aria-label="Cyan"></button>
+            <button class="swatch" type="button" data-recolor-preset="#ef4444" style="background:#ef4444" aria-label="Red"></button>
+            <button class="swatch" type="button" data-recolor-preset="#f5f5f5" style="background:#f5f5f5" aria-label="White"></button>
+          </div>
+          <div class="tool-options">
+            <label class="tool-option"><input type="checkbox" name="groups" value="items" checked><span>Items &amp; tools<small>Swords, pickaxes, food, totems</small></span></label>
+            <label class="tool-option"><input type="checkbox" name="groups" value="armor" checked><span>Armour<small>Helmets, chestplates, leggings, boots</small></span></label>
+            <label class="tool-option"><input type="checkbox" name="groups" value="blocks" checked><span>Blocks<small>Stone, dirt, planks, ores, glass</small></span></label>
+            <label class="tool-option"><input type="checkbox" name="groups" value="entity" checked><span>Entities<small>Mobs and player skins</small></span></label>
+            <label class="tool-option"><input type="checkbox" name="groups" value="gui" checked><span>GUI sheets<small>Hotbar, hearts, buttons</small></span></label>
+            <label class="tool-option"><input type="checkbox" name="groups" value="particles" checked><span>Particles<small>Flashes, smoke, stars</small></span></label>
+            <label class="tool-option"><input type="checkbox" name="groups" value="other" checked><span>Other textures<small>Anything else in the pack</small></span></label>
+          </div>
+          <div class="st-meta">
+            <button class="st-btn primary" type="submit" data-tool-submit>Recolor and download .mcpack ↓</button>
+            <span class="st-muted">The original pack on Sakura is not changed.</span>
+          </div>
+          <p class="st-status" data-tool-status role="status" aria-live="polite"></p>
+        </form>
+      </section>
+    <% } %>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+  <script src="/js/csrf-fetch.js"></script>
+  <script>window.studioCsrf = '<%= csrfToken %>';</script>
+  <script src="/js/studio.js?v=20261219a"></script>
+  <script src="/js/studio-tools.js?v=20270102a"></script>
+</body>
+</html>

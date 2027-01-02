@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/studio.css?v=20261219a">
+  <link rel="stylesheet" href="/css/studio-tools.css?v=20270102a">
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'studio' }) %>
+  <main class="studio-page">
+    <div class="studio-top">
+      <div>
+        <p class="studio-kicker">Studio · Pack mixer</p>
+        <h1 class="studio-title">Combine packs into one</h1>
+        <p class="studio-sub">Put your packs and overlays in the order you play them. The pack at the top of the list wins wherever two packs change the same file, as in Minecraft's Resource Packs screen. The mix keeps the top pack's manifest.</p>
+      </div>
+    </div>
+    <%- include('../partials/studio-nav', { studioTab: 'mixer' }) %>
+
+    <section class="studio-card" aria-labelledby="mixTitle">
+      <div class="studio-card-head">
+        <div>
+          <h2 id="mixTitle">Your mix</h2>
+          <p>Top of the list wins. Add two or more packs.</p>
+        </div>
+      </div>
+      <% if (!packs.length) { %>
+        <div class="studio-empty">
+          <strong>No approved packs yet</strong>
+          <p>Upload packs first, then come back to mix them.</p>
+          <a class="st-btn primary" href="/upload">Upload a pack</a>
+        </div>
+      <% } else { %>
+        <div class="st-form-row" style="align-items:end;">
+          <label class="st-field" style="grid-column:span 2;">Add a pack
+            <select class="st-select" id="mixPackSelect">
+              <% packs.forEach(function (pack) { %>
+                <option value="<%= pack.id %>"><%= pack.name %> · <%= pack.uploader %></option>
+              <% }); %>
+            </select>
+          </label>
+          <button class="st-btn" type="button" id="mixAdd">+ Add to mix</button>
+        </div>
+        <div class="mix-list" id="mixList" aria-live="polite"></div>
+        <div class="studio-empty" id="mixEmpty">
+          <strong>No packs in the mix yet</strong>
+          <p>Pick a pack above, then press “Add to mix”. Add a second pack to mix.</p>
+        </div>
+        <label class="st-field" style="margin-top:0.8rem;max-width:320px;">Mixed pack name
+          <input class="st-input" id="mixName" maxlength="40" value="Sakura Mix">
+        </label>
+        <div class="st-meta" style="margin-top:0.8rem;">
+          <button class="st-btn primary" type="button" id="mixRun" disabled>Mix and download .mcpack ↓</button>
+          <button class="st-btn small danger" type="button" id="mixClear">Clear list</button>
+        </div>
+        <p class="st-status" id="mixStatus" role="status" aria-live="polite"></p>
+      <% } %>
+    </section>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+  <script src="/js/csrf-fetch.js"></script>
+  <script>window.studioCsrf = '<%= csrfToken %>'; window.toolPacks = <%- JSON.stringify(packs).replace(/</g, '\\u003c') %>;</script>
+  <script src="/js/studio.js?v=20261219a"></script>
+  <script src="/js/studio-tools.js?v=20270102a"></script>
+</body>
+</html>

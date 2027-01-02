@@ -1,0 +1,39 @@
+<%# Shared pack picker for the Studio tool pages. Pass basePath (for example '/studio/recolor'). %>
+<% if (typeof selected === 'undefined' || !selected) { %>
+  <section class="studio-card" aria-labelledby="pickPackTitle">
+    <div class="studio-card-head">
+      <div>
+        <h2 id="pickPackTitle">Step 1 · Choose a pack</h2>
+        <p>The tool reads the pack's real archive file. Your pack on Sakura stays as it is; you get a new file to download.</p>
+      </div>
+    </div>
+    <% if (!packs.length) { %>
+      <div class="studio-empty">
+        <strong>No approved packs yet</strong>
+        <p>Upload a pack first, then come back to use this tool on it.</p>
+        <a class="st-btn primary" href="/upload">Upload a pack</a>
+      </div>
+    <% } else { %>
+      <div class="tool-pack-grid">
+        <% packs.forEach(function (pack) { %>
+          <a class="tool-pack" href="<%= basePath %>?pack=<%= pack.id %>">
+            <img src="<%= pack.thumbnail %>" alt="" loading="lazy">
+            <span>
+              <strong><%= pack.name %></strong>
+              <small><%= pack.uploader %> · <%= pack.resolution || 'Bedrock' %></small>
+            </span>
+          </a>
+        <% }); %>
+      </div>
+    <% } %>
+  </section>
+<% } else { %>
+  <section class="studio-card tool-selected" aria-label="Selected pack">
+    <img src="<%= selected.thumbnail %>" alt="">
+    <div>
+      <strong><%= selected.name %></strong>
+      <span class="st-muted"><%= selected.uploader %> · <%= selected.resolution || 'Bedrock' %> · <%= selected.fileSize ? Math.max(1, Math.round(selected.fileSize / 1024)) + ' KB' : 'size unknown' %></span>
+    </div>
+    <a class="st-btn small" href="<%= basePath %>">Change pack</a>
+  </section>
+<% } %>

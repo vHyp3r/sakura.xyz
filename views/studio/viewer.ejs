@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/studio.css?v=20261219a">
+  <link rel="stylesheet" href="/css/preview.css?v=20261220a">
+  <link rel="stylesheet" href="/css/studio-tools.css?v=20270102a">
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'studio' }) %>
+  <main class="studio-page">
+    <div class="studio-top">
+      <div>
+        <p class="studio-kicker">Studio · 3D viewer</p>
+        <h1 class="studio-title">3D preview and textures</h1>
+        <p class="studio-sub">Open a pack to see its real textures on 3D player, armour, item and block models, then browse every texture in its archive. Filter by type, search by name, view one up close, copy its path or download the PNG.</p>
+      </div>
+    </div>
+    <%- include('../partials/studio-nav', { studioTab: 'viewer' }) %>
+    <%- include('../partials/tool-picker', { basePath: '/studio/viewer' }) %>
+
+    <% if (selected) { %>
+      <section class="studio-card viewer-stage-card" aria-labelledby="viewerStageTitle">
+        <div class="studio-card-head">
+          <div>
+            <h2 id="viewerStageTitle">3D preview of <%= selected.name %></h2>
+            <p>The scene reads the pack's own PNG files and maps them onto real player, armour, item and block models. Pick a scene, skin, armour material or held items below.</p>
+          </div>
+          <div class="st-meta">
+            <a class="st-btn small" href="/studio/preview/<%= selected.id %>">Full-page preview</a>
+            <a class="st-btn small" href="/packs/<%= selected.id %>">Pack page</a>
+          </div>
+        </div>
+        <div class="viewer-preview" id="previewPage" data-pack-id="<%= selected.id %>" data-thumb="<%= selected.thumbnail %>">
+          <%- include('../partials/preview-panel', { packId: selected.id, packName: selected.name, packResolution: selected.resolution || '', previewThumb: selected.thumbnail }) %>
+        </div>
+      </section>
+
+      <section class="studio-card" id="viewerPanel" data-viewer-pack="<%= selected.id %>" aria-labelledby="viewerTitle">
+        <div class="studio-card-head">
+          <div>
+            <h2 id="viewerTitle">Textures in <%= selected.name %></h2>
+            <p id="viewerSummary">Reading the pack archive…</p>
+          </div>
+          <div class="st-meta">
+            <a class="st-btn small" href="#previewPage">Back to 3D preview ↑</a>
+            <a class="st-btn small" href="/packs/<%= selected.id %>">Pack page</a>
+          </div>
+        </div>
+        <div class="viewer-toolbar">
+          <label class="sr-only" for="viewerSearch">Search textures</label>
+          <input class="st-input" id="viewerSearch" type="search" placeholder="Search blocks, items, gui…" autocomplete="off">
+          <div class="st-meta" id="viewerGroups" role="group" aria-label="Filter textures by type"></div>
+        </div>
+        <div class="viewer-grid" id="viewerGrid" aria-live="polite"></div>
+        <p class="st-muted" id="viewerMore" style="margin-top:0.7rem;"></p>
+        <p class="tool-error" id="viewerError" role="alert"></p>
+      </section>
+
+      <section class="studio-card" id="viewerDetail" hidden aria-live="polite" style="margin-top:1rem;">
+        <div class="viewer-detail">
+          <div class="big"><img id="viewerBig" alt="Texture preview"></div>
+          <div class="info">
+            <strong id="viewerName" style="color:#fff;font-size:1rem;overflow-wrap:anywhere;"></strong>
+            <span class="st-muted" id="viewerMeta"></span>
+            <code id="viewerPath"></code>
+            <div class="st-meta">
+              <a class="st-btn small primary" id="viewerDownload" download>Download PNG ↓</a>
+              <button class="st-btn small" type="button" id="viewerCopy">Copy texture path</button>
+              <button class="st-btn small" type="button" id="viewerClose">Close</button>
+            </div>
+            <p class="st-muted">Textures belong to the pack's author. Check the pack page before you reuse one in your own pack.</p>
+          </div>
+        </div>
+      </section>
+    <% } %>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+  <script src="/js/csrf-fetch.js"></script>
+  <script>window.studioCsrf = '<%= csrfToken %>';</script>
+  <script src="/js/studio.js?v=20261219a"></script>
+  <script src="/js/studio-tools.js?v=20270102a"></script>
+  <script src="/js/pack-preview.js?v=20270102b"></script>
+</body>
+</html>

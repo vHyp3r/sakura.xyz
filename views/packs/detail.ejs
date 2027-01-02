@@ -141,6 +141,9 @@
           <a class="st-btn small primary" href="/studio/preview/<%= pack._id %>">▶ Open 3D preview</a>
           <button class="st-btn small" type="button" data-add-bundle="<%= pack._id %>" data-pack-name="<%= pack.name %>" data-pack-image="<%= thumbnailUrl(pack) %>" data-pack-resolution="<%= pack.resolution || '' %>">+ Add to bundle</button>
           <a class="st-btn small" href="/studio/compare?ids=<%= pack._id %>">⇄ Compare</a>
+          <a class="st-btn small" href="/studio/viewer?pack=<%= pack._id %>">Textures</a>
+          <a class="st-btn small" href="/studio/recolor?pack=<%= pack._id %>">Recolor</a>
+          <a class="st-btn small" href="/studio/tweaks?pack=<%= pack._id %>">PvP tweaks</a>
         </div>
         <div class="collection-add">
           <label class="sr-only" for="collectionSelect">Choose a collection</label>

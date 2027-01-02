@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/studio.css?v=20261219a">
+  <link rel="stylesheet" href="/css/studio-tools.css?v=20270102a">
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'studio' }) %>
+  <main class="studio-page">
+    <div class="studio-top">
+      <div>
+        <p class="studio-kicker">Studio · Text tools</p>
+        <h1 class="studio-title">Minecraft text tools</h1>
+        <p class="studio-sub">Colour your text with Minecraft colour codes, write in enchanting table runes and copy styled letters for names, signs and server messages.</p>
+      </div>
+    </div>
+    <%- include('../partials/studio-nav', { studioTab: 'text' }) %>
+
+    <div class="studio-grid two">
+      <section class="studio-card" aria-labelledby="colorTitle">
+        <div class="studio-card-head">
+          <div>
+            <h2 id="colorTitle">Colour codes</h2>
+            <p>Type your text with &amp; codes, such as &amp;cRed &amp;lBold. The preview shows how Minecraft draws it.</p>
+          </div>
+        </div>
+        <label class="st-field">Your text
+          <input class="st-input" id="mcText" maxlength="160" value="&amp;dSakura &amp;ftexture packs &amp;a&lNEW">
+        </label>
+        <div class="tool-options" style="grid-template-columns:1fr;">
+          <div class="swatch-row">
+            <label class="st-check"><input type="radio" name="mcCodeChar" value="&amp;" checked> Use &amp; codes</label>
+            <label class="st-check"><input type="radio" name="mcCodeChar" value="§"> Use § codes</label>
+          </div>
+        </div>
+        <div class="text-preview" id="mcPreview" aria-label="Colour preview"></div>
+        <div class="text-out" id="mcCode" style="font-family:monospace;"></div>
+        <div class="st-meta" style="margin-top:0.6rem;">
+          <button class="st-btn small primary" type="button" id="mcCopy">Copy codes</button>
+          <button class="st-btn small" type="button" id="mcCopyPreview">Copy coloured text</button>
+        </div>
+        <p class="st-muted" style="margin-top:0.6rem;">Codes: 0 black, 1 dark blue, 2 dark green, 3 dark aqua, 4 dark red, 5 dark purple, 6 gold, 7 grey, 8 dark grey, 9 blue, a green, b aqua, c red, d light purple, e yellow, f white, l bold, o italic, n underline, m strike, r reset.</p>
+        <p class="st-status" id="mcStatus" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="studio-card" aria-labelledby="sgaTitle">
+        <div class="studio-card-head">
+          <div>
+            <h2 id="sgaTitle">Enchanting table</h2>
+            <p>Write in the Standard Galactic Alphabet runes the enchanting table uses, or turn runes back into letters.</p>
+          </div>
+        </div>
+        <label class="st-field">Your text
+          <input class="st-input" id="sgaInput" maxlength="120" value="Sakura">
+        </label>
+        <div class="st-meta" style="margin-top:0.6rem;">
+          <button class="st-btn primary" type="button" id="sgaToRunes">Write in runes</button>
+          <button class="st-btn" type="button" id="sgaToLetters">Read runes</button>
+        </div>
+        <div class="text-out" id="sgaOutput" aria-live="polite"></div>
+        <div class="st-meta" style="margin-top:0.6rem;">
+          <button class="st-btn small" type="button" id="sgaCopy">Copy runes</button>
+        </div>
+        <p class="st-status" id="sgaStatus" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="studio-card" aria-labelledby="fontTitle" style="grid-column:1/-1;">
+        <div class="studio-card-head">
+          <div>
+            <h2 id="fontTitle">Font generator</h2>
+            <p>Write your text in styled letters that work in Minecraft names, signs and chat.</p>
+          </div>
+        </div>
+        <label class="st-field">Your text
+          <input class="st-input" id="fontInput" maxlength="80" value="Sakura PvP">
+        </label>
+        <div id="fontRows" style="margin-top:0.7rem;"></div>
+        <p class="st-status" id="fontStatus" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+  <script src="/js/studio.js?v=20261219a"></script>
+  <script src="/js/studio-creative.js?v=20270102a"></script>
+</body>
+</html>

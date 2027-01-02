@@ -33,6 +33,34 @@ const ITEM_ALIASES = {
   bucket_milk: 'milk_bucket',
   fishing_rod_uncast: 'fishing_rod',
   beef_cooked: 'cooked_beef',
+  // Old Java names and Bedrock names for the same tool or item.
+  sword_wood: 'wood_sword', sword_stone: 'stone_sword', sword_iron: 'iron_sword',
+  sword_gold: 'gold_sword', sword_diamond: 'diamond_sword', sword_netherite: 'netherite_sword',
+  pickaxe_wood: 'wood_pickaxe', pickaxe_stone: 'stone_pickaxe', pickaxe_iron: 'iron_pickaxe',
+  pickaxe_gold: 'gold_pickaxe', pickaxe_diamond: 'diamond_pickaxe', pickaxe_netherite: 'netherite_pickaxe',
+  axe_wood: 'wood_axe', axe_stone: 'stone_axe', axe_iron: 'iron_axe',
+  axe_gold: 'gold_axe', axe_diamond: 'diamond_axe', axe_netherite: 'netherite_axe',
+  shovel_wood: 'wood_shovel', shovel_stone: 'stone_shovel', shovel_iron: 'iron_shovel',
+  shovel_gold: 'gold_shovel', shovel_diamond: 'diamond_shovel', shovel_netherite: 'netherite_shovel',
+  hoe_wood: 'wood_hoe', hoe_stone: 'stone_hoe', hoe_iron: 'iron_hoe',
+  hoe_gold: 'gold_hoe', hoe_diamond: 'diamond_hoe', hoe_netherite: 'netherite_hoe',
+  helmet_diamond: 'diamond_helmet', helmet_iron: 'iron_helmet', helmet_gold: 'gold_helmet',
+  apple: 'apple',
+};
+
+// Block names differ between pack versions. Map the common ones to the block
+// role names the 3D viewer knows, so the blocks scene uses real textures.
+const BLOCK_ALIASES = {
+  grass_block_top: 'grass_top',
+  grass_block_side: 'grass_side',
+  grass_side_carried: 'grass_side',
+  grass_top_carried: 'grass_top',
+  planks_oak: 'oak_planks',
+  log_oak: 'oak_log',
+  log_oak_top: 'oak_log',
+  cobblestone: 'cobblestone',
+  cobble: 'cobblestone',
+  stone: 'stone',
 };
 
 function itemRoleName(base) {
@@ -143,9 +171,14 @@ function dataUrlFor(entry, mime = 'image/png') {
 }
 
 function roleForTexture(name) {
-  const lower = name.toLowerCase().replace(/^assets\/minecraft\/textures\//, 'textures/');
+  const lower = name.toLowerCase()
+    .replace(/^\/+/, '')
+    .replace(/^assets\/minecraft\/textures\//, 'textures/')
+    .replace(/^assets\/minecraft\//, '')
+    .replace(/^minecraft\/textures\//, 'textures/');
   const base = lower.split('/').pop().replace(/\.(png|tga|jpg|jpeg)$/i, '');
   if (lower.startsWith('textures/items/')
+    || lower.startsWith('textures/items_new/')
     || lower.startsWith('textures/item/')
     || lower.startsWith('textures/models/item/')) {
     // A legacy item sheet holds many sprites. The client cuts a sprite when
@@ -171,7 +204,12 @@ function roleForTexture(name) {
     if (material && layer) return `armor_${material}_${layer}`;
     return 'armor_other';
   }
-  if (lower.startsWith('textures/blocks/') || lower.startsWith('textures/block/')) return `block_${base}`;
+  if (lower.startsWith('textures/blocks/') || lower.startsWith('textures/block/')) {
+    // Java 1.20+ uses grass_block_top / grass_block_side where Bedrock uses
+    // grass_top / grass_side. Map both to the same block role.
+    const blockBase = BLOCK_ALIASES[base] || base;
+    return `block_${blockBase}`;
+  }
   if (lower.startsWith('textures/entity/')) return `entity_${base}`;
   if (lower.startsWith('textures/ui/')) return `ui_${base}`;
   return null;

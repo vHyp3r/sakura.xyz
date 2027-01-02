@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <%- include('../partials/head') %>
+  <link rel="stylesheet" href="/css/studio.css?v=20261219a">
+  <link rel="stylesheet" href="/css/studio-tools.css?v=20270102a">
+</head>
+<body class="pb-20">
+  <%- include('../partials/nav', { active: 'studio' }) %>
+  <main class="studio-page">
+    <div class="studio-top">
+      <div>
+        <p class="studio-kicker">Studio · Skin tools</p>
+        <h1 class="studio-title">Skin template, totem and avatar</h1>
+        <p class="studio-sub">Start from a blank skin, or open your own skin PNG and turn its face into a totem of undying or a profile picture. All the work happens in your browser.</p>
+      </div>
+    </div>
+    <%- include('../partials/studio-nav', { studioTab: 'skins' }) %>
+
+    <div class="skin-layout">
+      <section class="studio-card" aria-labelledby="skinOpenTitle">
+        <div class="studio-card-head">
+          <div>
+            <h2 id="skinOpenTitle">Open a skin</h2>
+            <p>A standard Minecraft skin PNG: 64 × 64 (modern) or 64 × 32 (classic). HD skins at 128 × 128 also work.</p>
+          </div>
+        </div>
+        <label class="st-field">Skin file
+          <input class="st-input" type="file" id="skinFile" accept="image/png,.png">
+        </label>
+        <div class="skin-preview">
+          <figure>
+            <img id="skinOriginal" alt="Your skin" hidden>
+            <figcaption>Your skin</figcaption>
+          </figure>
+          <figure>
+            <canvas id="skinTotemPreview" width="128" height="128"></canvas>
+            <figcaption>Totem preview</figcaption>
+          </figure>
+          <figure>
+            <canvas id="skinAvatarPreview" width="128" height="128"></canvas>
+            <figcaption>Avatar preview</figcaption>
+          </figure>
+        </div>
+        <div class="st-meta" style="margin-top:0.8rem;">
+          <button class="st-btn primary" type="button" id="skinDownloadTotem" disabled>Download totem.png ↓</button>
+          <button class="st-btn" type="button" id="skinDownloadAvatar" disabled>Download avatar.png ↓</button>
+        </div>
+        <p class="st-status" id="skinStatus" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="studio-card" aria-labelledby="skinTemplateTitle">
+        <div class="studio-card-head">
+          <div>
+            <h2 id="skinTemplateTitle">Blank templates</h2>
+            <p>A clear 64 × 64 modern template or a 64 × 32 classic template to draw on in any editor.</p>
+          </div>
+        </div>
+        <div class="st-meta">
+          <button class="st-btn" type="button" id="skinTemplate64">Download 64 × 64 template ↓</button>
+          <button class="st-btn" type="button" id="skinTemplate32">Download 64 × 32 template ↓</button>
+        </div>
+        <ul style="margin-top:1rem;padding-left:1.1rem;color:#9ca3af;font-size:0.84rem;line-height:1.6;">
+          <li>The totem uses the front of the skin's head (the 8 × 8 face) on a 16 × 16 totem texture.</li>
+          <li>The avatar is a 256 × 256 picture of the head with its hat layer, with a clear background.</li>
+          <li>Put the totem in your own pack as <code style="color:#e5e7eb;">textures/items/totem.png</code>.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+  <%- include('../partials/footer') %>
+  <script src="/js/main.js"></script>
+  <script src="/js/studio.js?v=20261219a"></script>
+  <script src="/js/studio-creative.js?v=20270102a"></script>
+</body>
+</html>
